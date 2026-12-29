@@ -1,0 +1,16 @@
+/** Gemeinsame Konstanten von Weltcompiler, Worker und Laufzeit. */
+export const CH = 256, Q = 50, GRID = 8
+export const CX0 = -23, CX1 = 20, CZ0 = -35, CZ1 = 16, RG = 8
+export const HW = (CX1 - CX0) * CH / GRID + 1, HH = (CZ1 - CZ0) * CH / GRID + 1
+export const CURB = 0.13
+export const FAC = ['rich_g','rich_p0','rich_p1','rich_u','rich_t','plain_g','plain_u','plain_t','bar_g','bar_p','bar_u','bied_u','jug_g','jug_u','post_u','gem_u','mod_u0','mod_u1','off_g','off_u','cur_u','shop0','shop1','shop2','door0','door1','house_u','ind0','ind1','shed','ash','lancet','blind','green'] as const
+export const ROOF0 = FAC.length            // Dachlayer folgen auf die Fassadenlayer
+export const L = Object.fromEntries(FAC.map((n, i) => [n, i])) as Record<(typeof FAC)[number], number>
+export const enum Surf { Asphalt, Setts, Slabs, Side, Grass, Forest, Gravel, Water, Field, Sand, Pitch, Vine, Ballast }
+export interface Buf { [k: string]: ArrayBufferView }
+export interface ChunkOut {
+  cx: number; cz: number; lod: number
+  wall?: Buf; ground?: Buf; mark?: Buf; rail?: Buf; water?: Buf
+  surf?: Uint8Array; props?: Float32Array; edges?: Float32Array; decks?: { w: number; c: number; p: Float32Array }[]
+  shops?: Float32Array; ms: number
+}
