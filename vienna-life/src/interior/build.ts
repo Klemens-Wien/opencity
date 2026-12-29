@@ -31,6 +31,7 @@ export async function loadInterior(aniso: number) {
 }
 export interface Coll { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
 export interface Use { x: number; y: number; z: number; r: number; label: string; act: string; arg?: any }
+export const interiorMat = () => ({ mat, glass: glassM })
 export interface Lamp { x: number; y: number; z: number; i: number; c: number; r: number }
 /** Baukasten für begehbare Räume. Lokal: x entlang der Fassade, z in die Tiefe, y nach oben. */
 export class Site {
@@ -84,6 +85,8 @@ export class Site {
   finish(clip?: [number, number, number, number, number, number]) {
     if (clip) this.clip = clip; const g = mergeGeometries(this.G)!, m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; this.group.add(m); if (this.gl.length) { const q = new THREE.Mesh(mergeGeometries(this.gl)!, glassM); q.renderOrder = 4; this.group.add(q) } for (const e of this.extras) this.group.add(e); this.G.length = this.gl.length = 0; let b = [1e9, -1e9, 1e9, -1e9]; for (const f of this.floors) b = [Math.min(b[0], f.x0), Math.max(b[1], f.x1), Math.min(b[2], f.z0), Math.max(b[3], f.z1)]; this.bounds = b as any; this.built = true; this.group.updateMatrixWorld(true); return this
   }
+  /** Zusammengefasste Geometrie statt eigener Meshes, z. B. für Instanzen */
+  merged() { const g = mergeGeometries(this.G)!, q = this.gl.length ? mergeGeometries(this.gl)! : null; this.G.length = this.gl.length = 0; return { g, q } }
   /** Bodenhöhe (Welt) oder null */
   height(x: number, z: number, yRef: number): number | null { const [a, b] = this.toLocal(x, z), Y = yRef - this.y; let best: number | null = null; for (const f of this.floors) if (a >= f.x0 && a <= f.x1 && b >= f.z0 && b <= f.z1) { const y = f.y2 === undefined ? f.y : f.y + (f.y2 - f.y) * sat((b - f.z0) / (f.z1 - f.z0)); if (y < Y + .62 && (best === null || y > best)) best = y } return best === null ? null : best + this.y }
   push(p: { x: number; z: number }, r: number, y: number) { let [a, b] = this.toLocal(p.x, p.z); const Y = y - this.y; let hit = false; for (let k = 0; k < 2; k++) for (const c of this.coll) { if (Y + 1.5 < c.y0 || Y + .32 > c.y1) continue; const u = Math.max(c.x0, Math.min(a, c.x1)), v = Math.max(c.z0, Math.min(b, c.z1)), dx = a - u, dz = b - v, d = Math.hypot(dx, dz); if (d >= r) continue; hit = true; if (d > 1e-5) { a += dx / d * (r - d); b += dz / d * (r - d) } else { const q = [a - c.x0, c.x1 - a, b - c.z0, c.z1 - b], m = Math.min(...q), i = q.indexOf(m); i === 0 ? a = c.x0 - r : i === 1 ? a = c.x1 + r : i === 2 ? b = c.z0 - r : b = c.z1 + r } } if (hit) [p.x, p.z] = this.toWorld(a, b); return hit }

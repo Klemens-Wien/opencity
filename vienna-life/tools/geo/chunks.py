@@ -40,7 +40,7 @@ for s in seg:
                  con=[((k-a)/(b-a), i) for k,i in con if a-1e-9<=k<=b+1e-9], surf={x['value'] for x in s['road_surface'] or []}, tram=c=='tram')
         if s['subtype']=='rail':
             if c=='tram': r['w']=2.6; trams.append(r)
-            elif c in ('subway','standard_gauge','light_rail','unknown'): r['w']=3.4; rails.append(r)
+            elif c in ('standard_gauge','light_rail','unknown'): r['w']=3.4; rails.append(r)   # U-Bahn: eigene Trasse, siehe ubahn.py
         elif c in W2:
             r['w'] = min(max(w,3.2),20) if w and 3<=w<=24 else (5.5 if link else (W1 if ow else W2)[c])
             if ow==-1: r['g']=gg.reverse(); r['con']=[(1-k,i) for k,i in r['con']]; r['ow']=1
@@ -246,6 +246,18 @@ pl=load('place',['geometry','basic_category'])
 pts=[p for p in pl if p['basic_category'] in KIND]; ip,ib=tb.query_nearest([p['g'] for p in pts],max_distance=6,all_matches=False)
 for a,b in zip(ip,ib): shop[int(b)][KIND[pts[a]['basic_category']]]+=1
 print('shops',len(shop), flush=True)
+# Häuser, durch die die oberirdische U-Bahn-Trasse führt (Stationsgebäude): dort steht das eigene Modell aus ubahn.py
+SKIP=set()
+if os.path.exists('public/world/ubahn.json'):
+    for L_,l in json.load(open('public/world/ubahn.json')).items():
+        n=len(l['x']); z=[shapely.LineString([(l['x'][i],l['z'][i]),(l['x'][i+1],l['z'][i+1])]).buffer(5) for i,c in enumerate(l['k']) if c!='u']
+        for s in l['st']:
+            if s['k']=='e': u=(math.sin(s['yaw'])*61,math.cos(s['yaw'])*61); z.append(shapely.LineString([(s['x']-u[0],s['z']-u[1]),(s['x']+u[0],s['z']+u[1])]).buffer(9.2,cap_style='flat'))
+        for g in z:
+            for i in tb.query(g):
+                b=bld[i]; a=b['g'].intersection(g).area
+                if a>3 and b['mn']<14 and b['H']+b.get('mn',0)>3: SKIP.add(int(i))
+    print('entfernt',len(SKIP),'groß',[(round(bld[i]['g'].area),round(bld[i]['H'])) for i in SKIP if bld[i]['g'].area>2500],flush=True)
 def chunk(k):
     cx,cz=k; x0,z0=cx*CH,cz*CH; box=shapely.box(x0,z0,x0+CH,z0+CH); o=bytearray()
     q=lambda x,z:struct.pack('<hh',max(-32767,min(32767,round((x-x0)*Q))),max(-32767,min(32767,round((z-z0)*Q))))
@@ -253,7 +265,7 @@ def chunk(k):
         b=bytearray(struct.pack('<H',len(c)))
         for p in c: b+=q(p[0],p[1])
         return b
-    L=bb.get(k,[]); o+=struct.pack('<H',len(L))
+    L=[i for i in bb.get(k,[]) if i not in SKIP]; o+=struct.pack('<H',len(L))
     for i in L:
         b=bld[i]; g=b['g']; c=np.asarray(g.exterior.coords)[:-1]; hs=dem(c[:,0],c[:,1]); sh=shop.get(i); kd=sh.most_common(1)[0][0] if sh else 0
         R=[g.exterior,*g.interiors]; rc=b['rc']; rci=0

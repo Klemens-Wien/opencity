@@ -4,7 +4,7 @@ import P from '../game/places.json'
 /** Echte Lage: Fassade (Gebäude) oder freies Grundstück. n = Außennormale zur Straße. */
 export interface Place { x: number; z: number; nx: number; nz: number; w: number; H?: number; d?: number; y: number; yt?: number; car: [number, number, number] | null }
 export const PLACES = P as unknown as Record<string, Place>
-export type Kind = 'wohnung' | 'villa' | 'salon' | 'arbeit' | 'tank' | 'laden'
+export type Kind = 'wohnung' | 'villa' | 'salon' | 'arbeit' | 'tank' | 'laden' | 'ubahn'
 export interface SiteDef { id: string; place: string; name: string; kind: Kind; w: number; d: number; h: number; lift?: number; plot?: boolean; build: (s: Site, d: SiteDef) => void; adr: string }
 const PI = Math.PI
 /** Eingangstür auf der Straßenseite; lokal zeigt +z in das Gebäude hinein, z=0 ist die Fassade. */
@@ -95,7 +95,9 @@ export const SITES: SiteDef[] = [
   { id: 'cafe', place: 'cafe', name: 'Café Kohlmarkt', kind: 'arbeit', w: 10.4, d: 9.6, h: 3.8, build: cafe(false), adr: '1010 Wien, Kohlmarkt' }, { id: 'restaurant', place: 'restaurant', name: 'Restaurant Lugeck', kind: 'arbeit', w: 9.4, d: 9.6, h: 3.4, build: cafe(true), adr: '1010 Wien, Lugeck' }, { id: 'boutique', place: 'boutique', name: 'Boutique Kärntner Straße', kind: 'laden', w: 10.4, d: 9.6, h: 3.8, build: boutique, adr: '1010 Wien, Kärntner Straße' }, { id: 'depot', place: 'depot', name: 'Paketdepot Nordbahnhof', kind: 'arbeit', w: 13.4, d: 11.6, h: 4.4, build: werk(true), adr: '1200 Wien' }, { id: 'werkstatt', place: 'werkstatt', name: 'Werkstatt Ottakring', kind: 'arbeit', w: 13.4, d: 10.6, h: 4.4, build: werk(false), adr: '1160 Wien' }, { id: 'buero', place: 'buero', name: 'Büro Schottenring', kind: 'arbeit', w: 10.6, d: 9.6, h: 3, lift: 1, build: buero(false), adr: '1010 Wien, Schottenring' }, { id: 'bank', place: 'bank', name: 'Donau Privatbank', kind: 'laden', w: 11.4, d: 9.6, h: 4.2, build: buero(true), adr: '1010 Wien' }, { id: 'makler', place: 'makler', name: 'Immobilienkanzlei Stadtkern', kind: 'arbeit', w: 8.6, d: 8.6, h: 3.6, build: makler, adr: '1010 Wien' },
   { id: 'baustelle', place: 'baustelle', name: 'Baustelle Sonnwendviertel', kind: 'arbeit', w: 30, d: 26, h: 10, plot: true, build: bau, adr: '1100 Wien' }, ...['tank1', 'tank2', 'tank3', 'tank4'].map((p, i): SiteDef => ({ id: p, place: p, name: 'Tankstelle ' + ['Favoriten', 'Brigittenau', 'Alsergrund-West', 'Landstraße'][i], kind: 'tank', w: 26, d: 16, h: 6, plot: true, build: tank(false), adr: 'Rund um die Uhr geöffnet' })), { id: 'rast', place: 'rast', name: 'Raststation Donauufer', kind: 'tank', w: 40, d: 26, h: 6, plot: true, build: tank(true), adr: 'an der Autobahn' }
 ]
-export const siteDef = (id: string) => SITES.find(s => s.id === id)!
+/** Zur Laufzeit erzeugte Schauplätze (U-Bahn) */
+export const DYN = new Map<string, SiteDef>()
+export const siteDef = (id: string) => SITES.find(s => s.id === id) ?? DYN.get(id)!
 /** Auffahrt vom Straßenniveau auf das eingeebnete Grundstück */
 function ramp(s: Site, D: SiteDef, dy: number) { const L = Math.max(3.4, -dy * 5), a = -D.w / 2, W: [number, number][] = D.kind === 'villa' ? [[a + 1, a + 9], [-6.5, -3.5]] : [[a, -a]]; for (const [x0, x1] of W) { s.floors.push({ x0, x1, z0: -L, z1: .02, y: dy, y2: 0 }); const g = Math.atan2(-dy, L); s.box('stein', (x0 + x1) / 2, dy / 2 - .2, -L / 2, x1 - x0, .2, Math.hypot(L, dy) + .05, { rx: -g }) } }
 /** Erzeugt den Schauplatz an seiner echten Adresse. */
