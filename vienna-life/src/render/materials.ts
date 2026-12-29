@@ -2,8 +2,13 @@ import * as THREE from 'three'
 import type { CSM } from 'three/examples/jsm/csm/CSM.js'
 /** Von allen Weltmaterialien geteilte Uniforms. */
 export const U = {
-  uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uHour: { value: 12 }, uGlow: { value: new THREE.Color(1, .70, .42) },
+  uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uPud: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uDry: { value: 0 }, uHour: { value: 12 }, uGlow: { value: new THREE.Color(1, .70, .42) },
   tMask: { value: null as THREE.Texture | null }, uFogSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  /** Wind: Richtung x/z, Stärke 0..1, aufsummierte Phase */
+  uWind: { value: new THREE.Vector4(1, 0, .2, 0) }, /** Laub, Herbst, Blüte, Frische */ uFlora: { value: new THREE.Vector4(1, 0, 0, 0) },
+  uFS: { value: new THREE.Color(0, 0, 0) }, uFD: { value: new THREE.Vector3(0, 1, 0) }, uFH: { value: new THREE.Vector2(900, 165) }, uSunC: { value: new THREE.Color() }, uAmb: { value: new THREE.Color(1, 1, 1) },
+  /** Letztes Bild (Farbe, Tiefe) für Spiegelungen auf Wasser und nassem Boden */
+  tPrev: { value: null as THREE.Texture | null }, uPVP: { value: new THREE.Matrix4() }, uSSR: { value: 0 }, tFlow: { value: null as THREE.Texture | null },
   /** Ausschnitt für begehbare Innenräume: Lage (x,y,z), Drehung, Quader */
   uCp: { value: new THREE.Vector4(0, 0, 0, 0) }, uCr: { value: new THREE.Vector2(1, 0) }, uC0: { value: new THREE.Vector3() }, uC1: { value: new THREE.Vector3() }
 }
@@ -12,35 +17,63 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`
 const CLIP = 'uniform vec4 uCp; uniform vec2 uCr; uniform vec3 uC0,uC1;', CUT = 'if(uCp.w>.5){ vec3 cd=vWP-uCp.xyz; vec3 cl=vec3(cd.x*uCr.x-cd.z*uCr.y,cd.y,cd.x*uCr.y+cd.z*uCr.x); if(all(greaterThan(cl,uC0))&&all(lessThan(cl,uC1))) discard; }'
+/** Spiegelung im Bild: verfolgt den Strahl im letzten Bild, liefert Farbe und Deckung */
+export const SSR = /* glsl */`
+uniform highp sampler2D tPrev; uniform mat4 uPVP; uniform float uSSR;
+vec4 ssr(vec3 P,vec3 R,float blur){ if(uSSR<.5||R.y<-.2) return vec4(0.); float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); float t=.10+.22*j,st=.30+.05*j,pt=0.; bool hit=false; vec3 p; vec4 c; vec2 uv; int N=int(uSSR);
+ for(int i=0;i<28;i++){ if(i>=N) break; pt=t; t+=st; st*=1.25; p=P+R*t; c=uPVP*vec4(p,1.); if(c.w<.15) return vec4(0.); uv=c.xy/c.w*.5+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) return vec4(0.); float z=textureLod(tPrev,uv,0.).a,e=c.w-z; if(e>0.&&e<st*1.6+.25){ hit=true; break; } }
+ if(!hit) return vec4(0.); float a=pt,b=t; for(int i=0;i<5;i++){ float m=(a+b)*.5; c=uPVP*vec4(P+R*m,1.); uv=c.xy/c.w*.5+.5; if(c.w>textureLod(tPrev,uv,0.).a) b=m; else a=m; }
+ vec2 q=smoothstep(vec2(0.),vec2(.09),uv)*smoothstep(vec2(0.),vec2(.05,.03),1.-uv); return vec4(min(textureLod(tPrev,uv,clamp(blur*(1.+log2(1.+b)),0.,5.)).rgb,vec3(12.)),q.x*q.y*smoothstep(-.2,-.02,R.y)); }`
+/** Fügt die Spiegelung in das gerichtete Umgebungslicht ein; w = Weltposition, gate = Bedingung */
+const REFL = (w: string, gate: string) => `#include <lights_fragment_maps>\n#if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)\nif(${gate}){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); vec4 sr=ssr(${w},rW,material.roughness*7.); radiance=mix(radiance,sr.rgb,sr.a); }\n#endif`
+/** Schneeauflage auf nach oben gerichteten Flächen beliebiger Materialien */
+const SNOWCAP = `{ float sU=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz); float sK=smoothstep(.38,.74,sU)*smoothstep(.05,.55,uSnow); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),sK); roughnessFactor=mix(roughnessFactor,.82,sK); metalnessFactor*=1.-sK; float wK=uWet*(1.-sK)*smoothstep(-.1,.5,sU+.35); diffuseColor.rgb*=1.-.22*wK; roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.32),wK*.7); }\n#include <lights_physical_fragment>`
 type Shader = THREE.WebGLProgramParametersWithUniforms
 let csm: CSM | null = null
 const all = new Set<THREE.Material>()
 export const setCSM = (c: CSM | null) => { csm = c; all.forEach(attach) }
+const cap = new WeakSet<THREE.Material>()
 const own = new WeakMap<THREE.Material, (s: Shader) => void>()
 function attach(m: THREE.Material) {
   const mine = own.get(m); m.onBeforeCompile = () => {}
   if (csm) csm.setupMaterial(m)
   const c = m.onBeforeCompile
-  m.onBeforeCompile = (s, r) => { c.call(m, s, r); mine?.(s) }
+  m.onBeforeCompile = (s, r) => { Object.assign(s.uniforms, U); c.call(m, s, r); mine?.(s); if (cap.has(m)) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow' + (/uniform[^;]*\buWet\b/.test(s.fragmentShader) ? ';' : ',uWet;')).replace('#include <lights_physical_fragment>', SNOWCAP) }
   m.needsUpdate = true
 }
 /** Registriert ein Material für Kaskadenschatten und optionale Shader-Erweiterung. */
-export function lit<T extends THREE.Material>(m: T, patch?: (s: Shader) => void, key = ''): T {
-  if (patch) own.set(m, patch); all.add(m); attach(m); m.customProgramCacheKey = () => key + (csm ? 'c' : ''); return m
+export function lit<T extends THREE.Material>(m: T, patch?: (s: Shader) => void, key = '', outdoor = false): T {
+  if (outdoor) cap.add(m)
+  if (patch) own.set(m, patch); all.add(m); attach(m); m.customProgramCacheKey = () => key + (csm ? 'c' : '') + (outdoor ? 's' : ''); return m
 }
+// Höhenabhängiger Dunst mit Sonnenstreuung statt gleichförmigem Nebel, für alle Materialien
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vFogW;\n#endif'
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogW=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif'
+THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; uniform float fogDensity; uniform vec3 uFS,uFD; uniform vec2 uFH; varying vec3 vFogW;\n#endif'
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+{ float fd=length(vFogW)+1e-3,fH=uFH.x>0.?uFH.x:1e5; float fq=vFogW.y/fH; float od=fogDensity*exp(-clamp((cameraPosition.y-uFH.y)/fH,-.6,8.))*fd*(abs(fq)>1e-3?(1.-exp(-clamp(fq,-6.,20.)))/fq:1.); float fs=max(dot(vFogW/fd,uFD),0.); vec3 fc=fogColor+uFS*(.42*pow(fs,10.)+.16*fs*fs); gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,1.-exp(-min(od,40.))); }
+#endif`
 // Ein einziger ungültiger oder stark negativer Pixel würde über den Bloom das ganze Bild schwärzen: hier für alle Materialien abfangen.
 if (!THREE.ShaderChunk.opaque_fragment.includes('isnan(outgoingLight)')) THREE.ShaderChunk.opaque_fragment = 'if(any(isnan(outgoingLight))||any(isinf(outgoingLight))) outgoingLight=diffuseColor.rgb*.05; outgoingLight=min(max(outgoingLight,vec3(0.)),vec3(400.));\n' + THREE.ShaderChunk.opaque_fragment
 export const std = (p: THREE.MeshStandardMaterialParameters) => lit(new THREE.MeshStandardMaterial(p))
 export const phys = (p: THREE.MeshPhysicalMaterialParameters) => lit(new THREE.MeshPhysicalMaterial(p))
 const ROOM = /* glsl */`
+// Auslage: Kleiderpuppen, Kartons oder Flaschen als flache Silhouetten in zwei Tiefen
+vec4 ausl(vec2 q,float s){ if(q.x<.02||q.x>.98||q.y<.05||q.y>.9) return vec4(0.); float kd=h21(vec2(floor(s*.13),5.)); vec3 c=vec3(0.); float a=0.; q.y-=.05;
+ if(kd<.42){ float n=2.; float i=floor(q.x*n); vec2 o=vec2(fract(q.x*n)-.5-.12*(h21(vec2(i,s))-.5),q.y); float w=o.y<.34?.045+.0*o.y:o.y<.46?.13-.25*(o.y-.34):o.y<.62?.085+.38*(o.y-.46):.0; a=step(abs(o.x),w)*step(o.y,.62); a=max(a,step(length((o-vec2(0.,.70))*vec2(1.,.8)),.052)); a=max(a,step(abs(o.x),.02)*step(o.y,.68)); vec3 g=mix(vec3(.55,.5,.44),vec3(h21(vec2(i,s+1.)),h21(vec2(i,s+2.)),h21(vec2(i,s+3.))),.6)*.8; c=o.y>.62?vec3(.72,.66,.6):o.y<.30?vec3(.12,.11,.12):g; c*=.6+.5*smoothstep(-.12,.1,o.x); }
+ else if(kd<.74){ float n=5.; float i=floor(q.x*n); vec2 o=vec2(fract(q.x*n),q.y); float H=.10+.36*h21(vec2(i,s)); float r=floor(o.y/.11); a=step(.06,o.x)*step(o.x,.94)*step(o.y,H); c=vec3(h21(vec2(i,r+s)),h21(vec2(i,r+s+7.)),h21(vec2(i,r+s+3.)))*.55+.14; c*=.55+.45*step(.012,mod(o.y,.11))+.25*step(.3,o.x)*step(o.x,.7)*step(.03,mod(o.y,.11))*step(mod(o.y,.11),.08); }
+ else { float n=11.; float i=floor(q.x*n); vec2 o=vec2(fract(q.x*n)-.5,mod(q.y,.24)); float w=o.y<.12?.3:o.y<.15?.3-(o.y-.12)*7.:.1; a=step(abs(o.x),w)*step(o.y,.19)*step(q.y,.48); a=max(a,step(.225,o.y)*step(q.y,.48)); c=mix(vec3(.05,.13,.05),vec3(.32,.14,.04),h21(vec2(i,s+floor(q.y/.24)))); c=mix(c,vec3(.75,.70,.58),step(.04,o.y)*step(o.y,.095)*step(abs(o.x),.3)); c+=.25*smoothstep(.09,.0,abs(o.x+.14)); if(o.y>.225) c=vec3(.3,.2,.12); }
+ return vec4(c,a); }
 // Innenraum-Parallaxe: Strahl gegen einen Raumquader hinter der Scheibe
 vec3 room(vec2 uv,vec3 vT,float seed,float shop,float lightOn,out float lum){
-  vec2 p=fract(uv); vec3 d=vec3(vT.xy/max(.12,-vT.z),1.); float dep=shop>.5?1.6:1.1;
+  vec2 p=fract(uv); vec3 d=vec3(vT.xy/max(.12,-vT.z),1.); float dep=shop>.5?2.1:1.1;
   vec3 inv=1./(d+vec3(1e-4)); vec3 t=vec3(((d.x>0.?1.:0.)-p.x)*inv.x,((d.y>0.?.92:.04)-p.y)*inv.y,dep); float m=min(t.x,min(t.y,t.z)); vec3 h=vec3(p+d.xy*m,m/dep);
   vec3 wall=mix(vec3(.62,.55,.45),vec3(.5,.56,.6),h21(vec2(seed,3.)))*(.75+.25*h21(vec2(seed,9.)));
   vec3 c; if(m==t.y) c=d.y>0.?vec3(.8):vec3(.3,.19,.11); else if(m==t.z){ c=wall; vec2 q=h.xy; float pic=step(.3,q.x)*step(q.x,.62)*step(.42,q.y)*step(q.y,.75); c=mix(c,vec3(h21(vec2(seed,1.)),h21(vec2(seed,2.)),h21(vec2(seed,4.)))*.6,pic); if(shop>.5){ float s=step(.45,fract(q.y*5.))*step(.12,fract(q.x*4.+.1)); vec3 g=.25+.75*vec3(h21(floor(q*vec2(9.,5.))+seed),h21(floor(q*vec2(9.,5.))+seed+7.),h21(floor(q*vec2(9.,5.))+seed+3.)); c=mix(wall*.5,g,s*.8);} else if(q.y<.4&&q.x>.18&&q.x<.82) c=mix(vec3(.25,.16,.1),vec3(.35,.3,.32),h21(vec2(seed,6.))); }
   else c=wall*.82;
-  lum=(1.-.55*h.z)*(.55+.45*h.y); return c;
+  lum=(1.-.55*h.z)*(.55+.45*h.y);
+  if(shop>.5){ if(m==t.y&&d.y>0.) c=mix(vec3(.45),vec3(3.),smoothstep(.09,.05,length(fract(h.xz*vec2(3.,4.))-.5))); if(m==t.x) c*=.7; for(int i=1;i>=0;i--){ float z=i==0?.20:.95; vec4 e=z<m?ausl(p+d.xy*z,seed+float(i)*17.):vec4(0.); c=mix(c,e.rgb,e.a); lum=mix(lum,i==0?1.05:.8,e.a); } }
+  return c;
 }`
 export function facadeMaterial(a: THREE.Texture, n: THREE.Texture, q: number) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
@@ -50,7 +83,7 @@ export function facadeMaterial(a: THREE.Texture, n: THREE.Texture, q: number) {
 attribute vec4 aD; attribute vec4 aC; varying vec2 vF; flat varying vec4 vD; varying vec3 vCol; varying vec3 vWN; varying vec3 vWP;`).replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vF=uv; vD=aD; vCol=aC.rgb*aC.rgb; vWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uHour,uTime; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vCol; varying vec3 vWN; varying vec3 vWP; vec4 fN; vec3 fT,fB,fNg; float fGlass; vec3 fEm;${CLIP}${NOISE}${ROOM}`)
+precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uHour,uTime; uniform vec3 uGlow,uSunC,uSunDir,uAmb; varying vec2 vF; flat varying vec4 vD; varying vec3 vCol; varying vec3 vWN; varying vec3 vWP; vec4 fN; vec3 fT,fB,fNg; float fGlass; vec3 fEm;${CLIP}${NOISE}${ROOM}`)
       .replace('#include <map_fragment>', `${CUT}
 vec4 tx=texture(tA,vec3(vF,vD.x)); fN=texture(tN,vec3(vF,vD.x)); fNg=normalize(vWN); float fl=step(.985,abs(fNg.y));
 fT=fl>.5?vec3(1,0,0):normalize(vec3(-fNg.z,0.,fNg.x)); fB=cross(fT,fNg); fGlass=vD.x>33.5?0.:smoothstep(.35,.65,fN.b); fEm=vec3(0.);
@@ -64,16 +97,23 @@ if(fGlass>.02 && vD.x<33.5){
   if(dist<${q > 0 ? '170.' : '70.'}) rm=room(vF,vT,sd*91.,shop,on,lum); else {rm=mix(vec3(.42,.36,.3),vec3(.3,.33,.36),h21(vec2(sd,3.)))*(.7+.5*h21(floor(vF*vec2(5.,4.))+sd));lum=.55;}
   float cur=shop>.5?0.:step(.45,h21(cell+vD.y+5.)); vec2 p=fract(vF); float cs=cur*smoothstep(.0,.05,abs(p.x-.5)-.09-.12*h21(cell+2.)); vec3 cc=vec3(.86,.84,.78)*(.8+.2*sin(p.x*140.));
   rm=mix(rm,cc,cs*.85); vec3 warm=mix(vec3(1.,.72,.42),vec3(.9,.95,1.),step(.86,sd)); fEm=rm*lum*warm*on*(shop>.5?1.7:1.35)*fGlass;
-  if(shop>.5) fEm+=rm*lum*(1.-uNight)*.5*fGlass; else fEm+=rm*(.018+.03*cs)*(1.-uNight)*fGlass;
-  alb=mix(alb,vD.x>19.5&&vD.x<20.5?vec3(.30,.36,.40):mix(vec3(.17,.185,.19),vec3(.09,.10,.105),shop),fGlass);
+  if(shop>.5) fEm+=rm*lum*vec3(1.,.9,.76)*(1.-uNight)*(.10+.16*step(.35,sd))*fGlass; else fEm+=rm*(.018+.03*cs)*(1.-uNight)*fGlass;
+  alb=mix(alb,vD.x>19.5&&vD.x<20.5?vec3(.05,.065,.075):mix(rm*(.10+.22*cs),rm*.14,shop),fGlass);
 }
-float ao=vD.x>33.5?fN.b:fN.a; alb*=mix(1.,ao,.55); diffuseColor.rgb=alb;`)
+float ao=vD.x>33.5?fN.b:fN.a; alb*=mix(1.,ao,.72); if(vD.x<33.5){ alb*=1.-uWet*.16*(1.-fGlass)*smoothstep(.35,.7,fbm(vWP.xz*.9+vec2(vD.y,vWP.y*.12))+.25*step(vF.y,.12)); } diffuseColor.rgb=alb;`)
       .replace('#include <normal_fragment_maps>', `
 { vec2 nn=fN.xy*2.-1.; nn*=mix(1.,.0,fGlass*.9); nn*=mix(1.15,.35,smoothstep(60.,400.,dist)); vec3 wn=normalize(fT*nn.x+fB*nn.y+fNg*sqrt(max(.05,1.-dot(nn,nn)))); if(fGlass>.5) wn=normalize(wn+.012*(vec3(h21(floor(vF)+vD.y),h21(floor(vF)+vD.y+3.),h21(floor(vF)+9.))-.5)); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.92,.5,uWet*max(0.,fNg.y)),.05,fGlass); if(vD.x>34.5&&vD.x<37.5) roughnessFactor=mix(.75,.35,uWet);`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=fGlass;`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.92,.5,uWet*max(0.,fNg.y)),.06,fGlass); if(vD.x>34.5&&vD.x<37.5) roughnessFactor=mix(.75,.35,uWet);`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=0.;`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=fEm; { float hgt=max(0.,vWP.y-(vWP.y-vF.y*4.)); totalEmissiveRadiance+=diffuseColor.rgb*uGlow*uNight*(1.-fGlass)*.20*exp(-hgt/7.)*(vD.x<33.5?1.:.05); }`)
-  }, 'fac' + q)
+      // Doppelverglasung spiegelt stärker als eine einzelne Fläche; gegenüber liegt meist eine Häuserzeile, erst darüber der Himmel
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nmaterial.specularColor=mix(material.specularColor,vD.x>19.5&&vD.x<20.5?vec3(.26,.29,.31):vec3(.13,.135,.14),fGlass); material.specularF90=1.;`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=1.-.93*fGlass;')
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+#if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
+if(fGlass>.1){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); float az=atan(rW.x,rW.z); float hz=(17.+13.*vn(vec2(az*7.+vD.y,floor(vD.y)))-min(vWP.y-(vWP.y-vF.y*4.),40.))/26.; float el=rW.y/max(.05,length(rW.xz)); float k=1.-smoothstep(hz-.015,hz+.015,el); float wx=step(.36,fract(az*46.))*step(.4,fract(el*9.+.2)); vec3 hs=mix(vec3(.55,.50,.42),vec3(.42,.41,.40),vn(vec2(az*7.,3.)))*(uAmb*.42+uSunC*.30*max(0.,.35+.65*dot(-rW.xz,uSunDir.xz)))*(1.-.62*wx); hs+=uGlow*uNight*.10*wx*step(.6,h21(floor(vec2(az*46.,el*9.+.2)))); radiance=mix(radiance,hs,k*fGlass*.92); }
+#endif`)
+  }, 'fac' + q, true)
 }
 /** Kachelgröße je Bodenlayer in Metern */
 const GS = [4, 3, 4, 5, 4, 4, 3, 8, 6, 4, 4, 4, 3]
@@ -84,21 +124,40 @@ export function groundMaterial(a: THREE.Texture, n: THREE.Texture) {
 attribute vec4 aD; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP;`).replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vF=uv; vD=aD; vWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uRain,uTime; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP; vec4 fN,tx; vec3 fNg; float pud,fr;${CLIP}${NOISE}
+precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uRain,uTime,uPud,uSnow,uFrost,uDry; uniform vec4 uFlora,uWind; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP; vec4 fN,tx; vec3 fNg; float pud,fr,sno; vec2 mN;${CLIP}${NOISE}${SSR}
 const float GS[13]=float[13](${GS.map(v => v.toFixed(1)).join(',')});`)
       .replace('#include <map_fragment>', `${CUT}
-int ly=int(vD.x+.5); float gs=GS[ly]; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition);
-tx=texture(tA,vec3(g,vD.x)); fN=texture(tN,vec3(g,vD.x));
-float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,vD.x)); vec4 n2=texture(tN,vec3(g2,vD.x)); tx=mix(tx,t2,.45); fN.zw=mix(fN.zw,n2.zw,.4);} 
-float mac=fbm(vF*.045)+.5*fbm(vF*.31); vec3 alb=tx.rgb*(.62+.5*mac); if(ly==4||ly==5||ly==11) alb=mix(alb,alb*vec3(1.25,1.08,.72),smoothstep(.45,.8,fbm(vF*.021+4.)));
-if(ly==0){ float pt=step(.63,vn(floor(vF*vec2(.09,.13))+7.))*step(.5,vn(vF*.07)); alb*=1.-.13*pt; float ck=smoothstep(.035,.0,abs(fbm(vF*.55)-.5))*smoothstep(.5,.7,fbm(vF*.05+9.)); alb*=1.-.35*ck; }
+int ly=int(vD.x+.5); float gs=GS[ly]; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition),flt=step(.8,fNg.y); mN=vec2(0.);
+tx=texture(tA,vec3(g,vD.x)); fN=texture(tN,vec3(g,vD.x)); bool gras=ly==4||ly==5||ly==10; bool str=ly<=1;
+float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,vD.x)); vec4 n2=texture(tN,vec3(g2,vD.x)); tx=mix(tx,t2,.45); fN.zw=mix(fN.zw,n2.zw,.4);}
+float m1=fbm(vF*.045),m2=fbm(vF*.31); vec3 alb=tx.rgb*(.62+.5*(m1+.5*m2));
+if(ly==0){ // Asphalt: Gesteinskörnung, Flickstellen mit Vergussnaht, Risse, Ölflecken
+  float gl=dot(alb,vec3(.33)); alb=mix(alb,gl*vec3(.94,.98,1.06),.9)*.82; vec2 pc=vF*vec2(.105,.082)+.35*vn(vF*.05),pi=floor(pc),pf=fract(pc); float ph=h21(pi+3.),on=step(.80,ph); vec2 pe=min(pf-.12,.62+.25*h21(pi)-pf); float ed=min(pe.x,pe.y)*9.; float ins=on*smoothstep(.0,.03,ed); alb*=1.-.26*ins*(.6+.4*h21(pi+9.)); alb*=1.-.55*on*smoothstep(.07,.02,abs(ed));
+  if(dist<70.){ float fw=max(fwidth(vF.x),fwidth(vF.y)); float gk=1.-smoothstep(.12,.45,fw*47.); float g2=1.-smoothstep(.12,.45,fw*92.); float a1=vn(vF*92.),a2=vn(vF*47.+3.); alb*=1.+(g2*(a1-.5)*.6+gk*(a2-.5)*.45); alb+=g2*.06*smoothstep(.8,.95,a1)*a2; mN+=(vec2(vn(vF*92.+vec2(.6,0.)),vn(vF*92.+vec2(0.,.6)))-a1)*.6*g2;
+    vec2 wq=vF+.55*vec2(vn(vF*1.3),vn(vF*1.3+7.))+.16*vec2(vn(vF*6.1),vn(vF*6.1+3.))+.05*vec2(a2,a1); float cr=abs(vn(wq*.62)-.5); float ck=smoothstep(.0075,.001,cr)*smoothstep(.62,.76,vn(vF*.06+9.)); alb*=1.-.62*ck*(1.-smoothstep(25.,70.,dist)); }
+  alb*=1.-.35*smoothstep(.70,.82,vn(vF*1.1+31.))*smoothstep(.45,.7,vn(vF*.13+2.)); }
+else if(ly==1){ float gl=dot(alb,vec3(.33)); alb=mix(alb,vec3(gl),.45)*.92; alb*=.86+.28*h21(floor(vF*vec2(8.,8.))); }
+else if(ly==2||ly==3){ float gl=dot(alb,vec3(.33)); alb=mix(alb,vec3(gl)*vec3(1.02,1.,.96),.5); float gum=smoothstep(.985,.99,vn(vF*9.))*(1.-smoothstep(8.,24.,dist)); alb*=1.-.3*gum; alb*=.90+.2*smoothstep(.3,.7,fbm(vF*.8)); }
+if(gras||ly==11||ly==8){ // Pflanzenflächen folgen der Jahreszeit
+  float gl=dot(alb,vec3(.3,.55,.15)); vec3 dryc=gl*vec3(1.55,1.22,.62); alb=mix(alb,vec3(gl)*vec3(.86,1.12,.42),.4); alb=mix(alb,dryc,clamp(uDry*.72+smoothstep(.5,.8,fbm(vF*.021+4.))*.35,0.,.9)); alb*=1.+.22*uFlora.w; alb*=.8+.42*smoothstep(.25,.75,vn(vF*.9))*(.6+.8*vn(vF*4.1)); if(ly==8) alb=mix(alb,gl*vec3(1.3,.95,.6),uDry*.6);
+  if(ly==4&&uFlora.w>.02){ float fl=step(.965,h21(floor(vF*7.)))*smoothstep(.55,.75,vn(vF*.12+5.)); alb=mix(alb,mix(vec3(.8,.62,.05),vec3(.85),step(.5,h21(floor(vF*7.)+4.))),fl*uFlora.w*(1.-smoothstep(9.,30.,dist))); } }
 if(vD.y>.5) alb=vec3(.12,.13,.135);
-pud=uWet*smoothstep(.52-.12*uWet,.62,fbm(vF*.17+3.)+.10*(1.-fN.a))*step(float(ly),3.5)*step(.9,fNg.y); fr=mix(tx.a,mix(.42,.05,pud),uWet*(org>.5&&ly!=0?.35:.92)); alb*=mix(1.,mix(.58,.42,pud),uWet*(org>.5&&ly!=0?.4:1.)); diffuseColor.rgb=alb*mix(1.,fN.b,.6);`)
+if(uFlora.y>.02&&vD.y<.5&&flt>.5&&dist<130.){ // Herbstlaub sammelt sich in Flecken und am Rand
+  vec2 lq=vF*(str?7.:8.5)+vn(vF*2.)*1.5,li=floor(lq),lf=fract(lq)-.5; float lh=h21(li); float a=lh*6.28; lf=mat2(cos(a),-sin(a),sin(a),cos(a))*(lf-.2*vec2(h21(li+1.)-.5,h21(li+2.)-.5)); float shp=1.-smoothstep(.2,.3,abs(lf.y)*1.9+lf.x*lf.x*1.4+.04*sin(lf.x*40.)); float am=(str?.16:ly==2?.2:ly==3?.42:.62)*uFlora.y; float cv=step(1.-am*smoothstep(.28,.68,fbm(vF*.16+7.))*1.5,h21(li+5.)); vec3 lc=mix(mix(vec3(.40,.19,.04),vec3(.52,.36,.06),h21(li+7.)),vec3(.30,.08,.03),step(.78,h21(li+8.))); float lk=shp*cv*(1.-smoothstep(40.,130.,dist)); alb=mix(alb,lc*(.7+.5*h21(li+3.)),lk); alb=mix(alb,vec3(.24,.14,.05),am*.35*smoothstep(35.,120.,dist)*smoothstep(.3,.65,fbm(vF*.16+7.))); }
+float low=fbm(vF*.17+3.)+.07*(1.-fN.a)*(1.-smoothstep(6.,30.,dist))+.10*vn(vF*.9); float hard=(org>.5&&ly!=0)?.0:1.; pud=uPud*smoothstep(.60-.20*uPud,.66-.15*uPud,low)*hard*flt*step(vD.y,.5); if(hard<.5) pud=uPud*.55*smoothstep(.62,.74,low)*flt*step(vD.y,.5);
+sno=0.; if(uSnow>.01&&vD.y<.5){ float nz=fbm(vF*.55)+.35*vn(vF*3.1)-.15; float need=str?.62:ly==2?.34:ly==3?.30:.02; float cv=smoothstep(need,need+.34,uSnow*(1.12+.25*nz)-.35*(1.-nz)*(str?.55:.25)); sno=cv*smoothstep(.35,.7,fNg.y); if(str) sno*=.86; }
+float wt=uWet*(1.-sno*.8); fr=mix(tx.a,mix(ly==0?.40:.36,.035,pud),wt*(hard<.5?.35:.93)); alb*=mix(1.,mix(.50,.36,pud),wt*(hard<.5?.4:1.)); diffuseColor.rgb=alb*mix(1.,fN.b,.72);
+if(uFrost>.02&&gras) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.57,.60),uFrost*.5*(1.-sno)*smoothstep(.3,.8,vn(vF*3.)));
+if(sno>.001){ float tr=str?1.:(ly==2||ly==3)?.45:0.; vec3 sc=mix(vec3(.80,.845,.91),vec3(.40,.385,.37),tr*(.35+.5*vn(vF*.7+3.))*(.6+.4*uWet)); sc*=.93+.1*vn(vF*5.); sc+=.5*step(.9965,h21(floor(vF*55.)))*(1.-smoothstep(3.,14.,dist))*(1.-tr); diffuseColor.rgb=mix(diffuseColor.rgb,sc,sno); fr=mix(fr,.86-.35*tr*uWet,sno); pud*=1.-sno; }
+if(ly==3&&fNg.y<.5&&vF.y<.3){ float al=smoothstep(.26,.02,vF.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.055,.028),al*.75); fr=mix(fr,.25,al*.6); }`)
       .replace('#include <normal_fragment_maps>', `
-{ vec2 nn=(fN.xy*2.-1.)*(1.-pud)*mix(1.1,.2,smoothstep(20.,160.,dist)); if(uRain>.05&&fNg.y>.8&&dist<40.){ vec2 q=vF*2.2; vec2 c=floor(q); float ph=fract(uTime*1.7+h21(c)); vec2 o=fract(q)-.3-.4*vec2(h21(c+1.),h21(c+2.)); float r=length(o); nn+=normalize(o+1e-4)*sin((r-ph*.45)*60.)*smoothstep(.06,.0,abs(r-ph*.45))*(1.-ph)*.5*uRain*(.3+pud); }
+{ vec2 nn=(fN.xy*2.-1.)*(1.-pud)*(1.-.8*sno)*mix(1.25,.2,smoothstep(20.,160.,dist))+mN*(1.-pud)*(1.-sno); if(sno>.02&&dist<60.){ float e=.12; float a0=fbm(vF*1.4); nn+=vec2(a0-fbm(vF*1.4+vec2(e,0.)),a0-fbm(vF*1.4+vec2(0.,e)))*1.9*sno; }
+if(uRain>.04&&fNg.y>.8&&dist<38.){ for(int k=0;k<2;k++){ vec2 q=vF*(k==0?2.3:3.7)+float(k)*5.3; vec2 c=floor(q); float T=uTime*(1.5+.4*float(k))+h21(c); float ph=fract(T); vec2 o=fract(q)-.3-.4*vec2(h21(c+1.+floor(T)),h21(c+2.+floor(T))); float r=length(o); nn+=normalize(o+1e-4)*sin((r-ph*.42)*70.)*smoothstep(.07,.0,abs(r-ph*.42))*(1.-ph)*.42*step(h21(c+floor(T)),uRain*1.1)*(.06+.94*pud); } }
+if(pud>.05) nn+=(vec2(vn(vF*3.+uTime*.7*uWind.xy),vn(vF*3.+9.-uTime*.6*uWind.yx))-.5)*.05*uWind.z*pud;
 vec3 t=abs(fNg.y)>.7?normalize(vec3(1.,-fNg.x/fNg.y,0.)):normalize(vec3(-fNg.z,0.,fNg.x)); vec3 b=abs(fNg.y)>.7?cross(t,fNg):vec3(0,1,0); normal=normalize((viewMatrix*vec4(normalize(t*nn.x+b*nn.y+fNg*sqrt(max(.05,1.-dot(nn,nn)))),0.)).xyz); }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=vD.y>.5?.45:fr;`).replace('#include <metalnessmap_fragment>', `float metalnessFactor=vD.y>.5?.6:0.;`)
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=diffuseColor.rgb*uGlow*uNight*(float(ly)<3.5?.13:.02);`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=diffuseColor.rgb*uGlow*uNight*(float(ly)<3.5?.10:.015);`)
+      .replace('#include <lights_fragment_maps>', REFL('vWP', 'material.roughness<.34&&fNg.y>.7&&dist<120.'))
   }, 'gnd')
 }
 /** Fernterrain mit Rasterkarte; nahe Chunks werden über eine Maske ausgespart. */
@@ -106,18 +165,35 @@ export function farMaterial(map: THREE.Texture) {
   return lit(new THREE.MeshStandardMaterial({ roughness: .95, map }), s => {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tMask; uniform float uNight,uTime; uniform vec3 uGlow; varying vec3 vWP;${NOISE}\nfloat wat;`)
-      .replace('#include <map_fragment>', `if(texture2D(tMask,vMapUv).r>.5) discard;\n#include <map_fragment>\nwat=smoothstep(1.35,1.6,diffuseColor.b/max(.001,diffuseColor.r)); diffuseColor.rgb*=.75+.5*fbm(vWP.xz*.06); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02,.045,.045),wat);`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tMask; uniform float uNight,uTime,uSnow,uDry; uniform vec4 uFlora; uniform vec3 uGlow; varying vec3 vWP;${NOISE}\nfloat wat;`)
+      .replace('#include <map_fragment>', `if(texture2D(tMask,vMapUv).r>.5) discard;\n#include <map_fragment>\nwat=smoothstep(1.35,1.6,diffuseColor.b/max(.001,diffuseColor.r)); diffuseColor.rgb*=.75+.5*fbm(vWP.xz*.06); { float gr=smoothstep(1.02,1.25,diffuseColor.g/max(.001,diffuseColor.r)); float gl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,gl*vec3(.92,1.08,.60),gr*.6); diffuseColor.rgb=mix(diffuseColor.rgb,gl*mix(vec3(1.35,1.02,.62),vec3(1.7,.95,.35),uFlora.y),gr*max(uDry*.6,uFlora.y*.7)); diffuseColor.rgb*=.78; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),uSnow*(1.-wat)*(.55+.3*gr)); } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.045,.038),wat);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.95,.12,wat);')
       .replace('#include <emissivemap_fragment>', `{ float r=smoothstep(.09,.05,abs(diffuseColor.r-diffuseColor.b))*step(.05,diffuseColor.r); totalEmissiveRadiance+=uGlow*uNight*r*.035*(1.-wat); }`)
   }, 'far')
 }
+const [WX, WZ, WW, WH] = [-5888, -8960, 11008, 13056]
 export function waterMaterial() {
-  return lit(new THREE.MeshStandardMaterial({ color: 0x1d3a36, roughness: .07, metalness: .0 }), s => {
+  return lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .05, metalness: .0 }), s => {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime,uRain; varying vec3 vWP;${NOISE}\nfloat wv(vec2 p){return fbm(p*.35+vec2(uTime*.12,uTime*.31))+.4*fbm(p*1.3-vec2(uTime*.4,uTime*.13));}`)
-      .replace('#include <normal_fragment_maps>', `{ float e=.18,d=length(vWP-cameraPosition),k=.42/(1.+d*.012); float a=wv(vWP.xz),b=wv(vWP.xz+vec2(e,0)),c=wv(vWP.xz+vec2(0,e)); normal=normalize((viewMatrix*vec4(normalize(vec3((a-b)/e*k,1.,(a-c)/e*k)),0.)).xyz); }`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uTime,uRain,uNight,uSnow; uniform vec4 uWind; uniform sampler2D tFlow; varying vec3 vWP; float foam,wd;${NOISE}${SSR}
+// Wellenhöhe: Windwellen quer zum Wind, kleine Kräusel, Wirbel der Strömung
+float wH(vec2 p,vec2 w,float k){ vec2 q=vec2(dot(p,w),dot(p,vec2(-w.y,w.x))*.45); float h=(vn(q*.55)+.55*vn(q*1.25+4.)+.3*vn(q*2.7+9.))*k; return h; }
+vec2 grad(vec2 p,vec2 w,float k,float e){ float a=wH(p,w,k); return vec2(wH(p+vec2(e,0.),w,k)-a,wH(p+vec2(0.,e),w,k)-a)/e; }`)
+      .replace('#include <map_fragment>', `vec3 fl=texture2D(tFlow,(vWP.xz-vec2(${WX}.,${WZ}.))/vec2(${WW}.,${WH}.)).rgb; vec2 fv=(fl.rg*255.-128.)/127.; float spd=length(fv); wd=fl.b*60.; float dist=length(vWP-cameraPosition);
+float dp=1.-exp(-wd*.16); vec3 shal=vec3(.105,.098,.058),deep=mix(vec3(.020,.040,.036),vec3(.030,.044,.032),smoothstep(.1,.5,spd)); float sed=fbm(vWP.xz*.018-fv*uTime*.05)*.6+.7; diffuseColor.rgb=mix(shal,deep*sed,dp);
+// Schaumstreifen in der Strömung und ein schmaler Saum am Ufer
+vec2 fd=spd>.02?fv/spd:vec2(1.,0.); vec2 q=vec2(dot(vWP.xz,fd)-uTime*spd*1.5,dot(vWP.xz,vec2(-fd.y,fd.x))); float st=vn(q*vec2(.11,.7))*vn(q*vec2(1.7,3.9)+7.)*(.6+.6*vn(q*vec2(6.,9.))); foam=smoothstep(.62,.86,st)*.14*smoothstep(.2,.7,spd)*(1.-smoothstep(30.,110.,dist)); foam+=smoothstep(3.2,.0,wd+1.6*vn(vWP.xz*1.7+uTime*.35))*.30*(.25+uWind.z+spd*.5); foam=min(foam,.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.58,.55),foam);`)
+      .replace('#include <normal_fragment_maps>', `{ vec2 w=normalize(uWind.xy+1e-3); float amp=.10+.34*uWind.z; float far=1./(1.+dist*.0075); vec2 n=vec2(0.);
+// Zwei Phasen überblenden, damit die Strömung endlos fließt, ohne das Muster zu verzerren
+float T=uTime*.22; vec2 V=fv*4.6; float a=fract(T),b=fract(T+.5); float k=abs(1.-2.*a); vec2 p=vWP.xz; vec2 dr=w*uTime*(.35+1.1*uWind.z);
+vec2 na=grad(p*1.15-V*(a-.5)+floor(T)*3.7,fd,1.,.16),nb=grad(p*1.15-V*(b-.5)+floor(T+.5)*5.1,fd,1.,.16); n+=mix(na,nb,k)*(.03+.085*spd);
+n+=grad(p*.55-dr,w,1.,.2)*amp*.42; n+=grad(p*1.9-dr*1.7,vec2(w.x*.8-w.y*.6,w.y*.8+w.x*.6),1.,.12)*amp*.24*(1.-smoothstep(40.,160.,dist)); { vec2 g3=grad(p*.17-dr*.5,w,1.,.4); n+=g3*amp*.55; } n*=far;
+if(uRain>.04&&dist<60.) for(int i=0;i<3;i++){ vec2 q=p*(1.5+.9*float(i))+float(i)*3.1,c=floor(q); float t0=uTime*(1.1+.3*float(i))+h21(c)*4.,ph=fract(t0),id=floor(t0); vec2 o=fract(q)-.25-.5*vec2(h21(c+id),h21(c+id+2.)); float r=length(o); n+=normalize(o+1e-4)*sin((r-ph*.5)*52.)*smoothstep(.12,.0,abs(r-ph*.5))*(1.-ph)*.34*step(h21(c+id+5.),uRain)*(1.-smoothstep(25.,60.,dist)); }
+normal=normalize((viewMatrix*vec4(normalize(vec3(-n.x,1.,-n.y)),0.)).xyz); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.05+.17*smoothstep(30.,700.,dist)+.05*uWind.z+foam*.8+.05*uRain,.03,1.);')
+      .replace('#include <lights_fragment_maps>', REFL('vWP', 'dist<420.'))
   }, 'wat')
 }
 

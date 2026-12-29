@@ -4,6 +4,7 @@ import { World } from '../world/world'
 import { Landmarks } from '../world/landmarks'
 import { Props } from '../world/props'
 import { Sky, type Weather } from '../world/sky'
+import { SEASON_DAY, nextWeather, spell, type Season } from '../world/weather'
 import { Graph } from '../world/graph'
 import { CH, CX0, CX1, CZ0, CZ1, type ChunkOut } from '../world/format'
 import { Pipeline, PRESET } from '../render/pipeline'
@@ -23,6 +24,7 @@ import { Rig } from './camera'
 import { Flow, Scheduler } from './flow'
 import * as S from './state'
 import type { UI } from './ui'
+import { Grass } from '../world/flora'
 import { Transit } from '../transit/transit'
 export interface Spot { id: string; name: string; x: number; z: number; kind: string }
 /** Bekannte Orte für Karte, Taxi und Missionen */
@@ -36,13 +38,13 @@ export class Game {
   acts: Record<string, Handler> = {}; override: { act: string; arg?: any; cb: (arg: any, u: Use) => void; label?: string; flow: Flow }[] = []; extra: { x: number; z: number; r: number; label: string; cb: () => void; y?: number }[] = []; near: { label: string; key: 'aktion' | 'fahrzeug'; cb: () => void } | null = null; nearCar: Car | null = null
   marks: { x: number; z: number; r: number; color: string; label: string; flow?: Flow; m: THREE.Mesh }[] = []; way: { x: number; z: number; label: string; auto: boolean } | null = null; route: [number, number][] = []; routeLen = 0; private routeT = 0; turnHint: { d: number; dir: number } | null = null; npcs = new Map<Site, { a: Actor; d: Site['npc'][0] }[]>(); show = new Map<Site, CarView[]>(); talkPed: Ped | null = null; followers: { a: Actor; x: number; y: number; z: number; yaw: number }[] = []
   beams: THREE.SpotLight[] = []; private obs: Obst[] = []; private fps = { n: 0, t: 0, v: 60, cool: 0 }; private blockAt = 0; carry: THREE.Object3D | null = null; private wNext = 0; comfort = { bad: 0, hits: 0 }; busy = false; private stuckT = 0; orbit = 0; private vel = new THREE.Vector3(); private lastP = new THREE.Vector3(); loaded: Promise<void> | null = null; private tick10 = 0; streets = ''; showLook = false; hornT = 0; private bellH = -1; doorsOpen = false; private lastCarV = 0; private waterT = 0; onDamage: (dv: number) => void = () => {}
-  tr = new Transit(this)
+  grass: Grass | null = null; tr = new Transit(this)
   constructor(public host: HTMLElement, public input: Input) { S.useStore(); this.set = S.loadSettings(); this.r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); this.r.domElement.className = 'gl'; host.prepend(this.r.domElement); input.el = this.r.domElement }
   // ---------- Aufbau ----------
   async boot(step: (s: string, f: number) => void) {
-    const q = this.set.quality, D = PRESET[q], an = Math.min(8, this.r.capabilities.getMaxAnisotropy()); this.world = new World(D); this.sky = new Sky(this.scene, this.r); this.scene.add(this.world.root, this.smoke.pts)
+    const q = this.set.quality, D = PRESET[q], an = Math.min(8, this.r.capabilities.getMaxAnisotropy()); this.world = new World(D); this.sky = new Sky(this.scene, this.r, D.rain); this.sky.onThunder = d => this.snd.thunder(d); this.scene.add(this.world.root, this.smoke.pts)
     for (let i = 0; i < 2; i++) { const l = new THREE.SpotLight(0xfff0d8, 0, 60, .5, .7, 1.5); this.beams.push(l); this.scene.add(l, l.target) }
-    this.props = new Props(this.r, D.props, q === 'niedrig' ? 3 : q === 'mittel' ? 4 : 6); this.scene.add(this.props.root); this.pipe = new Pipeline(this.r, this.scene, this.cam, q)
+    this.props = new Props(this.r, D.props, q === 'niedrig' ? 3 : q === 'mittel' ? 4 : 6, q === 'niedrig' ? 256 : 512); this.props.lodT = q === 'niedrig' ? 34 : q === 'mittel' ? 46 : q === 'hoch' ? 62 : 85; this.scene.add(this.props.root); if (D.grass) { this.grass = new Grass(D.grass, this.world.ground, (x, z) => !this.plots.some(s => s.inside(x, z, .4))); this.scene.add(this.grass.mesh); this.world.onChunk.push(() => this.grass!.clear()) }; this.pipe = new Pipeline(this.r, this.scene, this.cam, q)
     const plots = SITES.filter(s => s.plot).map(s => ({ s, p: PLACES[s.place] })); const clean = (a: Float32Array | undefined, st: number, xi: number, zi: number, cx: number, cz: number) => { if (!a) return a; const L = plots.filter(({ p }) => Math.abs(p.x - (cx + .5) * CH) < 200 && Math.abs(p.z - (cz + .5) * CH) < 200); if (!L.length) return a; const o: number[] = []; for (let i = 0; i < a.length; i += st) { const x = a[i + xi], z = a[i + zi]; if (L.some(({ s, p }) => { const dx = x - p.x, dz = z - p.z, d = -(dx * p.nx + dz * p.nz), t = dx * p.nz - dz * p.nx; return d > -7 && d < s.d + 2 && Math.abs(t) < s.w / 2 + 2 })) continue; for (let k = 0; k < st; k++) o.push(a[i + k]) } return new Float32Array(o) }
     this.world.onChunk.push((o: ChunkOut, on) => { if (on) { o.props = clean(o.props, 6, 1, 3, o.cx, o.cz); if (o.props) this.graph.offroad(o.props, (o.cx + .5) * CH, (o.cz + .5) * CH) } this.props.chunk(o, on); this.traffic.chunk(o.cx, o.cz, on ? o.props : undefined) }); this.world.onFar.push((o, on) => { if (on) o.trees = clean(o.trees, 4, 0, 2, o.cx, o.cz); this.props.farTrees(o, on) })
     step('Straßennetz', .05); await Promise.all([this.world.init(an, (s, f) => step(s, .05 + f * .5)), this.graph.load(), loadAnims(), loadHero()]); setPoolMaterial(poolMaterial()); step('Innenräume', .58); await loadInterior(an)
@@ -116,7 +118,7 @@ export class Game {
   frame(dt: number) {
     dt = Math.min(dt, .066); const I = this.input; I.poll(); if (!this.paused) this.t += dt; this.perf(dt)
     const run = this.playing && !this.paused; I.blocked = !run || this.ui.modal; if (run) this.sim(dt); else if (this.playing) this.ui.idle(); else this.menuCam(dt); if (this.fixCam) { const q = this.fixCam; this.cam.position.set(q[0], q[1], q[2]); this.cam.up.set(0, 1, 0); this.cam.lookAt(q[3], q[4], q[5]); this.cam.fov = q[6] ?? 60; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld() }
-    const a = this.aim ?? (this.playing ? this.pos() : this.cam.position), f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); this.world.update(a.x, a.z, f.x, f.z, this.playing && !this.warm ? 1 : 3); this.sky.update(run ? dt : 0, this.t, this.cam, this.vel); if (this.site && !this.site.outdoor) { this.scene.environmentIntensity = .62; this.sky.rainMesh.visible = false } this.lm.update(this.t); this.props.update(this.cam.position, this.t); this.lampsUpdate(); const n = this.sky.night; this.traffic.render(this.cam, n, PRESET[this.set.quality].props); this.crowd.render(this.cam)
+    const a = this.aim ?? (this.playing ? this.pos() : this.cam.position), f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); this.world.update(a.x, a.z, f.x, f.z, this.playing && !this.warm ? 1 : 3); this.sky.update(run ? dt : 0, this.t, this.cam, this.vel); if (this.site && !this.site.outdoor) { this.scene.environmentIntensity = .62; this.sky.rainMesh.visible = false } this.lm.update(this.t); this.props.update(this.cam.position, this.t); this.grass?.update(this.cam.position, !this.tr.under && (!this.site || this.site.outdoor)); this.sky.trees += (this.props.treeNear - this.sky.trees) * Math.min(1, dt); this.sky.groundY = this.world.ground.terrain(this.cam.position.x, this.cam.position.z); this.lampsUpdate(); const n = this.sky.night; this.traffic.render(this.cam, n, PRESET[this.set.quality].props); this.crowd.render(this.cam)
     this.tr.ready && this.tr.hide(); this.smoke.update(run ? dt : 0, .12 + (1 - n) * .8, innerHeight * .9); this.pipe.light(this.sky.lightDir, this.sky.sunColor, this.tr.under ? 0 : this.sky.sunI); this.pipe.render(dt)
   }
   private perf(dt: number) { const f = this.fps; f.n++; f.t += dt; if (f.t < 1) return; f.v = f.n / f.t; f.n = f.t = 0; f.cool--; if (!this.set.auto || f.cool > 0 || !this.playing || document.hidden) return; const p = this.pipe; if (f.v < 34 && p.scale > .5) { p.scale = Math.max(.5, p.scale - (f.v < 22 ? .2 : .1)); p.resize(); f.cool = 3 } else if (f.v > 57 && p.scale < 1) { p.scale = Math.min(1, p.scale + .05); p.resize(); f.cool = 6 } } get fpsv() { return Math.round(this.fps.v) }
@@ -128,7 +130,7 @@ export class Game {
     const I = this.input, s = this.st; this.sched.tick(dt); this.tick10 -= dt; const c = this.car; if (this.lampSet && !this.site && !this.tr.ride) { this.lampSet = false; for (const p of this.props.points) { p.color.setHex(0xffc27a); p.distance = 26 } }
     // Uhr, Wetter, Bedürfnisse
     const h0 = this.sky.hour, dh = dt * 24 / (this.set.daylen * 60); this.sky.hour += dh; s.energy = Math.max(0, s.energy - dh * (s.food < .1 ? .06 : .032)); s.food = Math.max(0, s.food - dh * .045); if (this.sky.hour >= 24) { this.sky.hour -= 24; this.sky.day = 1 + (this.sky.day % 365); this.ui.bill(S.nextDay(s)); this.save() } const hh = Math.floor(this.sky.hour); if (hh !== Math.floor(h0) && hh !== this.bellH) { this.bellH = hh; const d = Math.hypot(this.pos().x, this.pos().z); if (d < 700 && !this.site) this.snd.bell(Math.min(3, hh % 12 || 12), .12 * (1 - d / 700)) } s.played += dt
-    this.wNext -= dh; if (this.wNext < 0) { this.wNext = 2 + Math.random() * 4; const r = Math.random(), w: Weather = r < .38 ? 'klar' : r < .66 ? 'wolkig' : r < .8 ? 'bedeckt' : r < .94 ? 'regen' : 'nebel'; if (s.played > 60) this.sky.setWeather(w) }
+    this.wNext -= dh; if (this.wNext < 0) { if (s.played > 60) this.sky.setWeather(nextWeather(this.sky.weather, this.sky.day, this.sky.hour, Math.random())); this.wNext = spell(this.sky.weather, Math.random()) }
     if (s.energy <= 0 && !this.busy) this.collapse()
     if (c) this.drive(c, dt); else this.walk(dt); this.tr.update(dt); const P = this.pos(); this.vel.set(P.x - this.lastP.x, 0, P.z - this.lastP.z).divideScalar(Math.max(dt, .001)); if (this.vel.length() > 120) this.vel.set(0, 0, 0); this.lastP.set(P.x, P.y, P.z)
     // Stadtleben

@@ -16,6 +16,8 @@ export class Sound {
   /** Fahrgeräusch der U-Bahn, v in m/s; near 0..1 */
   train(v: number, near: number, inside: boolean) { const k = Math.min(1, v / 20); this.set('rail', near * k * (inside ? .5 : .75), 120 + v * 9); this.set('wheel', near * k * k * (inside ? .05 : .12), 900 + v * 45); if (k > .1 && near > .3) { this.clack -= v * .05; if (this.clack < 0) { this.clack = 9; this.burst(320, .07, .18 * near); this.burst(320, .07, .15 * near, 'lowpass', .11) } } }
   private clack = 5
+  /** Donner: nah als harter Schlag, fern als langes Grollen, verzögert um die Laufzeit des Schalls */
+  thunder(d: number) { const w = Math.min(9, d / 340), n = Math.max(0, 1 - d / 3600); if (d < 900) this.burst(1500, .35, .5 * n, 'highpass', w); for (let i = 0; i < 7; i++) this.burst(60 + Math.random() * 110, 1.2 + Math.random() * 1.8, (.5 - i * .045) * n, 'lowpass', w + i * (.22 + d / 3000) + Math.random() * .3) }
   hall(k: number) { this.set('hall', k * .05) }
   chime() { for (let i = 0; i < 3; i++) this.tone(1046, .16, .07, 'triangle', i * .26) } gong() { this.tone(784, .8, .08, 'sine'); this.tone(587, 1.1, .08, 'sine', .32) } hiss() { this.burst(3200, .5, .1, 'highpass'); this.burst(240, .35, .2, 'lowpass', .3) }
   /** Ansage mit der Stimme des Geräts; ohne Stimme bleibt der Text am Schirm */

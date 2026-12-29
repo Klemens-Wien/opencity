@@ -15,7 +15,7 @@ export class World {
     const D = this.detail; step('Geländemodell', .05)
     const [hb, meta] = await Promise.all([bin('world/height.bin'), fetch(BASE + 'world/meta.json').then(r => r.json())]); this.ground.setHeights(hb)
     step('Fassaden und Oberflächen', .2)
-    const [fa, fn, ga, gn, map] = await Promise.all([texArray([['fac_a', FAC.length], ['roof_a', 5]], D.tex, true, aniso), texArray([['fac_n', FAC.length], ['roof_n', 5]], D.tex, false, aniso), texArray([['gnd_a', 13]], D.tex, true, aniso), texArray([['gnd_n', 13]], D.tex, false, aniso), tex('world/map.webp')])
+    const [fa, fn, ga, gn, map] = await Promise.all([texArray([['fac_a', FAC.length], ['roof_a', 5]], D.tex, true, aniso), texArray([['fac_n', FAC.length], ['roof_n', 5]], D.tex, false, aniso), texArray([['gnd_a', 13]], D.tex, true, aniso), texArray([['gnd_n', 13]], D.tex, false, aniso), tex('world/map.webp'), tex('world/flow.webp', false).then(t => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; U.tFlow.value = t })])
     this.mapTex = map; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter
     const mark = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }))
     const rail = lit(new THREE.MeshStandardMaterial({ color: 0xaaaaae, roughness: .28, metalness: .95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))
