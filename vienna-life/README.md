@@ -49,9 +49,9 @@ Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Missione
 - **Keine echten Automarken.** Für Namen, Logos und geschützte Formen liegen keine Nutzungsrechte vor. Die Marken im Spiel sind erfunden.
 - **Grafik:** Kein Unreal-Niveau. Globale Beleuchtung ist über Himmelslicht und Umgebungsverdeckung angenähert, Spiegelungen über Umgebungskarten statt Raytracing.
 - **Gebäude:** Umriss, Höhe und Lage folgen den Geodaten, die Fassaden sind erzeugt und keine Kopien der echten Häuser. Von den Tausenden Gebäuden sind nur die genannten begehbar.
-- **Figuren:** Kleidung, Farben und Accessoires sind wählbar, Gesichter nur aus 14 Vorlagen je Körpertyp. Es gibt keine Sprachausgabe.
+- **Figuren:** Kleidung, Farben und Accessoires sind wählbar, Gesichter nur aus festen Vorlagen. Es gibt keine Sprachausgabe.
 - **Autobahn und Umland** reichen bis zum Kartenrand.
-- **Bildrate:** Bisher nur mit Softwarerendern geprüft. Werte auf echten Grafikkarten fehlen noch.
+- **Bildrate:** Bisher nur mit Softwarerendern geprüft. Werte auf echten Grafikkarten fehlen noch. Die Spiellogik braucht dabei etwa 1–3 ms je Bild.
 
 ## Quellen und Lizenzen
 
