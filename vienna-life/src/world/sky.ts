@@ -73,7 +73,7 @@ export class Sky {
     this.fog.density = c.fog; this.fog.color.copy(this.hor).lerp(this.zen, .22); const g = (this.fog.color.r + this.fog.color.g + this.fog.color.b) / 3; this.fog.color.lerp(this.g.setRGB(g, g * 1.01, g * 1.05), Math.max(d, .15)).multiplyScalar(.93 - .22 * d); this.fog.color.addScalar(nightT * .012 * (1 + c.fog * 220) + fl * .3)
     U.uFS.value.copy(this.sunColor).multiplyScalar((1 - d) * .5 * sm(sy, -.05, .06) * (1 - nightT)); U.uFD.value.copy(this.sunDir); U.uFH.value.set(c.fog > .004 ? 110 : c.fog > .0006 ? 260 : 900, 165)
     U.uSunC.value.copy(this.sunColor).multiplyScalar(this.sunI * .2); U.uAmb.value.copy(this.fog.color).lerp(this.sunColor, .25 * (1 - d)).multiplyScalar(.95).addScalar(.03 + fl * .4)
-    this.hemi.intensity = .12 * amb + fl * 2.6; this.hemi.color.copy(this.zen).lerp(this.hor, .7); this.hemi.groundColor.setHex(0x554a3c).lerp(this.g.setHex(0xc8ccd4), this.cover.snow * .8)
+    const bn = Math.max(0, this.sunI) * .17 * (sy > -.05 ? 1 : 0); this.hemi.intensity = .12 * amb + bn + fl * 2.6; this.hemi.color.copy(this.zen).lerp(this.hor, .7).lerp(this.g.copy(this.sunColor), bn / (bn + .12 * amb + .01) * .75); this.hemi.groundColor.setHex(0x7c6c58).lerp(this.g.setHex(0xc8ccd4), this.cover.snow * .8)
     this.precip.group.visible = true; this.precip.update(dt, cam.position, vel, c.rain, c.snow, F.fall * (.12 + .55 * c.wind) * this.trees, F.bloom * (.1 + .4 * c.wind) * this.trees, this.groundY, innerHeight * devicePixelRatio)
     // Umgebungslicht nur bei merklicher Änderung neu berechnen
     if ((Math.abs(this.hour - this.last.h) > .07 || Math.abs(c.cloud + d - this.last.c) > .05 || Math.abs(this.cover.snow - this.last.s) > .12) && t - this.last.t > 1.5 || this.last.t < -50) {

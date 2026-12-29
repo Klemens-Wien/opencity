@@ -1,3 +1,4 @@
+import { CARGLSL } from './glass'
 import * as THREE from 'three'
 import { lit, U, NOISE } from '../render/materials'
 import type { BodyP, CarModel } from './data'
@@ -35,7 +36,7 @@ export function bodyGeometry(p: BodyP, lod = 0) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals()
   const nn = g.getAttribute('normal'), c0 = new THREE.Vector3(nn.getX(8), nn.getY(8), nn.getZ(8)); if (c0.x < 0) { const ix = g.index!.array as Uint16Array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t } g.computeVertexNormals() } void M; return g
 }
-export interface Kit { tC: THREE.Texture; tM: THREE.Texture; tL: THREE.Texture; dims: THREE.Vector4; wh: THREE.Vector4; door: THREE.Vector4 }
+export interface Kit { tC: THREE.Texture; tM: THREE.Texture; tL: THREE.Texture; dims: THREE.Vector4; wh: THREE.Vector4; door: THREE.Vector4; ws: THREE.Vector4 }
 type Deco = 'taxi' | 'polizei' | 'rettung' | 'bus' | 'tram' | null
 /** Zeichnet Fenster, Fugen, Leuchten, Kühler usw. in einen Projektionsatlas. */
 export function paintKit(m: CarModel, S = 1024, deco: Deco = null): Kit {
@@ -112,7 +113,7 @@ export function paintKit(m: CarModel, S = 1024, deco: Deco = null): Kit {
   if (deco === 'rettung') { for (let i = 0; i < 22; i++) { const z = -q.f + i * p.L / 22; poly(C, 'side', [[z, .62], [z + .24, .62], [z + .24, .82], [z, .82]], i % 2 ? '#d8f000' : '#d81a1a') } poly(C, 'side', rr(-1, 1.45, .2, .6, .02), '#d81a1a'); poly(C, 'side', rr(-1, 1.45, .6, .2, .02), '#d81a1a') }
   const tx = (g: CanvasRenderingContext2D, srgb: boolean) => { const t = new THREE.CanvasTexture(g.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t }
   const zD = q.zf - p.R - .16, zB = p.doors === 4 ? lerp(q.zf, q.zb, .53) : q.zb + p.R + .28
-  return { tC: tx(C, true), tM: tx(M, false), tL: tx(Lc, false), dims: new THREE.Vector4(p.L, Wm, Hm, p.W), wh: new THREE.Vector4(q.zf, q.zb, p.R, p.R * 1.16), door: new THREE.Vector4(zB, zD, q.bot(0) + .1, p.H - .06) }
+  return { ws: new THREE.Vector4(p.zc, q.belt(p.zc) + .02, p.zr0, p.W / 1.8), tC: tx(C, true), tM: tx(M, false), tL: tx(Lc, false), dims: new THREE.Vector4(p.L, Wm, Hm, p.W), wh: new THREE.Vector4(q.zf, q.zb, p.R, p.R * 1.16), door: new THREE.Vector4(zB, zD, q.bot(0) + .1, p.H - .06) }
 }
 export const DENTS = 8
 export interface BodyU { uPart: { value: number }; uOpenL: { value: number }; uOpenR: { value: number }; uDent: { value: THREE.Vector4[] }; uLight: { value: THREE.Vector4 }; uInt: { value: THREE.Color }; uDirt: { value: number } }
@@ -121,32 +122,43 @@ export const DENT_GLSL = (n: number) => /* glsl */`
 vec3 dent(vec3 p,inout float dm){ for(int i=0;i<${n};i++){ vec4 D=DN(i); if(D.w<.001) continue; float r=.38+D.w*1.5; float d=distance(p,D.xyz); if(d>r) continue; float f=1.-d/r; f=f*f*(3.-2.*f); vec3 dir=normalize(vec3(-D.x*1.1,.12,-D.z)); float cr=sin(p.x*23.+p.y*31.)*sin(p.z*27.+p.y*17.)*.5+sin(p.z*61.+p.x*47.)*.25; p+=dir*D.w*f*(1.+cr*.35); p+=vec3(cr*.5,cr*.4,cr*.3)*D.w*f*.35; dm+=f*min(1.,D.w*7.); } return p; }`
 /** mode: 'hero' (Uniforms, Glas getrennt), 'glas' (nur Scheiben), 'inst' (Instanzattribute) */
 export function bodyMaterial(k: Kit, mode: 'hero' | 'glas' | 'inst', u: BodyU) {
-  const inst = mode === 'inst', hero = mode === 'hero', m = mode === 'glas' ? new THREE.MeshPhysicalMaterial({ color: 0x0c1012, metalness: 0, roughness: .02, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, ior: 1.6, specularIntensity: 1 }) : hero ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({})
+  const inst = mode === 'inst', hero = mode === 'hero', m = mode === 'glas' ? new THREE.MeshPhysicalMaterial({ color: 0x0c1012, metalness: 0, roughness: .02, transparent: true, opacity: .32, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, ior: 1.6, specularIntensity: 1 }) : hero ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({})
   return lit(m, s => {
-    Object.assign(s.uniforms, U, u, { tC: { value: k.tC }, tM: { value: k.tM }, tL: { value: k.tL }, uDim: { value: k.dims }, uWh: { value: k.wh }, uDoor: { value: k.door } })
+    Object.assign(s.uniforms, U, u, { tC: { value: k.tC }, tM: { value: k.tM }, tL: { value: k.tL }, uDim: { value: k.dims }, uWh: { value: k.wh }, uDoor: { value: k.door }, uWs: { value: k.ws } })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-varying vec3 vPo,vNo; varying float vDm; ${inst ? 'attribute vec4 aL; attribute vec4 aDa; attribute vec4 aDb; flat varying vec4 vL; \n#define DN(i) (i==0?aDa:aDb)' : `uniform vec4 uDent[${DENTS}];\n#define DN(i) uDent[i]`}${DENT_GLSL(inst ? 2 : DENTS)}`)
-      .replace('#include <begin_vertex>', `vec3 transformed=position; vPo=position; vNo=normal; vDm=0.; transformed=dent(transformed,vDm);${inst ? 'vL=aL;' : ''}`)
+varying vec3 vPo,vNo,vLv,vWq; varying float vDm; ${inst ? 'attribute vec4 aL; attribute vec4 aDa; attribute vec4 aDb; flat varying vec4 vL; \n#define DN(i) (i==0?aDa:aDb)' : `uniform vec4 uDent[${DENTS}];\n#define DN(i) uDent[i]`}${DENT_GLSL(inst ? 2 : DENTS)}`)
+      .replace('#include <begin_vertex>', `vec3 transformed=position; vPo=position; vNo=normal; vDm=0.; transformed=dent(transformed,vDm);${inst ? 'vL=aL; { mat4 mI=modelMatrix*instanceMatrix; vWq=(mI*vec4(transformed,1.)).xyz; vLv=transpose(mat3(mI))*(vWq-cameraPosition); }' : 'vWq=(modelMatrix*vec4(transformed,1.)).xyz; vLv=transpose(mat3(modelMatrix))*(vWq-cameraPosition);'}`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vPo,vNo; varying float vDm; uniform sampler2D tC,tM,tL; uniform vec4 uDim,uWh,uDoor; uniform float uNight,uWet; uniform vec3 uInt; uniform float uDirt; ${inst ? 'flat varying vec4 vL;' : 'uniform vec4 uLight; uniform float uPart,uOpenL,uOpenR;'} vec4 kC; vec3 kM,kL; float inn,paintK; ${NOISE}
+varying vec3 vPo,vNo,vLv,vWq; varying float vDm; vec3 drp,gCab; vec2 wip; float gl0,gSn; uniform sampler2D tC,tM,tL; uniform vec4 uDim,uWh,uDoor; uniform float uNight,uWet; uniform vec3 uInt; uniform float uDirt; ${inst ? 'flat varying vec4 vL;' : 'uniform vec4 uLight; uniform float uPart,uOpenL,uOpenR;'} vec4 kC; vec3 kM,kL; float inn,paintK; ${NOISE}${CARGLSL}
 vec2 auv(vec3 p,vec3 n){ vec3 a=abs(n); vec2 z01=vec2(p.z/uDim.x+.5,0.); if(a.x>.62||(a.x>.42&&a.y<.55&&abs(p.z)<uDim.x*.5-.12)) return vec2(z01.x,.5+.5*clamp(p.y/uDim.z,.002,.998)); if(n.y>.5||(n.y>.3&&abs(p.z)<uDim.x*.5-.16)) return vec2(.5+.5*z01.x,.25+.5*p.x/uDim.y); float v=.5*clamp(p.y/uDim.z,.002,.998); return p.z>0.?vec2(.125+.25*p.x/uDim.y+.0,v)*vec2(1.,1.):vec2(.375-.25*p.x/uDim.y,v); }`)
       .replace('#include <map_fragment>', `
 vec3 No=normalize(vNo); float ax=abs(vPo.x); 
 { vec2 wd=vec2(vPo.z-uWh.x,vPo.y-uWh.z); vec2 wb=vec2(vPo.z-uWh.y,vPo.y-uWh.z); float r=min(length(wd),length(wb)); if(r<uWh.w&&ax>uDim.w*.5-.34&&vPo.y<uWh.z+uWh.w) discard; }
 bool inDoor=vPo.z<uDoor.y&&vPo.z>uDoor.x&&vPo.y>uDoor.z&&vPo.y<uDoor.w&&ax>uDim.w*.24&&(abs(No.x)>.42||vPo.y<uDoor.w-.1);
 ${inst ? '' : `if(uPart<.5){ if(inDoor&&((vPo.x>0.&&uOpenL>.001)||(vPo.x<0.&&uOpenR>.001))) discard; } else if(!inDoor||(uPart<1.5?vPo.x<0.:vPo.x>0.)) discard;`}
-vec2 au=auv(vPo,No); au.x=clamp(au.x,.001,.999); kC=texture2D(tC,au); kM=texture2D(tM,au).rgb; kL=texture2D(tL,au).rgb; float gls=smoothstep(.72,.9,kM.r); inn=gl_FrontFacing?0.:1.;
-${mode === 'glas' ? 'if(gls<.5) discard; diffuseColor.rgb=vec3(.02,.028,.03); if(vDm>.35){ float c=fbm(vPo.zy*18.); diffuseColor.rgb+=smoothstep(.04,.0,abs(c-.5))*.6*vDm; diffuseColor.a=mix(diffuseColor.a,.75,min(1.,vDm)*step(.45,c)); }' : `
+vec2 au=auv(vPo,No); au.x=clamp(au.x,.001,.999); kC=texture2D(tC,au); kM=texture2D(tM,au).rgb; kL=texture2D(tL,au).rgb; float gls=smoothstep(.72,.9,kM.r); gl0=gls; inn=gl_FrontFacing?0.:1.; float cDist=length(vWq-cameraPosition); wip=gls>.5&&cDist<45.?wipe(vPo,No):vec2(0.); drp=drops(vPo,No,wip.x,cDist)*(gls>.5?1.:1.-inn);
+${mode === 'glas' ? 'if(gls<.5) discard; diffuseColor.rgb=vec3(.012,.018,.017); diffuseColor.a=.26; if(wip.y>.5){ diffuseColor=vec4(.012,.012,.013,1.); } diffuseColor.rgb+=drp.z*.012; diffuseColor.a=min(1.,diffuseColor.a+drp.z*.045); { float sn=smoothstep(.25,.9,uSnow)*smoothstep(.45,.9,No.y); diffuseColor=mix(diffuseColor,vec4(.8,.84,.9,.96),sn*(1.-wip.x)); } if(vDm>.35){ float c=fbm(vPo.zy*18.); diffuseColor.rgb+=smoothstep(.04,.0,abs(c-.5))*.6*vDm; diffuseColor.a=mix(diffuseColor.a,.75,min(1.,vDm)*step(.45,c)); }' : `
 ${hero ? 'if(gls>.5) discard;' : ''}
 paintK=(1.-kC.a)*(1.-inn); float grv=kM.g*(1.-gls); diffuseColor.rgb=mix(diffuseColor.rgb,kC.rgb,kC.a); diffuseColor.rgb*=1.-.82*grv;
 float scr=0.; if(vDm>.05){ scr=smoothstep(.52,.6,vn(vPo.zy*vec2(3.,42.)+vPo.x*9.))*vDm+smoothstep(.55,.7,fbm(vPo.zy*7.+vPo.x*5.))*smoothstep(.3,.9,vDm); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.32),vec3(.05),vn(vPo.zy*30.)),min(.85,scr)*paintK); paintK*=1.-min(1.,scr); }
 float dt=uDirt*smoothstep(.9,.15,vPo.y)*(.5+.5*fbm(vPo.zy*4.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.13,.10),dt*.8);
-if(inn>.5) diffuseColor.rgb=uInt;`}`)
-      .replace('#include <roughnessmap_fragment>', mode === 'glas' ? '#include <roughnessmap_fragment>' : `float roughnessFactor=mix(${hero ? '.34' : '.2'},.5,kC.a*(1.-inn)); roughnessFactor=mix(roughnessFactor,.03,gls); roughnessFactor=mix(roughnessFactor,.1,kM.b); roughnessFactor=mix(roughnessFactor,.85,inn); roughnessFactor=mix(roughnessFactor,.7,min(1.,scr+dt));`)
-      .replace('#include <metalnessmap_fragment>', mode === 'glas' ? '#include <metalnessmap_fragment>' : `float metalnessFactor=mix(${hero ? '.45' : '.3'}*paintK,1.,kM.b*(1.-inn));`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif(vDm>.02){ vec3 fx=dFdx(vViewPosition),fy=dFdy(vViewPosition); vec3 fn=normalize(cross(fx,fy)); if(dot(fn,normal)<0.) fn=-fn; normal=normalize(mix(normal,fn,min(.8,vDm))); }`)
-      .replace('#include <emissivemap_fragment>', mode === 'glas' ? '#include <emissivemap_fragment>' : `{ vec4 L=${inst ? 'vL' : 'uLight'}; float ok=1.-smoothstep(.35,.7,vDm); float bl=vPo.x>0.?floor(L.z):fract(L.z)*2.; vec3 e=vec3(1.,.96,.88)*kL.r*kL.r*(L.x*7.+.25)+vec3(1.,.025,.012)*kL.g*(L.x*1.1+L.y*5.)+vec3(1.,.36,.02)*step(.5,kL.b)*bl*5.; totalEmissiveRadiance+=e*ok*(1.-inn)*(.35+.65*uNight+.25*L.y); }`)
+if(inn>.5) diffuseColor.rgb=uInt;
+gCab=vec3(0.); ${inst ? 'if(gls>.5){ diffuseColor.rgb=vec3(.003); if(cDist<60.) gCab=cabin(vPo,normalize(vLv),uDim,uWh.xy,vL.w,floor(vPo.z*0.)+h21(floor(vec2(uDim.x*31.,kC.r))) *9.); else gCab=uAmb*.05; if(wip.y>.5) gCab=vec3(0.); }' : ''}
+{ float sn=smoothstep(.2,.85,uSnow)*smoothstep(.42,.85,No.y)*(1.-inn); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),sn); gCab*=1.-sn; paintK*=1.-sn; kC.a=mix(kC.a,1.,sn); gl0*=1.-sn; gSn=sn; }`}`)
+      .replace('#include <roughnessmap_fragment>', mode === 'glas' ? '#include <roughnessmap_fragment>' : `float roughnessFactor=mix(${hero ? '.34' : '.2'},.5,kC.a*(1.-inn)); roughnessFactor=mix(roughnessFactor,.03,gls); roughnessFactor=mix(roughnessFactor,.1,kM.b); roughnessFactor=mix(roughnessFactor,.85,inn); roughnessFactor=mix(roughnessFactor,.7,min(1.,scr+dt)); roughnessFactor=mix(roughnessFactor,.85,gSn);`)
+      .replace('#include <metalnessmap_fragment>', mode === 'glas' ? '#include <metalnessmap_fragment>' : `float metalnessFactor=mix(${hero ? '.45' : '.3'}*paintK,1.,kM.b*(1.-inn))*(1.-gSn);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif(drp.z>.02) { vec3 lx=dFdx(vPo),ly=dFdy(vPo),vx=-dFdx(vViewPosition),vy=-dFdy(vViewPosition); vec3 l=abs(No.y)>.55?vec3(drp.x,0.,drp.y):abs(No.x)>.6?vec3(0.,drp.y,drp.x):vec3(drp.xy,0.); float a=dot(lx,lx),b=dot(lx,ly),c=dot(ly,ly),dt2=max(1e-20,a*c-b*b); float e=dot(l,lx),f=dot(l,ly); normal=normalize(normal+((c*e-b*f)*vx+(a*f-b*e)*vy)/dt2*.75); }\nif(vDm>.02){ vec3 fx=dFdx(vViewPosition),fy=dFdy(vViewPosition); vec3 fn=normalize(cross(fx,fy)); if(dot(fn,normal)<0.) fn=-fn; normal=normalize(mix(normal,fn,min(.8,vDm))); }`)
+      .replace('#include <emissivemap_fragment>', mode === 'glas' ? '#include <emissivemap_fragment>' : `totalEmissiveRadiance+=gCab*vec3(.80,.88,.86)+inn*uInt*uAmb*.42;\n{ vec4 L=${inst ? 'vL' : 'uLight'}; float ok=1.-smoothstep(.35,.7,vDm); float bl=vPo.x>0.?floor(L.z):fract(L.z)*2.; vec3 e=vec3(1.,.96,.88)*kL.r*kL.r*(L.x*7.+.25)+vec3(1.,.025,.012)*kL.g*(L.x*1.1+L.y*5.)+vec3(1.,.36,.02)*step(.5,kL.b)*bl*5.; totalEmissiveRadiance+=e*ok*(1.-inn)*(.35+.65*uNight+.25*L.y); }`)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nif(vDm>.02) clearcoatNormal=normal;\n#endif')
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nif(gl0>.5){ material.specularColor=vec3(.075); material.specularF90=1.; }`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+#if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
+{ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); radiance=cityRefl(rW,vWq,radiance,material.roughness);
+#ifdef USE_CLEARCOAT
+rW=normalize((vec4(reflect(-geometryViewDir,geometryClearcoatNormal),0.)*viewMatrix).xyz); clearcoatRadiance=cityRefl(rW,vWq,clearcoatRadiance,.04);
+#endif
+}
+#endif`)
+    if (mode === 'glas') s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '').replace('#include <opaque_fragment>', 'outgoingLight=totalDiffuse*diffuseColor.a+totalSpecular;\n#include <opaque_fragment>')
     if (hero) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=paintK;')
   }, 'auto' + mode)
 }

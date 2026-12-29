@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CH, CX0, CX1, CZ0, CZ1, HW, HH, GRID, FAC, type ChunkOut, type Buf } from './format'
 import { Ground } from './ground'
 import { BASE, bin, tex, texArray } from '../core/assets'
-import { U, facadeMaterial, farMaterial, groundMaterial, waterMaterial, lit } from '../render/materials'
+import { NOISE, U, facadeMaterial, farMaterial, groundMaterial, waterMaterial, lit } from '../render/materials'
 import CW from './chunk.worker?worker'
 interface Slot { cx: number; cz: number; lod: number; want: number; busy: number; group: THREE.Group | null; out?: ChunkOut; next?: THREE.Group; seen: number }
 export interface Detail { near: number; mid: number; far: number; tex: number; interiors: number }
@@ -17,7 +17,10 @@ export class World {
     step('Fassaden und Oberflächen', .2)
     const [fa, fn, ga, gn, map] = await Promise.all([texArray([['fac_a', FAC.length], ['roof_a', 5]], D.tex, true, aniso), texArray([['fac_n', FAC.length], ['roof_n', 5]], D.tex, false, aniso), texArray([['gnd_a', 13]], D.tex, true, aniso), texArray([['gnd_n', 13]], D.tex, false, aniso), tex('world/map.webp'), tex('world/flow.webp', false).then(t => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; U.tFlow.value = t })])
     this.mapTex = map; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter
-    const mark = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }))
+    const mark = lit(new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xb9b9b4, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMk;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMk=(modelMatrix*vec4(transformed,1.)).xz;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMk;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n{ float w=vn(vMk*13.)*.5+vn(vMk*31.)*.5; float a=.30+.30*vn(vMk*.35); if(w<a*.62) discard; diffuseColor.rgb*=.72+.36*vn(vMk*2.1); }')
+    }, 'mark', true)
     const rail = lit(new THREE.MeshStandardMaterial({ color: 0xaaaaae, roughness: .28, metalness: .95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))
     this.mats = { wall: facadeMaterial(fa, fn, D.interiors), ground: groundMaterial(ga, gn), mark, rail, water: waterMaterial(), far: farMaterial(map) }
     const mw = CX1 - CX0, mh = CZ1 - CZ0; this.mask = new THREE.DataTexture(new Uint8Array(mw * mh), mw, mh, THREE.RedFormat); this.mask.needsUpdate = true; U.tMask.value = this.mask

@@ -1,3 +1,4 @@
+import { SEASON_DAY, type Season } from '../world/weather'
 import { byId, type CarModel } from '../vehicles/data'
 import { LOOK, type Look } from '../people/look'
 /** Reiner Spielzustand und Wirtschaftslogik: ohne DOM und Three.js, damit testbar. */
@@ -31,7 +32,7 @@ export interface OwnedCar { uid: number; id: string; color: number; km: number; 
 export interface Biz { id: string; price: number; staff: number; stock: number; last: number; total: number }
 export interface Entry { d: number; t: string; a: number }
 export interface JobState { xp: number; shifts: number; earned: number; best: number }
-export interface State {
+export interface State { /** Bodenzustand: Nässe, Pfützen, Schnee */ cover?: [number, number, number];
   v: 1; name: string; look: Look; outfits: { n: string; look: Look }[]; cash: number; bank: number; debt: number; day: number; hour: number; weather: string; energy: number; food: number; pos: { x: number; y: number; z: number; yaw: number; site: string | null }; jobs: Partial<Record<JobId, JobState>>; cars: OwnedCar[]; uid: number; own: string[]; rented: string | null; home: string; biz: Biz[]; done: string[]; active: { id: string; step: number; n: number } | null; log: Entry[]; stats: { km: number; crashes: number; walked: number; earned: number; spent: number; vmax: number; clean: number }; played: number; stamp: number; seen: string[]; missed: number; ticket?: number
 }
 export const newState = (name: string, look: Look = LOOK): State => ({ v: 1, name, look: { ...look, on: [...look.on] }, outfits: [], cash: 420, bank: 3800, debt: 0, day: 1, hour: 8.6, weather: 'klar', energy: 1, food: .9, pos: { x: 0, y: 0, z: 0, yaw: 0, site: 'start' }, jobs: {}, cars: [], uid: 1, own: [], rented: 'start', home: 'start', biz: [], done: [], active: null, log: [], stats: { km: 0, crashes: 0, walked: 0, earned: 0, spent: 0, vmax: 0, clean: 0 }, played: 0, stamp: 0, seen: [], missed: 0 })
@@ -77,7 +78,9 @@ export const setStore = (s: Store) => { store = s }
 export const save = (slot: number, s: State) => { s.stamp = Date.now(); try { store.setItem('vl_save' + slot, JSON.stringify(s)); return true } catch { return false } }
 export function load(slot: number): State | null { try { const r = store.getItem('vl_save' + slot); if (!r) return null; const d = JSON.parse(r); if (d?.v !== 1 || !d.look || !Array.isArray(d.cars)) return null; const b = newState(d.name); const s: State = { ...b, ...d, stats: { ...b.stats, ...d.stats }, look: { ...b.look, ...d.look } }; s.cars = s.cars.filter(c => byId(c.id)); return s } catch { return null } }
 export const wipe = (slot: number) => store.removeItem('vl_save' + slot)
-export interface Settings { quality: 'niedrig' | 'mittel' | 'hoch' | 'ultra'; auto: boolean; master: number; fx: number; music: number; sens: number; invert: boolean; fov: number; shake: boolean; dist: number; units: 'kmh'; keys: Record<string, string[]>; big: boolean; traffic: number; assist: boolean; daylen: number; voice: boolean }
-export const DEF: Settings = { quality: 'mittel', auto: true, master: .8, fx: .9, music: .5, sens: 1, invert: false, fov: 60, shake: true, dist: 1, units: 'kmh', keys: {}, big: false, traffic: 1, assist: true, daylen: 36, voice: true }
+/** Kalendertag 1–365 für einen Spieltag: automatisch vergeht je Spieltag knapp eine Woche */
+export const calendar = (day: number, season: Settings['season']) => season === 'auto' ? (118 + (day - 1) * 6) % 365 + 1 : SEASON_DAY[season] + day % 9
+export interface Settings { quality: 'niedrig' | 'mittel' | 'hoch' | 'ultra'; auto: boolean; master: number; fx: number; music: number; sens: number; invert: boolean; fov: number; shake: boolean; dist: number; units: 'kmh'; keys: Record<string, string[]>; big: boolean; traffic: number; assist: boolean; daylen: number; voice: boolean; season: 'auto' | Season }
+export const DEF: Settings = { quality: 'mittel', auto: true, master: .8, fx: .9, music: .5, sens: 1, invert: false, fov: 60, shake: true, dist: 1, units: 'kmh', keys: {}, big: false, traffic: 1, assist: true, daylen: 36, voice: true, season: 'auto' }
 export const loadSettings = (): Settings => { try { const s = { ...DEF, ...JSON.parse(store.getItem('vl_set') ?? '{}') } as any; for (const k of Object.keys(DEF)) if (typeof s[k] !== typeof (DEF as any)[k]) s[k] = (DEF as any)[k]; if (!['niedrig', 'mittel', 'hoch', 'ultra'].includes(s.quality)) s.quality = DEF.quality; return s } catch { return { ...DEF } } }
 export const saveSettings = (s: Settings) => { try { store.setItem('vl_set', JSON.stringify(s)) } catch { /* Speicher voll oder gesperrt */ } }

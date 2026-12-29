@@ -162,6 +162,8 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
     const lip = b.s === 12 || b.s === 15 ? 0 : .35, v0 = m.v, d = D(b.s === 15 ? L.green : b.s === 12 ? ROOF0 + 3 : ROOF0 + 4); for (let i = 0; i < P.length; i += 2) m.vert(P[i], y1 - lip, P[i + 1], 0, 1, 0, P[i] / 4, P[i + 1] / 4, ...d, ...tint)
     const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; const s = (P[B * 2] - P[A * 2]) * (P[C * 2 + 1] - P[A * 2 + 1]) - (P[B * 2 + 1] - P[A * 2 + 1]) * (P[C * 2] - P[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
     if (lip && lod === 0) for (const g of b.rings) for (let i = 0; i < g.x.length; i++) { const j = (i + 1) % g.x.length, w = Math.hypot(g.x[j] - g.x[i], g.z[j] - g.z[i]) || 1; quad(g.x[j], g.z[j], g.x[i], g.z[i], y1 - lip, y1, -(g.z[j] - g.z[i]) / w, (g.x[j] - g.x[i]) / w, 0, w / 3, 0, .1, L.blind, 0) }
+    // Frei schwebende Dachteile (Kolonnaden, Flugdächer) bekommen Säulen
+    if (b.mn > 2.6 && b.H - b.mn < 4.5 && lod === 0) for (let i = 0; i < P.length; i += 2) { const j = (i + 2) % P.length, ex = P[j] - P[i], ez = P[j + 1] - P[i + 1], l = Math.hypot(ex, ez); if (l < 2.5) continue; const n = Math.max(1, Math.round(l / 5)), dx = ex / l * .28, dz = ez / l * .28; for (let k = 0; k < n; k++) { const f = (k + .5) / n, X = P[i] + ex * f - dz * 1.6, Z = P[i + 1] + ez * f + dx * 1.6; for (const [a, c] of [[dx, dz], [-dz, dx], [-dx, -dz], [dz, -dx]]) quad(X - a - c, Z - c + a, X + a - c, Z + c + a, b.y0 - .4, yb, -c / .28, a / .28, 0, .3, 0, b.mn / 4, L.blind, 0) } }
     if (b.mn > .5) { const v1 = m.v, dd = D(L.blind); for (let i = 0; i < P.length; i += 2) m.vert(P[i], yb, P[i + 1], 0, -1, 0, P[i] / 4, P[i + 1] / 4, ...dd, cr, cg, cb); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; const s = (P[B * 2] - P[A * 2]) * (P[C * 2 + 1] - P[A * 2 + 1]) - (P[B * 2 + 1] - P[A * 2 + 1]) * (P[C * 2] - P[A * 2]); s > 0 ? m.i.push(v1 + A, v1 + B, v1 + C) : m.i.push(v1 + A, v1 + C, v1 + B) } }
   }
   if (lod === 0 && b.roof.length && b.F >= 3) {
@@ -227,7 +229,7 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
   const put = (k: 'wall' | 'ground' | 'mark' | 'rail' | 'water', m: Mesh) => { if (m.i.length) { const o = m.out(); out[k] = o; for (const v of Object.values(o)) tr.push(v.buffer as ArrayBuffer) } }
   put('wall', wall)
   if (lod === 0) {
-    const g = new Mesh(), wa = new Mesh(), mk = new Mesh(), rl = new Mesh(), surf = new Uint8Array(CH * CH).fill(Surf.Side), props: number[] = []
+    const g = new Mesh(), wa = new Mesh(), mk = new Mesh(), rl = new Mesh(), surf = new Uint8Array(CH * CH).fill(Surf.Side), props: number[] = [], zeb: number[] = []
     for (let n = r.u16(); n > 0; n--) {
       const l = r.u8(), nr = r.u8(), P: number[] = [], ho: number[] = [], R: Ring[] = []
       for (let i = 0; i < nr; i++) { const q = r.ring(); R.push(q); if (i) ho.push(P.length / 2); q.x.forEach((x, k) => P.push(x, q.z[k])) }
@@ -242,7 +244,7 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
     }
     for (let n = r.u16(); n > 0; n--) {
       const t = r.u8(), w = r.u8() / 10, q = r.ring(), W: RGB = [226, 226, 220]; let len = 0; for (let i = 0; i + 1 < q.x.length; i++) len += Math.hypot(q.x[i + 1] - q.x[i], q.z[i + 1] - q.z[i])
-      if (t === 1) { const dx = q.x[1] - q.x[0], dz = q.z[1] - q.z[0], l = Math.hypot(dx, dz) || 1; for (let o = -w / 2 + .5; o < w / 2 - .2; o += 1) ribbon(mk, [q.x[0] - dx / l * 1.6, q.x[0] + dx / l * 1.6], [q.z[0] - dz / l * 1.6, q.z[0] + dz / l * 1.6], o, .5, x0, z0, .018, 0, 9, W) }
+      if (t === 1) { const dx = q.x[1] - q.x[0], dz = q.z[1] - q.z[0], l = Math.hypot(dx, dz) || 1; zeb.push((q.x[0]) + x0, (q.z[0]) + z0, dx / l, dz / l, w); for (let o = -w / 2 + .5; o < w / 2 - .2; o += 1) ribbon(mk, [q.x[0] - dx / l * 1.6, q.x[0] + dx / l * 1.6], [q.z[0] - dz / l * 1.6, q.z[0] + dz / l * 1.6], o, .5, x0, z0, .018, 0, 9, W) }
       else if (t === 2 || t === 3) ribbon(mk, q.x, q.z, 0, w, x0, z0, .017, 0, 1e9, W)
       else for (let s = 3; s < len - 3; s += 9) ribbon(mk, q.x, q.z, 0, w, x0, z0, .017, s, s + 3, W)
     }
@@ -254,7 +256,7 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
     for (let j = 0; j < CH; j += 7) for (let i = 0; i < CH; i += 7) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435); const x = Math.min(CH - 1, i + hash(h) * 7), z = Math.min(CH - 1, j + hash(h + 1) * 7), s = surf[Math.floor(z) * CH + Math.floor(x)]; if (s === Surf.Forest && hash(h + 2) < .85) props.push(1, x + x0, hAt(x + x0, z + z0), z + z0, hash(h + 3) * 6.28, 128 + hash(h + 4) * 127) }
     for (let j = 0; j < CH; j += 2.4) for (let i = 0; i < CH; i += 1.6) { if (surf[Math.floor(j) * CH + Math.floor(i)] === Surf.Vine) props.push(19, i + x0, hAt(i + x0, j + z0), j + z0, 0, 0) }
     put('ground', g); put('water', wa); put('mark', mk); put('rail', rl)
-    out.surf = surf; out.props = new Float32Array(props); out.edges = new Float32Array(edges); out.shops = new Float32Array(shops); tr.push(surf.buffer, out.props.buffer as ArrayBuffer, out.edges.buffer as ArrayBuffer, out.shops.buffer as ArrayBuffer); for (const d of out.decks) tr.push(d.p.buffer as ArrayBuffer)
+    out.surf = surf; out.props = new Float32Array(props); out.edges = new Float32Array(edges); out.shops = new Float32Array(shops); out.zebra = new Float32Array(zeb); tr.push(out.zebra.buffer as ArrayBuffer, surf.buffer, out.props.buffer as ArrayBuffer, out.edges.buffer as ArrayBuffer, out.shops.buffer as ArrayBuffer); for (const d of out.decks) tr.push(d.p.buffer as ArrayBuffer)
   }
   else if (lod === 1) {
     // Ferne Bäume: nur Waldflächen rastern, Rest überlesen
