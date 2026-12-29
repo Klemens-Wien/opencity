@@ -9,6 +9,7 @@ export class Sound {
     for (const [k, t, f, q] of [['city', 'lowpass', 340, .4], ['rain', 'highpass', 1500, .3], ['wind', 'bandpass', 480, .5], ['road', 'lowpass', 620, .6], ['skid', 'bandpass', 1150, 5], ['park', 'highpass', 4200, .4], ['rail', 'lowpass', 190, .9], ['wheel', 'bandpass', 1500, 2.4], ['hall', 'bandpass', 260, .7]] as const) { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const F = c.createBiquadFilter(); F.type = t; F.frequency.value = f; F.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(F).connect(g).connect(this.fx); s.start(0, Math.random() * 2); this.loops[k] = { g, f: F } }
     const g = c.createGain(), o = c.createOscillator(), o2 = c.createOscillator(); g.gain.value = 0; o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.value = 880; o2.frequency.value = 893; const F = c.createBiquadFilter(); F.type = 'bandpass'; F.frequency.value = 1100; F.Q.value = 3; o.connect(F); o2.connect(F); F.connect(g).connect(this.fx); o.start(); o2.start(); this.sq = { g, o, o2 }
   }
+  stop() { void this.c?.suspend() }
   volumes() { if (!this.c) return; const t = this.c.currentTime; this.master.gain.setTargetAtTime(this.vol.master, t, .05); this.fx.gain.setTargetAtTime(this.vol.fx, t, .05); this.mus.gain.setTargetAtTime(this.vol.music, t, .05) }
   private wet!: GainNode
   /** Raumhall: 0 im Freien, .15 im Zimmer, .5 in der Station */
@@ -43,6 +44,8 @@ export class Sound {
   cash() { for (const [i, f] of [1318, 1568, 2093].entries()) this.tone(f, .3, .05, 'triangle', i * .06) } done() { for (const [i, f] of [523, 659, 784, 1046].entries()) this.tone(f, .7, .06, 'triangle', i * .11) }
   indicator(on: boolean) { this.ind++; this.tone(on ? 1250 : 980, .025, .035, 'square') }
   bell(n = 1, v = .1) { for (let k = 0; k < n; k++) for (const [r, a, d] of [[.5, 1, 5], [1, .8, 3.6], [1.19, .5, 2.6], [1.5, .4, 2], [2, .5, 1.8], [2.67, .25, 1]]) this.tone(174 * r, d, v * a, 'sine', k * 2.2, null, .003) }
+  /** Folgetonhorn, zwei Töne */
+  siren(v: number) { this.tone(435, .24, .05 * v, 'square'); this.tone(580, .24, .05 * v, 'square', .25) }
   tram() { this.tone(1180, .5, .06, 'triangle'); this.tone(1180, .5, .06, 'triangle', .22) } splash() { this.burst(1200, .7, .3, 'lowpass') } wrench() { this.burst(3200, .06, .2, 'bandpass', 0, 6); this.tone(2400, .08, .05, 'square') } brick() { this.burst(700, .12, .3, 'bandpass', 0, 2) }
   /** Generatives Radio in drei Stilen */
   radio(audible: boolean) {

@@ -11,12 +11,17 @@ export class Graph {
     this.edges = d.edges.map((e: any[], i: number) => { const p = e[6] as number[], cum = [0]; for (let k = 2; k < p.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1])); this.adj[e[0]].push(i); if (e[1] !== e[0]) this.adj[e[1]].push(i); return { a: e[0], b: e[1], c: e[2], one: !!e[3], w: e[4], name: d.names[e[5]] ?? '', p, h: e[7], len: cum[cum.length - 1], cum } })
     this.edges.forEach((e, i) => { const s = new Set<number>(); for (let k = 0; k + 3 < e.p.length; k += 2) { const n = Math.ceil(Math.hypot(e.p[k + 2] - e.p[k], e.p[k + 3] - e.p[k + 1]) / 30) || 1; for (let j = 0; j <= n; j++) s.add(this.key(e.p[k] + (e.p[k + 2] - e.p[k]) * j / n, e.p[k + 1] + (e.p[k + 3] - e.p[k + 1]) * j / n)) } for (const q of s) { let l = this.cell.get(q); if (!l) this.cell.set(q, l = []); l.push(i) } })
     for (const n of this.signals) { let best = -1, a = 0; for (const i of this.adj[n]) { const e = this.edges[i]; if (e.c > 8) continue; const q = 100 - e.c * 10 + e.w; if (q > best) { best = q; a = this.dirAt(e, n) } } this.axis.set(n, a) }
+    // Größter Teil des Netzes, in dem jede Kante von jeder anderen aus erreichbar ist
+    const walk = (n0: number, back: boolean) => { const s = new Set([n0]), Q = [n0]; while (Q.length) { const n = Q.pop()!; for (const i of this.adj[n]) { const e = this.edges[i]; if (e.c > 8 || e.one && (back ? e.b : e.a) !== n) continue; const o = e.a === n ? e.b : e.a; if (!s.has(o)) { s.add(o); Q.push(o) } } } return s }; const big = this.edges.reduce((b, e, i) => e.c < 4 && !e.one && e.len > this.edges[b].len ? i : b, 0), F = walk(this.edges[big].a, false), K = walk(this.edges[big].a, true); this.edges.forEach(e => { if (e.c <= 8 && F.has(e.a) && F.has(e.b) && K.has(e.a) && K.has(e.b)) this.main.add(e) })
   }
+  private main = new Set<Edge>()
   private key(x: number, z: number) { return (Math.floor(x / 60) + 4096) * 8192 + Math.floor(z / 60) + 4096 }
   /** Winkel (cos=x, sin=z), mit dem die Kante den Knoten verlässt */
   dirAt(e: Edge, n: number) { const p = e.p, k = p.length; return n === e.a ? Math.atan2(p[3] - p[1], p[2] - p[0]) : Math.atan2(p[k - 3] - p[k - 1], p[k - 4] - p[k - 2]) }
   at(e: Edge, s: number, out = { x: 0, z: 0, dx: 1, dz: 0, h: undefined as number | undefined }) { s = Math.min(Math.max(s, 0), e.len); let i = 0; while (i < e.cum.length - 2 && e.cum[i + 1] < s) i++; const l = e.cum[i + 1] - e.cum[i] || 1, t = (s - e.cum[i]) / l, p = e.p; out.dx = (p[i * 2 + 2] - p[i * 2]) / l; out.dz = (p[i * 2 + 3] - p[i * 2 + 1]) / l; out.x = p[i * 2] + out.dx * l * t; out.z = p[i * 2 + 1] + out.dz * l * t; out.h = e.h ? e.h[i] + (e.h[i + 1] - e.h[i]) * t : undefined; return out }
   near(x: number, z: number, r: number) { const s = new Set<number>(), n = Math.ceil(r / 60); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const e of this.cell.get(this.key(x + i * 60, z + j * 60)) ?? []) s.add(e); return s }
+  /** Straßenname in der Nähe */
+  name(x: number, z: number) { const n = this.nearest(x, z, e => e.c !== 9 && !!e.name, 120); return n ? this.edges[n.e].name : '' }
   nearest(x: number, z: number, ok: (e: Edge) => boolean = e => e.c <= 8, r = 120) {
     let best = { e: -1, s: 0, d: 1e9 }; for (const i of this.near(x, z, r)) { const e = this.edges[i]; if (!ok(e)) continue; const p = e.p; for (let k = 0; k + 3 < p.length; k += 2) { const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], l2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - p[k]) * dx + (z - p[k + 1]) * dz) / l2)), d = Math.hypot(x - p[k] - dx * t, z - p[k + 1] - dz * t); if (d < best.d) best = { e: i, s: e.cum[k / 2] + Math.sqrt(l2) * t, d } } } return best.e < 0 ? null : best
   }
@@ -30,7 +35,7 @@ export class Graph {
   phase(n: number, ang: number, t: number): number { const g = Math.abs(Math.cos(ang - (this.axis.get(n) ?? 0))) > .7 ? 0 : 1, T = 44, u = (t + (n * 17) % T + g * T / 2) % T; return u < 16 ? 1 : u < 18.5 ? (Math.floor(u * 2) % 2 ? 1 : 0) || 1 : u < 21 ? 2 : u < T - 1.5 ? 4 : 6 }
   /** A* über befahrbare Kanten; liefert Punktliste */
   route(x0: number, z0: number, x1: number, z1: number, maxN = 60000): { pts: [number, number][]; len: number } | null {
-    const ok = (e: Edge) => e.c <= 8, S = this.nearest(x0, z0, ok, 240), T = this.nearest(x1, z1, ok, 300); if (!S || !T) return null; const se = this.edges[S.e], te = this.edges[T.e]
+    const ok = (e: Edge) => e.c <= 8, near = (e: Edge) => this.main.has(e), S = this.nearest(x0, z0, near, 300), T = this.nearest(x1, z1, near, 300); if (!S || !T) return null; const se = this.edges[S.e], te = this.edges[T.e]
     const cut = (e: Edge, s0: number, s1: number): [number, number][] => { const o: [number, number][] = [], a = this.at(e, s0); o.push([a.x, a.z]); if (s1 > s0) { for (let i = 0; i < e.cum.length; i++) if (e.cum[i] > s0 && e.cum[i] < s1) o.push([e.p[i * 2], e.p[i * 2 + 1]]) } else for (let i = e.cum.length - 1; i >= 0; i--) if (e.cum[i] < s0 && e.cum[i] > s1) o.push([e.p[i * 2], e.p[i * 2 + 1]]); const b = this.at(e, s1); o.push([b.x, b.z]); return o }
     const dd = Math.hypot(x1 - x0, z1 - z0); if (dd < 45) return { pts: [[x0, z0], [x1, z1]], len: dd }
     if (S.e === T.e && (!se.one || T.s >= S.s)) return { pts: cut(se, S.s, T.s), len: Math.abs(T.s - S.s) }

@@ -1,9 +1,9 @@
-/** Kooperative Abläufe für Jobs und Missionen: schreiben sich wie eine Geschichte, sind jederzeit abbrechbar. */
+/** Kooperative Abläufe für freiwillige Dienste und Probefahrten: schreiben sich wie eine Geschichte, sind jederzeit abbrechbar. */
 export class Abort extends Error { constructor() { super('abgebrochen') } }
 interface Wait { test: () => any; ok: (v: any) => void; no: (e: Error) => void; flow: Flow }
 export class Flow {
   dead = false; private clean: (() => void)[] = []; done = false
-  constructor(private s: Scheduler, public title: string, public kind: 'job' | 'mission') {}
+  constructor(private s: Scheduler, public title: string, public kind: 'job') {}
   /** Wartet, bis test() etwas Wahres liefert */
   until<T>(test: () => T): Promise<Exclude<T, false | null | undefined>> { if (this.dead) return Promise.reject(new Abort()); return new Promise((ok, no) => this.s.waits.push({ test, ok, no, flow: this })) }
   sleep(sec: number) { const t = this.s.t + sec; return this.until(() => this.s.t >= t) }
@@ -14,5 +14,5 @@ export class Flow {
 export class Scheduler {
   waits: Wait[] = []; t = 0
   tick(dt: number) { this.t += dt; for (const w of [...this.waits]) { const v = w.test(); if (v) { this.waits.splice(this.waits.indexOf(w), 1); w.ok(v) } } }
-  run(title: string, kind: 'job' | 'mission', f: (f: Flow) => Promise<void>, fail?: (e: Error) => void) { const fl = new Flow(this, title, kind); f(fl).then(() => fl.finish(), e => { fl.finish(); if (!(e instanceof Abort)) { console.error(e); fail?.(e) } }); return fl }
+  run(title: string, kind: 'job', f: (f: Flow) => Promise<void>, fail?: (e: Error) => void) { const fl = new Flow(this, title, kind); f(fl).then(() => fl.finish(), e => { fl.finish(); if (!(e instanceof Abort)) { console.error(e); fail?.(e) } }); return fl }
 }

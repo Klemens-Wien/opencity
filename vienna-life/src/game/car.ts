@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { byId, type CarModel } from '../vehicles/data'
 import { CarPhysics, obbCircle, obbObb, obbWall, type Box, type Env, type Input } from '../vehicles/physics'
 import { CarView } from '../vehicles/view'
-import type { OwnedCar } from './state'
+import { carModel, type OwnedCar } from './state'
 import type { World } from '../world/world'
 import type { Props } from '../world/props'
 import type { Traffic } from '../vehicles/traffic'
@@ -14,7 +14,7 @@ const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62], RO = [0,
 export class Car {
   m: CarModel; view: CarView; phys: CarPhysics; dents: number[][] = []; light = 0; ind = 0; warn = false; blink = 0; private bt = 0; impact = 0; impactAt = new THREE.Vector3(); scrape = 0; brake = 0; private o = new THREE.Vector3(); box: Box; inside = false; hot = 0; box0 = { hl: 0, off: 0 }; indTick: boolean | null = null; onHit: (dv: number, what: string) => void = () => {}; private cool = 0; roll = 0; pitch = 0; beams: THREE.SpotLight[] = []; private av = new THREE.Vector3(); private pv = new THREE.Vector3()
   constructor(public own: OwnedCar, scene: THREE.Object3D) {
-    this.m = byId(own.id); this.view = new CarView(this.m, own.color, false); this.phys = new CarPhysics(this.m, this.view); scene.add(this.view.group); this.dents = own.dents.map(d => [...d]); this.view.dents(this.dents); this.phys.health = own.health; this.phys.fuel = own.fuel; this.phys.on = false; this.box = { x: 0, z: 0, yaw: 0, hl: this.view.L / 2, hw: this.view.W / 2 }; this.place(own.x, own.y, own.z, own.yaw)
+    this.m = carModel(own); this.view = new CarView(byId(own.id), own.color, false); this.phys = new CarPhysics(this.m, this.view); scene.add(this.view.group); this.dents = own.dents.map(d => [...d]); this.view.dents(this.dents); this.phys.health = own.health; this.phys.fuel = own.fuel; this.phys.on = false; this.box = { x: 0, z: 0, yaw: 0, hl: this.view.L / 2, hw: this.view.W / 2 }; this.place(own.x, own.y, own.z, own.yaw)
   }
   place(x: number, y: number, z: number, yaw: number) { this.phys.place(x, y, z, yaw); this.sync(0) }
   get x() { return this.o.x } get y() { return this.o.y } get z() { return this.o.z } get yaw() { return this.phys.yaw } get v() { return this.phys.v }
