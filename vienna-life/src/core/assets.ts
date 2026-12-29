@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-export const BASE = new URL('./', document.baseURI).href
+export const BASE = typeof document === 'undefined' ? '' : new URL('./', document.baseURI).href
 export async function bin(path: string): Promise<ArrayBuffer> {
   const r = await fetch(BASE + path); if (!r.ok) throw new Error(`${path}: ${r.status}`)
   let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2)

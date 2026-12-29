@@ -29,7 +29,7 @@ export class Sky {
         if(v.y>.012){ vec2 p=v.xz/(v.y+.11)*.75+uTime*.0022; float a=dens(p); float b=dens(p+sun.xz*.10/(abs(sun.y)+.25)); float li=clamp(1.-b*.75,0.,1.); vec3 lit=mix(hor*.72+zen*.12,sunC*.32+hor*.78,li*(1.-dark)); lit=mix(lit,vec3(dot(hor,vec3(.33)))*(.95-.42*dark-.22*a),.35+.6*dark); lit+=sunC*pow(s,10.)*(1.-a)*.35*(1.-dark); c=mix(c,lit,a*smoothstep(.012,.13,v.y)*.94); }
         c+=fl*vec3(.7,.75,1.)*(.3+cloud);
         if(env<.5) c+=sunC*smoothstep(.99990,.99996,dot(v,sun))*22.*(1.-dark)*(1.-cloud*dens(v.xz/(v.y+.11)*.75+uTime*.0022))*step(-.02,v.y);
-        if(env>.5) c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.03,1.,.97),.62);
+        if(env>.5) c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.05,1.,.94),.84);
         if(v.y<0.) c=mix(c,mix(hor*.5,(hor*.22+sunC*.16*max(0.,sun.y+.05)*(1.-dark))*vec3(1.05,.97,.86),env),smoothstep(0.,-.06,v.y)); gl_FragColor=vec4(max(c,0.),1.); }`
     })
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat); this.dome.frustumCulled = false; this.dome.renderOrder = -1000; scene.add(this.dome)
@@ -59,7 +59,7 @@ export class Sky {
     this.uni.cloud.value = this.cur.cloud; this.uni.dark.value = d
     this.lightning = Math.max(0, this.lightning - dt * 4); if (this.cur.rain > .8 && Math.random() < dt * .02) this.lightning = 1; this.uni.fl.value = this.lightning * .6
     this.fog.density = this.cur.fog; this.fog.color.copy(this.hor).lerp(this.zen, .12); const g = (this.fog.color.r + this.fog.color.g + this.fog.color.b) / 3; this.fog.color.lerp(new THREE.Color(g, g, g * 1.03), d).multiplyScalar(.94 - .3 * d)
-    this.hemi.intensity = .16 * amb + this.lightning * 2; this.hemi.color.copy(this.zen).lerp(this.hor, .5)
+    this.hemi.intensity = .16 * amb + this.lightning * 2; this.hemi.color.copy(this.zen).lerp(this.hor, .75)
     this.rainMesh.visible = this.cur.rain > .04; const rm = this.rainMesh.material as THREE.ShaderMaterial; rm.uniforms.cam.value.copy(cam.position); rm.uniforms.vel.value.copy(vel)
     // Umgebungslicht nur bei merklicher Änderung neu berechnen
     if ((Math.abs(this.hour - this.last.h) > .08 || Math.abs(this.cur.cloud - this.last.c) > .06) && t - this.last.t > 1.5 || this.last.t < -50) {

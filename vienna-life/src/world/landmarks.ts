@@ -30,7 +30,7 @@ export class Landmarks {
   list: LM[] = []; wheel = new THREE.Group(); cabins: THREE.Mesh[] = []; group = new THREE.Group()
   constructor(private w: World) {}
   build(data: LM[]) {
-    this.list = data; const roofMat = lit(new THREE.MeshPhysicalMaterial({ map: tileTexture(), roughness: .32, clearcoat: .5, clearcoatRoughness: .25 }))
+    this.list = data; const roofMat = lit(new THREE.MeshPhysicalMaterial({ map: tileTexture(), roughness: .62, clearcoat: .12, clearcoatRoughness: .5 }))
     const gold = std({ color: 0xd9a23a, metalness: 1, roughness: .28 }), W = this.w, H = (x: number, z: number) => W.ground.terrain(x, z)
     data.forEach((l, li) => {
       const c = CFG[l.key]; if (!c) return; const rings = l.outline.map(ccw), pts = rings[0], y0 = Math.min(...pts.map(p => H(p[0], p[1]))) - .6, g = new GB(l.x, y0, l.z), t = new GB(l.x, y0, l.z), au = new GB(l.x, y0, l.z); g.seed = 31 + li

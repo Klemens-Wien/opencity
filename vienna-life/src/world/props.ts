@@ -12,7 +12,7 @@ let sd = 1; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647
 /** Baummodelle: Stamm + Blattkarten mit ausgerichteten Kronennormalen */
 function tree(kind: number) {
   sd = 77 + kind * 31; const H = [11, 14, 9, 15][kind], cr = [3.7, 4.4, 2.9, 2.6][kind], tb = [3, 3.8, 2.4, 1.6][kind]
-  const trunk = mk(g => { const c: RGB = kind === 1 ? [150, 142, 120] : kind === 3 ? [92, 66, 48] : [84, 72, 60]; g.set(0, c); g.lathe(0, 0, [[.32, -.4], [.22, .5], [.17, tb], [.09, H * .62], [0, H * .8]], 7); for (let k = 0; k < 6 && kind !== 3; k++) { const a = k * 2.4, y = tb * (.85 + k * .13); g.rod([0, y, 0], [Math.cos(a) * cr * .62, y + H * .24, Math.sin(a) * cr * .62], .055, 4) } })
+  const trunk = mk(g => { const c: RGB = kind === 1 ? [150, 142, 120] : kind === 3 ? [84, 74, 64] : [80, 73, 64]; g.set(0, c); g.lathe(0, 0, [[.32, -.4], [.22, .5], [.17, tb], [.09, H * .62], [0, H * .8]], 7); for (let k = 0; k < 6 && kind !== 3; k++) { const a = k * 2.4, y = tb * (.85 + k * .13); g.rod([0, y, 0], [Math.cos(a) * cr * .62, y + H * .24, Math.sin(a) * cr * .62], .055, 4) } })
   const p: number[] = [], n: number[] = [], u: number[] = [], c: number[] = [], ix: number[] = [], cy = (H + tb) / 2, ry = (H - tb) / 2 + .5, N = kind === 3 ? 90 : 105
   for (let i = 0; i < N; i++) {
     let d = new THREE.Vector3(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1); while (d.length() > 1 || d.length() < .01) d.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1); d.normalize(); const rr = .55 + .45 * Math.sqrt(R()); let q: THREE.Vector3

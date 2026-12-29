@@ -6,10 +6,10 @@ import { N8AOPostPass } from 'n8ao'
 import { setCSM } from './materials'
 export type Quality = 'niedrig' | 'mittel' | 'hoch' | 'ultra'
 export const PRESET: Record<Quality, { near: number; mid: number; far: number; tex: number; interiors: number; ratio: number; casc: number; shadow: number; shFar: number; ao: boolean; msaa: number; peds: number; cars: number; props: number }> = {
-  niedrig: { near: 150, mid: 700, far: 1500, tex: 256, interiors: 0, ratio: .75, casc: 1, shadow: 1024, shFar: 90, ao: false, msaa: 0, peds: 22, cars: 14, props: 130 },
-  mittel: { near: 230, mid: 1000, far: 2400, tex: 512, interiors: 1, ratio: 1, casc: 2, shadow: 2048, shFar: 200, ao: true, msaa: 0, peds: 45, cars: 26, props: 200 },
-  hoch: { near: 320, mid: 1400, far: 3400, tex: 512, interiors: 1, ratio: 1.25, casc: 3, shadow: 2048, shFar: 340, ao: true, msaa: 4, peds: 80, cars: 40, props: 280 },
-  ultra: { near: 420, mid: 2000, far: 5000, tex: 512, interiors: 1, ratio: 2, casc: 4, shadow: 2048, shFar: 480, ao: true, msaa: 4, peds: 120, cars: 60, props: 360 }
+  niedrig: { near: 150, mid: 700, far: 1500, tex: 256, interiors: 0, ratio: .75, casc: 1, shadow: 1024, shFar: 90, ao: false, msaa: 0, peds: 32, cars: 20, props: 130 },
+  mittel: { near: 230, mid: 1000, far: 2400, tex: 512, interiors: 1, ratio: 1, casc: 2, shadow: 2048, shFar: 200, ao: true, msaa: 0, peds: 75, cars: 38, props: 200 },
+  hoch: { near: 320, mid: 1400, far: 3400, tex: 512, interiors: 1, ratio: 1.25, casc: 3, shadow: 2048, shFar: 340, ao: true, msaa: 4, peds: 120, cars: 58, props: 280 },
+  ultra: { near: 420, mid: 2000, far: 5000, tex: 512, interiors: 1, ratio: 2, casc: 4, shadow: 2048, shFar: 480, ao: true, msaa: 4, peds: 170, cars: 80, props: 360 }
 }
 export class Pipeline {
   composer: EffectComposer; csm: CSM; ao: any; bloom: BloomEffect; tone: ToneMappingEffect; scale = 1

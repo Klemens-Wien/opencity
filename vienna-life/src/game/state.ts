@@ -79,5 +79,5 @@ export function load(slot: number): State | null { try { const r = store.getItem
 export const wipe = (slot: number) => store.removeItem('vl_save' + slot)
 export interface Settings { quality: 'niedrig' | 'mittel' | 'hoch' | 'ultra'; auto: boolean; master: number; fx: number; music: number; sens: number; invert: boolean; fov: number; shake: boolean; dist: number; units: 'kmh'; keys: Record<string, string[]>; big: boolean; traffic: number; assist: boolean; daylen: number }
 export const DEF: Settings = { quality: 'mittel', auto: true, master: .8, fx: .9, music: .5, sens: 1, invert: false, fov: 60, shake: true, dist: 1, units: 'kmh', keys: {}, big: false, traffic: 1, assist: true, daylen: 36 }
-export const loadSettings = (): Settings => { try { return { ...DEF, ...JSON.parse(store.getItem('vl_set') ?? '{}') } } catch { return { ...DEF } } }
+export const loadSettings = (): Settings => { try { const s = { ...DEF, ...JSON.parse(store.getItem('vl_set') ?? '{}') } as any; for (const k of Object.keys(DEF)) if (typeof s[k] !== typeof (DEF as any)[k]) s[k] = (DEF as any)[k]; if (!['niedrig', 'mittel', 'hoch', 'ultra'].includes(s.quality)) s.quality = DEF.quality; return s } catch { return { ...DEF } } }
 export const saveSettings = (s: Settings) => { try { store.setItem('vl_set', JSON.stringify(s)) } catch { /* Speicher voll oder gesperrt */ } }

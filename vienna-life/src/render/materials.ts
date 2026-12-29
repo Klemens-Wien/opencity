@@ -28,6 +28,8 @@ function attach(m: THREE.Material) {
 export function lit<T extends THREE.Material>(m: T, patch?: (s: Shader) => void, key = ''): T {
   if (patch) own.set(m, patch); all.add(m); attach(m); m.customProgramCacheKey = () => key + (csm ? 'c' : ''); return m
 }
+// Ein einziger ungültiger oder stark negativer Pixel würde über den Bloom das ganze Bild schwärzen: hier für alle Materialien abfangen.
+if (!THREE.ShaderChunk.opaque_fragment.includes('isnan(outgoingLight)')) THREE.ShaderChunk.opaque_fragment = 'if(any(isnan(outgoingLight))||any(isinf(outgoingLight))) outgoingLight=diffuseColor.rgb*.05; outgoingLight=min(max(outgoingLight,vec3(0.)),vec3(400.));\n' + THREE.ShaderChunk.opaque_fragment
 export const std = (p: THREE.MeshStandardMaterialParameters) => lit(new THREE.MeshStandardMaterial(p))
 export const phys = (p: THREE.MeshPhysicalMaterialParameters) => lit(new THREE.MeshPhysicalMaterial(p))
 const ROOM = /* glsl */`
@@ -59,11 +61,11 @@ if(fGlass>.02 && vD.x<33.5){
   vec2 cell=floor(vF); float sd=h21(cell+vD.y*3.7+floor(vWP.xz*.02)); float shop=vD.z>1.5?1.:0.;
   float occ=h21(cell+vec2(vD.y,17.)); float late=smoothstep(22.5,25.,uHour<6.?uHour+24.:uHour); float on=shop>.5?1.:step(occ,mix(.46,.13,late)); on*=smoothstep(.12,.45,uNight);
   float lum; vec3 rm; vec3 vT=vec3(dot(V,fT),dot(V,fB),dot(V,fNg));
-  if(dist<${q > 0 ? '170.' : '0.'}) rm=room(vF,vT,sd*91.,shop,on,lum); else {rm=vec3(.5,.45,.4);lum=.6;}
+  if(dist<${q > 0 ? '170.' : '70.'}) rm=room(vF,vT,sd*91.,shop,on,lum); else {rm=mix(vec3(.42,.36,.3),vec3(.3,.33,.36),h21(vec2(sd,3.)))*(.7+.5*h21(floor(vF*vec2(5.,4.))+sd));lum=.55;}
   float cur=shop>.5?0.:step(.45,h21(cell+vD.y+5.)); vec2 p=fract(vF); float cs=cur*smoothstep(.0,.05,abs(p.x-.5)-.09-.12*h21(cell+2.)); vec3 cc=vec3(.86,.84,.78)*(.8+.2*sin(p.x*140.));
-  rm=mix(rm,cc,cs*.85); vec3 warm=mix(vec3(1.,.72,.42),vec3(.9,.95,1.),step(.86,sd)); fEm=rm*lum*warm*on*(shop>.5?2.6:1.35)*fGlass;
-  if(shop>.5) fEm+=rm*lum*(1.-uNight)*.16*fGlass; else fEm+=rm*(.018+.03*cs)*(1.-uNight)*fGlass;
-  alb=mix(alb,vD.x>19.5&&vD.x<20.5?vec3(.30,.36,.40):vec3(.17,.185,.19),fGlass);
+  rm=mix(rm,cc,cs*.85); vec3 warm=mix(vec3(1.,.72,.42),vec3(.9,.95,1.),step(.86,sd)); fEm=rm*lum*warm*on*(shop>.5?1.7:1.35)*fGlass;
+  if(shop>.5) fEm+=rm*lum*(1.-uNight)*.5*fGlass; else fEm+=rm*(.018+.03*cs)*(1.-uNight)*fGlass;
+  alb=mix(alb,vD.x>19.5&&vD.x<20.5?vec3(.30,.36,.40):mix(vec3(.17,.185,.19),vec3(.09,.10,.105),shop),fGlass);
 }
 float ao=vD.x>33.5?fN.b:fN.a; alb*=mix(1.,ao,.55); diffuseColor.rgb=alb;`)
       .replace('#include <normal_fragment_maps>', `
