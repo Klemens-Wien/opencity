@@ -12,12 +12,23 @@ npm run build    # fertige Fassung nach dist/
 ## Was es gibt
 
 - **Stadt:** 11 × 13 km Wien und Rand des Wienerwalds. Gebäude, Straßen, Gleise, Grün und Wasser stammen aus Overture Maps/OpenStreetMap, das Gelände aus Höhendaten. Eigens modelliert sind u. a. Stephansdom, Hofburg, Staatsoper, Rathaus, Parlament, Karlskirche, Schönbrunn, Belvedere, Riesenrad und Donauturm.
-- **Begehbar:** Wohnungen, Penthouse, Villen mit Garten und Pool, fünf Autohäuser, Café, Restaurant, Boutique, Büro, Maklerbüro, Werkstatt, Depot, Baustelle, Tankstellen.
+- **Begehbar:** Wohnungen, Penthouse, Einfamilienhäuser, Villen mit Garten und Pool, fünf Autohäuser, drei Banken, Supermarkt, Einkaufsgalerie, Möbelhaus, Boutique, Café, Restaurant, Heuriger, Naschmarkt, Hotel, Klinik, Polizei, zwei Bahnhofshallen, Büro, Maklerbüro, Werkstatt, Depot, Baustelle, Tankstellen. Läden haben Öffnungszeiten.
+- **U-Bahn:** alle Linien im Kartengebiet mit begehbaren Stationen, Fahrscheinen und fahrenden Zügen.
 - **Fahrzeuge:** 17 kaufbare Modelle mit Cockpit, Licht, Türen, Fahrmodi, Verbrauch und sichtbarem Unfallschaden; acht Kameras.
-- **Leben:** zehn Berufe mit eigenen Handgriffen, 14 Missionen, Bank, Kredit, Miete, Versicherung, fünf Betriebe, drei Spielstände.
-- **Umgebung:** Tageslauf, Regen, Nebel, nasse Straßen, Ampelverkehr mit Taxis, Bussen, Straßenbahnen und Einsatzfahrzeugen, Passant:innen.
+- **Leben:** keine Missionen und keine Pflichtaufgaben. Freiwillig sind zehn Berufe mit eigenen Handgriffen, elf Arten von Betrieben mit Personal, Ausbau und Filialen, Konto, Sparbuch, Kredit und Bankomaten, Kauf und Miete von Wohnungen, Möbel, Wandfarben und Böden, Tuning und Lack. Drei Spielstände.
+- **Bankraub:** freiwillig, frei erfunden und auf ein Geschicklichkeitsspiel reduziert. Danach fahndet die Polizei.
+- **Umgebung:** Tageslauf, vier Jahreszeiten, Regen, Schnee, Nebel, nasse Straßen, Ampelverkehr mit Taxis, Bussen, Straßenbahnen, Einsatzfahrzeugen, Fahrrädern, Motorrädern und Rollern, Passant:innen mit eigenen Tätigkeiten.
 
-Steuerung (frei belegbar, auch Gamepad und Touch): WASD, Maus, E Aktion, F ein-/aussteigen, C Kamera, V Fahrmodus, M Karte, Tab Menü. Die ganze Liste steht im Spiel unter „Spiel“.
+## Steuerung
+
+| | Computer | Handy und Tablet |
+|---|---|---|
+| Zu Fuß | WASD, Maus, Umschalt laufen, Leertaste springen | Joystick links, rechts wischen zum Umsehen |
+| Im Auto | WASD, Leertaste Handbremse, R Motor, C Kamera, V Fahrmodus | Lenkrad, Pfeile oder Joystick, Gas- und Bremspedal |
+| Aktion | E oder Linksklick, Rechtsklick für weitere Aktionen, F Fahrzeug | eigene Tasten |
+| Menüs | M Karte, Tab Übersicht, Esc Menü, Pfeiltasten zum Bewegen | Menü-Taste, Minikarte antippen |
+
+Tasten sind frei belegbar, Touch-Tasten lassen sich verschieben, vergrößern und durchsichtiger stellen. Gamepads werden erkannt.
 
 ## Warum eine eigene Codebasis
 
@@ -40,9 +51,9 @@ Keines enthält Wien. Three.js/WebGL2 ist auf jedem Rechner sofort spielbar und 
 - `src/vehicles`: Modelldaten, Karosserien, Fahrphysik, Verkehr
 - `src/interior`: Räume mit Kollision und Interaktionspunkten
 - `src/people`: Figuren, Kleidung, Passant:innen
-- `src/game`: Spielablauf, Berufe, Missionen, Spielstand, Oberfläche
+- `src/game`: Spielablauf, Berufe, Aktionen in Gebäuden, Spielstand, Oberfläche
 
-Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Missionen in `game/missions.ts`.
+Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Öffnungszeiten und Beschreibungen in `game/places.ts`, Aktionen in `game/life.ts`.
 
 ## Bewusste Abweichungen und Grenzen
 
@@ -52,6 +63,17 @@ Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Missione
 - **Figuren:** Kleidung, Farben und Accessoires sind wählbar, Gesichter nur aus festen Vorlagen. Es gibt keine Sprachausgabe.
 - **Autobahn und Umland** reichen bis zum Kartenrand.
 - **Bildrate:** Bisher nur mit Softwarerendern geprüft. Werte auf echten Grafikkarten fehlen noch. Die Spiellogik braucht dabei etwa 1–3 ms je Bild.
+
+## Entwicklungsplan
+
+Noch nicht umgesetzt, in dieser Reihenfolge geplant:
+
+1. Straßenbahnen und Busse fahren im Verkehr mit, man kann aber noch nicht einsteigen.
+2. S-Bahn und Fernzüge: Die Bahnhofshallen sind begehbar, Zugfahrten gibt es noch nicht.
+3. Fahrräder, Motorräder und Roller sind nur im Verkehr unterwegs, nicht selbst fahrbar.
+4. U-Bahn: Linien enden am Kartenrand, die U4 liegt auch in den offenen Abschnitten im Tunnel, die U6 nutzt denselben Zugtyp wie die übrigen Linien.
+5. Mehr begehbare Gebäude und Nachbildungen echter Innenräume. Bisher sind alle Räume frei entworfen.
+6. Messung und Abstimmung der Bildrate auf echten Handys und Grafikkarten.
 
 ## Quellen und Lizenzen
 
