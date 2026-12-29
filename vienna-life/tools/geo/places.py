@@ -1,0 +1,70 @@
+"""Schritt 3: Spielorte an echte Fassaden bzw. freie Grundstücke setzen -> src/game/places.json"""
+from common import *
+import pickle, json, gzip, sys
+from shapely import STRtree
+bld, lms = pickle.load(open(f'{GEO}/buildings.pkl','rb'))
+R = json.loads(gzip.open('public/world/roads.bin').read())
+if '-k' in sys.argv: print({k:str(v)[:70] for k,v in bld[0].items()}); 
+tb = STRtree([b['g'] for b in bld]); LM=[shapely.Polygon(o) for l in lms for o in l['outline'] if len(o)>2]
+E=[(shapely.LineString(np.array(e[6]).reshape(-1,2)),e) for e in R['edges'] if len(e[6])>=4]; te=STRtree([e[0] for e in E])
+wat=load('water'); W=[w['g'] for w in wat if w['g'].geom_type in('Polygon','MultiPolygon')]; tw=STRtree(W)
+def hz(x,z): return float(map_coordinates(HG,[[ (z-gz[0])/G ],[ (x-gx[0])/G ]],order=1)[0])
+def road(x,z,mx=5,r=250):
+    c=[]; p=shapely.Point(x,z)
+    for i in te.query(p.buffer(r)):
+        g,e=E[i]
+        if e[2]>mx or g.length<18: continue
+        c.append((g.distance(p)+ (6 if e[2]<=1 else 0),i))
+    if not c: return None
+    g,e=E[min(c)[1]]; s=min(max(g.project(p),7),g.length-7); a,b,q=g.interpolate(s-1),g.interpolate(s+1),g.interpolate(s); dx,dz=(b.x-a.x)/2,(b.y-a.y)/2; o=(e[4]/2-1.15)
+    return [round(q.x-dz*o,2),round(q.y+dx*o,2),round(math.atan2(dx,dz),4)]
+def facade(lon,lat,w,d,r=140,minH=9,flat=None):
+    x0,z0=proj([[lon,lat]])[0]; P=shapely.Point(x0,z0); best=None
+    for i in tb.query(P.buffer(r)):
+        b=bld[i]; g=b['g']; g=g if g.geom_type=='Polygon' else max(polys(g),key=lambda q:q.area)
+        if b['H']<minH or g.area<w*d*.8 : continue
+        g=shapely.geometry.polygon.orient(g,1); c=list(g.exterior.coords)
+        for a,q in zip(c,c[1:]):
+            L=math.dist(a,q)
+            if L<w+.6: continue
+            ux,uz=(q[0]-a[0])/L,(q[1]-a[1])/L; nx,nz=uz,-ux; mx,mz=(a[0]+q[0])/2,(a[1]+q[1])/2
+            if g.contains(shapely.Point(mx+nx*.4,mz+nz*.4)): nx,nz=-nx,-nz
+            f=shapely.Polygon([(mx+ux*s*w/2+nx*o,mz+uz*s*w/2+nz*o) for s,o in((-1,.6),(1,.6),(1,7),(-1,7))])
+            if any(bld[k]['g'].intersects(f) for k in tb.query(f)) or any(l.intersects(f) for l in LM): continue
+            ins=shapely.Polygon([(mx+ux*s*w/2-nx*o,mz+uz*s*w/2-nz*o) for s,o in((-1,.05),(1,.05),(1,d),(-1,d))]); cov=ins.intersection(g).area/ins.area
+            pd=min((E[k][0].distance(shapely.Point(mx+nx*5,mz+nz*5)) for k in te.query(shapely.Point(mx,mz).buffer(30)) if E[k][1][2] not in(9,)),default=99)
+            sc=math.dist((mx,mz),(x0,z0))+(1-cov)*110+max(0,pd-12)*4
+            if best is None or sc<best[0]: best=(sc,mx,mz,nx,nz,L,b['H'],cov)
+    if not best: return None
+    _,x,z,nx,nz,L,H,cov=best; o=dict(x=round(x,2),z=round(z,2),nx=round(nx,4),nz=round(nz,4),w=round(L,1),H=round(float(H),1),cov=round(cov,2),y=round(hz(x+nx*2,z+nz*2),2)); rr=road(x+nx*8,z+nz*8)
+    if rr: o['car']=rr
+    return o
+def plot(lon,lat,w,d,r=500,slope=1.6,mx=6,near=45):
+    x0,z0=proj([[lon,lat]])[0]; best=None
+    for i in te.query(shapely.Point(x0,z0).buffer(r)):
+        g,e=E[i]
+        if e[2]>mx or e[2]==0 and mx>0 or g.length<24: continue
+        for s in np.arange(12,g.length-11,9):
+            q=g.interpolate(s); a=g.interpolate(s-1); b=g.interpolate(s+1); dx,dz=(b.x-a.x)/2,(b.y-a.y)/2; l=math.hypot(dx,dz) or 1; dx/=l; dz/=l
+            for sd in(-1,1):
+                nx,nz=dz*sd,-dx*sd; off=e[4]/2+2.6; cx,cz=q.x+nx*off,q.y+nz*off          # Vorderkante zur Straße; Normale zeigt vom Grundstück zur Straße = -n
+                f=shapely.Polygon([(cx+dx*u*w/2+nx*v,cz+dz*u*w/2+nz*v) for u,v in((-1,0),(1,0),(1,d),(-1,d))])
+                if not(-5700<cx<4950 and -8800<cz<3950): continue
+                if any(bld[k]['g'].intersects(f) for k in tb.query(f)) or any(E[k][0].distance(f)<E[k][1][4]/2+.6 for k in te.query(f.buffer(8))) or any(W[k].intersects(f) for k in tw.query(f)): continue
+                hs=[hz(cx+dx*u*w/2+nx*v,cz+dz*u*w/2+nz*v) for u in(-1,0,1) for v in(0,d/2,d)]; sl=max(hs)-min(hs)
+                if sl>slope*3: continue
+                sc=math.dist((cx,cz),(x0,z0))*.12+sl*28
+                if best is None or sc<best[0]: best=(sc,cx,cz,-nx,-nz,sl,max(hs))
+    if not best: return None
+    _,x,z,nx,nz,sl,y=best; o=dict(x=round(x,2),z=round(z,2),nx=round(nx,4),nz=round(nz,4),w=w,d=d,slope=round(sl,2),y=round(hz(x,z),2),yt=round(y,2)); o['car']=road(x+nx*6,z+nz*6); return o
+F=dict( # name: lon,lat,Breite,Tiefe
+ start=(16.3572,48.1880,6.4,8,140,12), altbau=(16.3497,48.2010,9,12,160,14), graben=(16.3690,48.2090,13,14,120,16), modern=(16.3885,48.2262,9,10,260,14), penthouse=(16.3752,48.2118,17,17,220,18),
+ premium=(16.3560,48.2290,21,15,420,8), nero=(16.3790,48.2180,20,15,420,8), rosso=(16.3712,48.2018,18,14,260,12), palais=(16.3752,48.2003,18,15,260,12), markt=(16.3480,48.1765,18,14,500,6),
+ cafe=(16.3676,48.2090,11,10,120,12), boutique=(16.3713,48.2052,11,10,120,12), depot=(16.3830,48.2300,14,12,500,5), werkstatt=(16.3270,48.2120,14,11,400,5), buero=(16.3630,48.2142,11,10,160,12), makler=(16.3762,48.2092,9,9,140,12), bank=(16.3640,48.2126,12,10,160,12), restaurant=(16.3745,48.2098,10,10,140,12), galerie=(16.3785,48.2070,10,10,200,12), hotel=(16.3700,48.2030,14,12,260,14))
+Pl=dict(villa1=(16.3360,48.2560,42,40,1100), villa2=(16.3120,48.2360,42,40,1400), villa3=(16.3010,48.1790,42,40,1300), baustelle=(16.3830,48.1840,30,26,900), tank1=(16.3560,48.1830,26,16,900), tank2=(16.4000,48.2350,26,16,1100), tank3=(16.3300,48.2150,26,16,1200), tank4=(16.3900,48.2010,26,16,1200), heuriger=(16.3420,48.2580,24,20,900), rast=(16.4300,48.2150,40,26,2500))
+out={}
+import multiprocessing as mp
+def job(k): return k,(facade(*F[k]) if k in F else plot(*Pl[k]))
+with mp.Pool(4) as p:
+    for k,v in p.imap_unordered(job,list(F)+list(Pl)): out[k]=v; print(k,v)
+json.dump({k:out[k] for k in [*F,*Pl]},open('src/game/places.json','w'),indent=0)

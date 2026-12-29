@@ -1,0 +1,10 @@
+import * as THREE from 'three'
+import { Sky } from '../world/sky'
+import { Pipeline } from '../render/pipeline'
+import { std } from '../render/materials'
+import { CARS, NPC } from '../vehicles/data'
+import { CarView, loadHero, kitOf } from '../vehicles/view'
+const r = new THREE.WebGLRenderer(); document.body.append(r.domElement); const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .05, 3000), sky = new Sky(scene, r), pipe = new Pipeline(r, scene, cam, 'mittel')
+const f = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), std({ color: 0x55565a, roughness: .9 })); f.receiveShadow = true; scene.add(f); await loadHero(); let V: CarView[] = []
+;(window as any).__c = { kitOf, CARS, show(ids: string[], o: any) { V.forEach(v => v.dispose()); V = ids.map((id, i) => { const m = [...CARS, ...NPC].find(c => c.id === id)!; if (['taxi', 'polizei', 'rettung', 'bus'].includes(id)) kitOf(m, 1024, id); const v = new CarView(m, m.colors[o.col ?? 0]); v.group.position.x = (i - (ids.length - 1) / 2) * (o.gap ?? 3.4); v.group.rotation.y = o.rot ?? .6; scene.add(v.group); if (o.door) v.want = [1, 1]; if (o.dents) v.dents(o.dents); for (let k = 0; k < 40; k++) v.update(.05, { steer: o.steer ?? 0, omega: [0, 0, 0, 0], comp: [0, 0, 0, 0], light: o.light ?? 0, brake: o.brake ?? 0, indL: false, indR: false }); v.drawDash(132, 5200, '4', .7); return v })
+  sky.hour = o.h ?? 10; sky.setWeather(o.w ?? 'wolkig', true); if (o.eye) { const e = V[0].eye.clone(); V[0].group.localToWorld(e); V[0].group.updateMatrixWorld(); cam.position.copy(V[0].eye).applyMatrix4(V[0].group.matrixWorld); cam.lookAt(new THREE.Vector3(V[0].eye.x * .7, V[0].eye.y - .22, V[0].eye.z + 2).applyMatrix4(V[0].group.matrixWorld)); cam.fov = 72 } else { cam.fov = o.fov ?? 38; cam.position.fromArray(o.pos ?? [0, 2.6, 13]); cam.lookAt(new THREE.Vector3(...(o.at ?? [0, .6, 0]) as [number, number, number])) } cam.updateProjectionMatrix(); pipe.resize(); cam.updateMatrixWorld(); sky.update(.016, 1, cam, new THREE.Vector3()); pipe.light(sky.lightDir, sky.sunColor, sky.sunI); pipe.render(.016) } }

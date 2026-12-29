@@ -256,6 +256,16 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
     put('ground', g); put('water', wa); put('mark', mk); put('rail', rl)
     out.surf = surf; out.props = new Float32Array(props); out.edges = new Float32Array(edges); out.shops = new Float32Array(shops); tr.push(surf.buffer, out.props.buffer as ArrayBuffer, out.edges.buffer as ArrayBuffer, out.shops.buffer as ArrayBuffer); for (const d of out.decks) tr.push(d.p.buffer as ArrayBuffer)
   }
+  else if (lod === 1) {
+    // Ferne Bäume: nur Waldflächen rastern, Rest überlesen
+    const surf = new Uint8Array(CH * CH), T: number[] = []
+    for (let n = r.u16(); n > 0; n--) { const l = r.u8(), nr = r.u8(), P: number[] = [], ho: number[] = []; for (let i = 0; i < nr; i++) { const q = r.ring(); if (i) ho.push(P.length / 2); if (l === Surf.Forest) q.x.forEach((x, k) => P.push(x, q.z[k])) } if (l === Surf.Forest) { const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) raster(surf, [P[t[i] * 2], P[t[i] * 2 + 1], P[t[i + 1] * 2], P[t[i + 1] * 2 + 1], P[t[i + 2] * 2], P[t[i + 2] * 2 + 1]], 1) } }
+    for (let n = r.u16(); n > 0; n--) { r.u8(); r.u8(); r.ring() } for (let n = r.u16(); n > 0; n--) r.ring()
+    for (let n = r.u16(); n > 0; n--) { r.u8(); r.u8(); const k = r.u16(); for (let i = 0; i < k; i++) { r.px(); r.px(); r.u16() } }
+    for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0; r.u8(); const v = r.u8(); if (t === 1) T.push(x, hAt(x, z), z, v) }
+    for (let j = 0; j < CH; j += 9) for (let i = 0; i < CH; i += 9) if (surf[j * CH + i]) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435), x = x0 + i + hash(h) * 9, z = z0 + j + hash(h + 1) * 9; T.push(x, hAt(x, z), z, 128 + hash(h + 4) * 127) }
+    if (T.length) { out.trees = new Float32Array(T); tr.push(out.trees.buffer as ArrayBuffer) }
+  }
   out.ms = performance.now() - t0; return [out, tr]
 }
 function deck(g: Mesh, p: Float32Array, w: number, c: number, x0: number, z0: number) {

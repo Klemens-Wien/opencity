@@ -12,5 +12,5 @@ export interface ChunkOut {
   cx: number; cz: number; lod: number
   wall?: Buf; ground?: Buf; mark?: Buf; rail?: Buf; water?: Buf
   surf?: Uint8Array; props?: Float32Array; edges?: Float32Array; decks?: { w: number; c: number; p: Float32Array }[]
-  shops?: Float32Array; ms: number
+  shops?: Float32Array; trees?: Float32Array; ms: number
 }

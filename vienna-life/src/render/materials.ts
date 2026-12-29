@@ -2,13 +2,16 @@ import * as THREE from 'three'
 import type { CSM } from 'three/examples/jsm/csm/CSM.js'
 /** Von allen Weltmaterialien geteilte Uniforms. */
 export const U = {
-  uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uHour: { value: 12 }, uGlow: { value: new THREE.Color(1, .62, .3) },
-  tMask: { value: null as THREE.Texture | null }, uFogSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }
+  uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uHour: { value: 12 }, uGlow: { value: new THREE.Color(1, .70, .42) },
+  tMask: { value: null as THREE.Texture | null }, uFogSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  /** Ausschnitt für begehbare Innenräume: Lage (x,y,z), Drehung, Quader */
+  uCp: { value: new THREE.Vector4(0, 0, 0, 0) }, uCr: { value: new THREE.Vector2(1, 0) }, uC0: { value: new THREE.Vector3() }, uC1: { value: new THREE.Vector3() }
 }
 export const NOISE = /* glsl */`
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`
+const CLIP = 'uniform vec4 uCp; uniform vec2 uCr; uniform vec3 uC0,uC1;', CUT = 'if(uCp.w>.5){ vec3 cd=vWP-uCp.xyz; vec3 cl=vec3(cd.x*uCr.x-cd.z*uCr.y,cd.y,cd.x*uCr.y+cd.z*uCr.x); if(all(greaterThan(cl,uC0))&&all(lessThan(cl,uC1))) discard; }'
 type Shader = THREE.WebGLProgramParametersWithUniforms
 let csm: CSM | null = null
 const all = new Set<THREE.Material>()
@@ -45,8 +48,8 @@ export function facadeMaterial(a: THREE.Texture, n: THREE.Texture, q: number) {
 attribute vec4 aD; attribute vec4 aC; varying vec2 vF; flat varying vec4 vD; varying vec3 vCol; varying vec3 vWN; varying vec3 vWP;`).replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vF=uv; vD=aD; vCol=aC.rgb*aC.rgb; vWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uHour,uTime; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vCol; varying vec3 vWN; varying vec3 vWP; vec4 fN; vec3 fT,fB,fNg; float fGlass; vec3 fEm;${NOISE}${ROOM}`)
-      .replace('#include <map_fragment>', `
+precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uHour,uTime; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vCol; varying vec3 vWN; varying vec3 vWP; vec4 fN; vec3 fT,fB,fNg; float fGlass; vec3 fEm;${CLIP}${NOISE}${ROOM}`)
+      .replace('#include <map_fragment>', `${CUT}
 vec4 tx=texture(tA,vec3(vF,vD.x)); fN=texture(tN,vec3(vF,vD.x)); fNg=normalize(vWN); float fl=step(.985,abs(fNg.y));
 fT=fl>.5?vec3(1,0,0):normalize(vec3(-fNg.z,0.,fNg.x)); fB=cross(fT,fNg); fGlass=vD.x>33.5?0.:smoothstep(.35,.65,fN.b); fEm=vec3(0.);
 vec3 alb=mix(tx.rgb,tx.rgb*vCol,tx.a);
@@ -79,9 +82,9 @@ export function groundMaterial(a: THREE.Texture, n: THREE.Texture) {
 attribute vec4 aD; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP;`).replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vF=uv; vD=aD; vWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uRain,uTime; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP; vec4 fN,tx; vec3 fNg; float pud,fr;${NOISE}
+precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uRain,uTime; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP; vec4 fN,tx; vec3 fNg; float pud,fr;${CLIP}${NOISE}
 const float GS[13]=float[13](${GS.map(v => v.toFixed(1)).join(',')});`)
-      .replace('#include <map_fragment>', `
+      .replace('#include <map_fragment>', `${CUT}
 int ly=int(vD.x+.5); float gs=GS[ly]; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition);
 tx=texture(tA,vec3(g,vD.x)); fN=texture(tN,vec3(g,vD.x));
 float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,vD.x)); vec4 n2=texture(tN,vec3(g2,vD.x)); tx=mix(tx,t2,.45); fN.zw=mix(fN.zw,n2.zw,.4);} 
@@ -115,3 +118,10 @@ export function waterMaterial() {
       .replace('#include <normal_fragment_maps>', `{ float e=.18,d=length(vWP-cameraPosition),k=.42/(1.+d*.012); float a=wv(vWP.xz),b=wv(vWP.xz+vec2(e,0)),c=wv(vWP.xz+vec2(0,e)); normal=normalize((viewMatrix*vec4(normalize(vec3((a-b)/e*k,1.,(a-c)/e*k)),0.)).xyz); }`)
   }, 'wat')
 }
+
+/** Klares Poolwasser mit Kaustik */
+export const poolMaterial = () => lit(new THREE.MeshStandardMaterial({ color: 0x3fb4c4, roughness: .04, transparent: true, opacity: .88 }), s => {
+  Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;')
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTime,uNight; varying vec3 vWP;${NOISE}`).replace('#include <map_fragment>', 'vec2 pq=vWP.xz*2.2; float ca=pow(1.-abs(sin(fbm(pq+uTime*.25)*9.+uTime*.6)),5.); vec2 ti=step(.04,fract(vWP.xz*3.)); diffuseColor.rgb*=(.7+.3*ti.x*ti.y)+ca*.5;')
+    .replace('#include <normal_fragment_maps>', '{ float e=.1; vec2 o=vWP.xz*1.6+uTime*.22; float a=fbm(o),b=fbm(o+vec2(e,0)),c=fbm(o+vec2(0,e)); normal=normalize((viewMatrix*vec4(normalize(vec3((a-b)/e*.12,1.,(a-c)/e*.12)),0.)).xyz); }').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(.12,.75,.85)*uNight*(.5+ca*.6);')
+}, 'pool')

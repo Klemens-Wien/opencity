@@ -8,7 +8,7 @@ interface Slot { cx: number; cz: number; lod: number; want: number; busy: number
 export interface Detail { near: number; mid: number; far: number; tex: number; interiors: number }
 export class World {
   ground = new Ground(); root = new THREE.Group(); slots = new Map<number, Slot>(); mats!: Record<'wall' | 'ground' | 'mark' | 'rail' | 'water' | 'far', THREE.Material>
-  private pool: { w: Worker; n: number }[] = []; private queue: ChunkOut[] = []; private mask!: THREE.DataTexture; onChunk: ((o: ChunkOut, on: boolean) => void)[] = []; errors: string[] = []; stats = { built: 0, ms: 0 }; removed = new Set<string>(); mapTex!: THREE.Texture
+  private pool: { w: Worker; n: number }[] = []; private queue: ChunkOut[] = []; private mask!: THREE.DataTexture; onChunk: ((o: ChunkOut, on: boolean) => void)[] = []; onFar: ((o: ChunkOut, on: boolean) => void)[] = []; errors: string[] = []; stats = { built: 0, ms: 0 }; removed = new Set<string>(); mapTex!: THREE.Texture
   private last = { x: 1e9, z: 1e9 }
   constructor(public detail: Detail) { this.root.name = 'welt' }
   async init(aniso: number, step: (s: string, f: number) => void) {
@@ -40,11 +40,11 @@ export class World {
     for (const n of ['wall', 'ground', 'mark', 'rail', 'water'] as const) { const b = o[n]; if (!b) continue; const ge = this.geo(b); if (n === 'mark') { const c = ge.getAttribute('aC') as THREE.BufferAttribute; ge.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(c.array as Uint8Array), 4, true)) } const m = new THREE.Mesh(ge, this.mats[n]); m.castShadow = n === 'wall'; m.receiveShadow = true; m.name = n; g.add(m) }
     g.traverse(q => { q.updateMatrixWorld(); q.matrixAutoUpdate = false }); g.updateMatrixWorld(true)
     this.drop(s); s.group = g; s.lod = o.lod; s.out = o; this.root.add(g)
-    if (o.lod === 0) { this.ground.add(o); this.onChunk.forEach(f => f(o, true)); this.setMask(o.cx, o.cz, 255) }
+    if (o.lod === 0) { this.ground.add(o); this.onChunk.forEach(f => f(o, true)); this.setMask(o.cx, o.cz, 255) } else if (o.trees) this.onFar.forEach(f => f(o, true))
     o.wall = o.ground = o.mark = o.rail = o.water = undefined
   }
   private setMask(cx: number, cz: number, v: number) { (this.mask.image.data as Uint8Array)[(cz - CZ0) * (CX1 - CX0) + cx - CX0] = v; this.mask.needsUpdate = true }
-  private drop(s: Slot) { if (!s.group) return; this.root.remove(s.group); s.group.traverse(o => (o as THREE.Mesh).geometry?.dispose()); s.group = null; if (s.lod === 0 && s.out) { this.ground.remove(s.cx, s.cz); this.onChunk.forEach(f => f(s.out!, false)); this.setMask(s.cx, s.cz, 0) } s.out = undefined; s.lod = -1 }
+  private drop(s: Slot) { if (!s.group) return; this.root.remove(s.group); s.group.traverse(o => (o as THREE.Mesh).geometry?.dispose()); s.group = null; if (s.lod === 0 && s.out) { this.ground.remove(s.cx, s.cz); this.onChunk.forEach(f => f(s.out!, false)); this.setMask(s.cx, s.cz, 0) } else if (s.out?.trees) this.onFar.forEach(f => f(s.out!, false)); s.out = undefined; s.lod = -1 }
   ready(x: number, z: number, r = 200) { for (let i = Math.floor((x - r) / CH); i <= Math.floor((x + r) / CH); i++) for (let j = Math.floor((z - r) / CH); j <= Math.floor((z + r) / CH); j++) { if (i < CX0 || i >= CX1 || j < CZ0 || j >= CZ1) continue; const s = this.slots.get(Ground.key(i, j)); if (!s || s.lod !== 0) return false } return true }
   progress() { let n = 0, d = 0; for (const s of this.slots.values()) if (s.want === 0) { n++; if (s.lod === 0) d++ } return n ? d / n : 0 }
   update(x: number, z: number, dx = 0, dz = 0, budget = 2) {
