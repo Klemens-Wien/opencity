@@ -22,7 +22,8 @@ const deform = (d: Deform) => (x: number, y: number, z: number): [number, number
   if (y > .5) Y = .5 + (y - .5) * d.sy; Y += d.roof * sat((y - .78) / .3) - d.wedge * sat((z - .9) / 1.4) * sat((y - .32) / .25); return [X, Y, Z]
 }
 const kits = new Map<string, Kit>(), geos = new Map<string, THREE.BufferGeometry>()
-export const kitOf = (m: CarModel, S = 1024, deco: any = null) => { const k = m.id + S; let v = kits.get(k); if (!v) kits.set(k, v = paintKit(m, S, deco)); return v }
+const DECO: Record<string, string> = { taxi: 'taxi', polizei: 'polizei', rettung: 'rettung', feuerwehr: 'feuer', heer: 'heer', bus: 'bus' }
+export const kitOf = (m: CarModel, S = 1024, deco: any = DECO[m.id] ?? null) => { const k = m.id + S; let v = kits.get(k); if (!v) kits.set(k, v = paintKit(m, S, deco)); return v }
 /** Stufen: 0 voll, 1 fern, 2 mittlere Karosserie ohne Anbauteile, 3 Anbauteile sparsam (Verkehr) */
 export const geoOf = (m: CarModel, lod: number) => { const k = m.id + lod; let g = geos.get(k); if (!g) geos.set(k, g = lod === 1 ? bodyGeometry(m.body, 1) : lod === 2 ? bodyGeometry(m.body, 0) : withDetails(bodyGeometry(m.body, 0), m, lod === 3)); return g }
 export const wheelOf = (d: number, R: number, w: number, lod: number) => { const k = 'w' + d + '_' + R.toFixed(2) + w + lod; let g = geos.get(k); if (!g) geos.set(k, g = wheelGeometry(d, R, w, lod)); return g }

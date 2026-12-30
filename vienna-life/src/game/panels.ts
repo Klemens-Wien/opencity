@@ -19,6 +19,7 @@ export function points(ui: UI): Pt[] {
   const seen = new Set<string>(); for (const s of g.tr.net.stops) { if (seen.has(s.n)) continue; seen.add(s.n); const e = g.tr.ents.find(q => q.s.n === s.n), ls = [...new Set(g.tr.net.stops.filter(q => q.n === s.n).map(q => q.line))]; L.push({ id: 'u:' + s.n, name: s.n, x: e?.x ?? s.x, z: e?.z ?? s.z, k: 'ubahn', adr: 'U-Bahn-Station, ' + ls.join(', '), hours: 'rund um die Uhr', open: true, does: ['Einsteigen', 'Fahrkarten'] }) }
   ATMS.forEach(([, n], i) => { const p = atmPos(i); L.push({ id: 'atm' + i, name: n, x: p.x + p.nx, z: p.z + p.nz, k: 'geld', adr: 'An der Fassade', hours: 'rund um die Uhr', open: true, does: ['Beheben', 'Einzahlen'] }) })
   for (const c of g.st.cars) if (!c.garage && c !== g.car?.own) L.push({ id: 'c' + c.uid, name: byId(c.id).brand + ' ' + byId(c.id).name, x: c.x, z: c.z, k: 'auto', adr: 'Abgestellt', hours: '', open: true, does: ['Dein Auto'] })
+  for (const q of ui.welt?.punkte() ?? []) L.push({ id: q.id, name: q.name, x: q.x, z: q.z, k: q.k, adr: q.text, hours: '', open: true, does: [] })
   g.st.pins.forEach((p, i) => L.push({ id: 'p' + i, name: p.n, x: p.x, z: p.z, k: 'pin', adr: 'Eigener Marker', hours: '', open: true, does: [] })); return L
 }
 const VIEWS = [['karte', 'Stadtplan'], ['luft', 'Luftbild'], ['oeffi', 'U-Bahn-Netz']] as const

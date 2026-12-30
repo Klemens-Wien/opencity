@@ -48,6 +48,13 @@ export class Sound {
   bell(n = 1, v = .1) { for (let k = 0; k < n; k++) for (const [r, a, d] of [[.5, 1, 5], [1, .8, 3.6], [1.19, .5, 2.6], [1.5, .4, 2], [2, .5, 1.8], [2.67, .25, 1]]) this.tone(174 * r, d, v * a, 'sine', k * 2.2, null, .003) }
   /** Folgetonhorn, zwei Töne */
   rotor(v: number) { if (v > .02) this.tone(62, .1, .16 * v, 'triangle') }
+  /** Falkner-Geräte: kurzer Impuls mit elektronischem Nachklang, v Nähe */
+  geraet(id: string, v: number) { const f = ({ impuls: 520, kompakt: 640, breit: 210, horizont: 380, fern: 250 } as Record<string, number>)[id] ?? 480, k = id === 'breit' || id === 'fern' ? 1.6 : 1; this.burst(f * 3.2, .07 * k, .34 * v, 'bandpass', 0, .8); this.burst(f * .5, .16 * k, .5 * v); this.tone(f * 1.6, .1 * k, .09 * v, 'sawtooth'); this.tone(f * .7, .22 * k, .07 * v, 'triangle', .02) }
+  /** Feuer und Löschwasser als kurze Rauschstücke */
+  feuer(v: number) { this.burst(420 + Math.random() * 300, .3, .13 * v, 'lowpass'); if (Math.random() < .5) this.burst(2600, .04, .12 * v, 'bandpass', Math.random() * .2, 3) } wasser(v: number) { this.burst(2400, .4, .1 * v, 'highpass') }
+  thud() { this.burst(160, .16, .6); this.burst(700, .06, .15, 'bandpass') } shutter() { this.burst(3200, .03, .3, 'highpass'); this.burst(2400, .04, .25, 'highpass', .07) } starter(ok: boolean) { for (let i = 0; i < 6; i++) this.tone(58 + i * 3, .1, .18, 'sawtooth', i * .13); if (ok) this.tone(74, 1.8, .2, 'sawtooth', .85) }
+  /** Gemurmel einer belebten Straße */
+  murmel(v: number) { const f = 150 + Math.random() * 130; for (let i = 0; i < 3; i++) this.burst(f * (3 + i * 1.7), .11 + Math.random() * .1, .05 * v, 'bandpass', i * (.13 + Math.random() * .05), 7) }
   siren(v: number) { this.tone(435, .24, .05 * v, 'square'); this.tone(580, .24, .05 * v, 'square', .25) }
   tram() { this.tone(1180, .5, .06, 'triangle'); this.tone(1180, .5, .06, 'triangle', .22) } splash() { this.burst(1200, .7, .3, 'lowpass') } wrench() { this.burst(3200, .06, .2, 'bandpass', 0, 6); this.tone(2400, .08, .05, 'square') } brick() { this.burst(700, .12, .3, 'bandpass', 0, 2) }
   /** Generatives Radio in drei Stilen */

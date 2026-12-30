@@ -34,9 +34,9 @@ export class Graph {
   /** Ampelbild: Bit 0 grün, 1 gelb, 2 rot. ang = Fahrtrichtung zum Knoten. */
   phase(n: number, ang: number, t: number): number { const g = Math.abs(Math.cos(ang - (this.axis.get(n) ?? 0))) > .7 ? 0 : 1, T = 44, u = (t + (n * 17) % T + g * T / 2) % T; return u < 16 ? 1 : u < 18.5 ? (Math.floor(u * 2) % 2 ? 1 : 0) || 1 : u < 21 ? 2 : u < T - 1.5 ? 4 : 6 }
   /** Fahrweg von jedem Knoten im Umkreis bis zum Ziel, rückwärts vom Ziel aus gerechnet */
-  field(x: number, z: number, max = 1100): Map<number, number> {
-    const D = new Map<number, number>(), T = this.nearest(x, z, e => e.c <= 8, 200); if (!T) return D; const t = this.edges[T.e], H = new Heap(), done = new Set<number>(), put = (n: number, d: number) => { if (d < max && d < (D.get(n) ?? 1e9)) { D.set(n, d); H.push(d, n) } }; put(t.a, T.s); if (!t.one) put(t.b, t.len - T.s)
-    while (H.size) { const n = H.pop(), d = D.get(n)!; if (done.has(n)) continue; done.add(n); for (const i of this.adj[n]) { const e = this.edges[i]; if (e.c > 8 || e.one && e.b !== n) continue; put(e.a === n ? e.b : e.a, d + e.len * (e.c === 8 ? 2 : 1)) } } return D
+  field(x: number, z: number, max = 1100, cl = 8): Map<number, number> {
+    const D = new Map<number, number>(), T = this.nearest(x, z, e => e.c <= cl && !e.h, 200); if (!T) return D; const t = this.edges[T.e], H = new Heap(), done = new Set<number>(), put = (n: number, d: number) => { if (d < max && d < (D.get(n) ?? 1e9)) { D.set(n, d); H.push(d, n) } }; put(t.a, T.s); if (!t.one) put(t.b, t.len - T.s)
+    while (H.size) { const n = H.pop(), d = D.get(n)!; if (done.has(n)) continue; done.add(n); for (const i of this.adj[n]) { const e = this.edges[i]; if (e.c > cl || e.one && e.b !== n) continue; put(e.a === n ? e.b : e.a, d + e.len * (e.c === 8 ? 2 : 1)) } } return D
   }
   /** A* über befahrbare Kanten; liefert Punktliste */
   route(x0: number, z0: number, x1: number, z1: number, maxN = 60000): { pts: [number, number][]; len: number } | null {

@@ -5,7 +5,7 @@ Lebens- und Fahrsimulation in einem aus Geodaten gebauten Wien. Läuft im Browse
 ```
 npm install
 npm run dev      # http://localhost:5173
-npm test         # Physik, Wirtschaft, Straßennetz, Erreichbarkeit aller Räume
+npm test         # Physik, Wirtschaft, Straßennetz, Aufträge, Erreichbarkeit aller Räume
 npm run build    # fertige Fassung nach dist/
 ```
 
@@ -20,8 +20,12 @@ npm run build    # fertige Fassung nach dist/
 - **Startgeld:** 10 Millionen Euro, in den Einstellungen abschaltbar.
 - **U-Bahn:** alle Linien im Kartengebiet mit begehbaren Stationen, Fahrscheinen und fahrenden Zügen.
 - **Fahrzeuge:** 17 kaufbare Modelle mit Cockpit, Licht, Türen, Fahrmodi, Verbrauch und sichtbarem Unfallschaden; acht Kameras. Grill, Leuchten, Spiegel, Wischer, Zierleisten, Auspuff und Felgen sind ausmodelliert. Marken und Modelle lassen sich im Spiel umbenennen.
-- **Leben:** keine Missionen und keine Pflichtaufgaben. Freiwillig sind zehn Berufe mit eigenen Handgriffen, elf Arten von Betrieben mit Personal, Ausbau und Filialen, Konto, Sparbuch, Kredit und Bankomaten, Kauf und Miete von Wohnungen, Möbel, Wandfarben und Böden, Tuning und Lack. Drei Spielstände.
+- **Leben:** keine Pflichtaufgaben. Freiwillig sind vierzehn Berufe mit eigenen Handgriffen, elf Arten von Betrieben mit Personal, Ausbau und Filialen, Konto, Sparbuch, Kredit und Bankomaten, Kauf und Miete von Wohnungen, Möbel, Wandfarben und Böden, Tuning und Lack. Drei Spielstände.
 - **Bankraub:** freiwillig, frei erfunden und auf ein Geschicklichkeitsspiel reduziert. Danach fahndet die Polizei mit hoher Stufe.
+- **Geschichte:** „Das Erbe der Donau“ mit sechs Hauptaufträgen und sechs wiederholbaren Nebenaufträgen. Alles ist freiwillig und abbrechbar. Entscheidungen ändern spätere Aufträge, das Ende und was Passant:innen über dich sagen.
+- **Einsatzkräfte:** Brände, Unfälle und medizinische Notfälle entstehen in der Stadt. Feuerwehr, Rettung und Polizei fahren an, arbeiten und rücken wieder ab. Man kann freiwillig helfen oder dort Dienst machen, ebenso beim Bundesheer mit Kaserne, Transporten, Wachrunde und Übungsstand.
+- **Ausrüstung:** ein vereinfachtes, rein spielmechanisches Kampfsystem mit frei erfundenen Geräten, Schutzweste und Verbandstasche. Niederlagen enden in der Klinik. Verletzungen werden nicht gezeigt, Kinder können nicht getroffen werden. Ab drei Sternen setzt die Polizei Geräte ein, bei fünf kommt das Bundesheer dazu.
+- **Passant:innen:** Tagesabläufe nach Uhrzeit, betreten und verlassen Gebäude, saisonale Kleidung, eigene Wesensarten im Gespräch, Flucht und Deckung bei Gefahr.
 - **Umgebung:** Tageslauf, vier Jahreszeiten, Regen, Schnee, Nebel, nasse Straßen, Ampelverkehr mit Taxis, Bussen, Straßenbahnen, Einsatzfahrzeugen, Fahrrädern, Motorrädern und Rollern, Passant:innen mit eigenen Tätigkeiten.
 
 - **Flughafen:** Pisten, Rollwege, Vorfeld, Standplätze, Terminal, Pier und Kontrollturm liegen nach OpenStreetMap. Es gibt Linienverkehr mit An- und Abflügen, Pistenbefeuerung und Gleitweganzeige. Betretbar sind Terminal 3, Flugsteig, Privatflugzentrum, Großhangar und Turmkanzel.
@@ -39,7 +43,8 @@ npm run build    # fertige Fassung nach dist/
 | Flugzeug | W/S Schub, Pfeile Höhen- und Querruder, G Fahrwerk, Bild auf/ab Klappen, V Autopilot, Leertaste Bremse, F Absprung | Stick, Gas- und Bremspedal, eigene Tasten |
 | Hubschrauber | W/S steigen und sinken, Pfeile neigen, A/D drehen | Stick, Gas- und Bremspedal |
 | Aktion | E oder Linksklick, Rechtsklick für weitere Aktionen, F Fahrzeug | eigene Tasten |
-| Menüs | M Karte, Tab Übersicht, Esc Menü, Pfeiltasten zum Bewegen | Menü-Taste, Minikarte antippen |
+| Ausrüstung | 1 ziehen, 2 wechseln, 3 laden, 4 Verbandstasche, rechte Maustaste zielen, linke auslösen | Ziehen, Wechseln, Laden, Auslösen mit Zielhilfe |
+| Menüs | M Karte, J Aufträge, I Inventar, Tab Übersicht, Esc Menü, Pfeiltasten zum Bewegen | Menü-Taste, Minikarte antippen |
 
 Tasten sind frei belegbar, Touch-Tasten lassen sich verschieben, vergrößern und durchsichtiger stellen. Gamepads werden erkannt.
 
@@ -66,8 +71,9 @@ Keines enthält Wien. Three.js/WebGL2 ist auf jedem Rechner sofort spielbar und 
 - `src/interior`: Räume mit Kollision und Interaktionspunkten
 - `src/air`: Flugmechanik, Flugzeugmodelle, Linienverkehr, Flughafenplan, Fallschirm, Stadtlichter
 - `src/fun`: Fahrgeschäfte, Achterbahnen, Bungee, Motorboote
-- `src/people`: Figuren, Kleidung, Passant:innen
-- `src/game`: Spielablauf, Berufe, Aktionen in Gebäuden, Spielstand, Oberfläche
+- `src/people`: Figuren, Kleidung, Uniformen, Posen, Passant:innen
+- `src/story`: Aufträge, Szenen, Entscheidungen
+- `src/game`: Spielablauf, Berufe, Ausrüstung (`ausruestung.ts`, `kampf.ts`), Einsatzkräfte (`einsatz.ts`), Aktionen in Gebäuden, Spielstand, Oberfläche
 
 Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Öffnungszeiten und Beschreibungen in `game/places.ts`, Aktionen in `game/life.ts`.
 

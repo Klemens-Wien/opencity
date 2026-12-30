@@ -112,7 +112,7 @@ float ao=vD.x>33.5?fN.b:fN.a; alb*=mix(1.,ao,.72); if(vD.x<33.5){ alb*=1.-uWet*.
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=1.-.93*fGlass;')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
-if(fGlass>.1){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); float az=atan(rW.x,rW.z); float hz=(17.+13.*vn(vec2(az*7.+vD.y,floor(vD.y)))-min(vWP.y-(vWP.y-vF.y*4.),40.))/26.; float el=rW.y/max(.05,length(rW.xz)); float k=1.-smoothstep(hz-.015,hz+.015,el); float wx=step(.36,fract(az*46.))*step(.4,fract(el*9.+.2)); vec3 hs=mix(vec3(.55,.50,.42),vec3(.42,.41,.40),vn(vec2(az*7.,3.)))*(uAmb*.42+uSunC*.30*max(0.,.35+.65*dot(-rW.xz,uSunDir.xz)))*(1.-.62*wx); hs+=uGlow*uNight*.10*wx*step(.6,h21(floor(vec2(az*46.,el*9.+.2)))); radiance=mix(radiance,hs,k*fGlass*.92); }
+if(fGlass>.1){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); float az=atan(rW.x,rW.z); float hz=(17.+13.*vn(vec2(az*7.+vD.y,floor(vD.y)))-min(vWP.y-(vWP.y-vF.y*4.),40.))/26.; float el=rW.y/max(.05,length(rW.xz)); float k=1.-smoothstep(hz-.015,hz+.015,el); float wx=mix(.14,step(.36,fract(az*46.))*step(.4,fract(el*9.+.2)),smoothstep(9.,32.,length(vViewPosition))); vec3 hs=mix(vec3(.55,.50,.42),vec3(.42,.41,.40),vn(vec2(az*7.,3.)))*(uAmb*.42+uSunC*.30*max(0.,.35+.65*dot(-rW.xz,uSunDir.xz)))*(1.-.62*wx); hs+=uGlow*uNight*.10*wx*step(.6,h21(floor(vec2(az*46.,el*9.+.2)))); radiance=mix(radiance,hs,k*fGlass*.92); }
 #endif`)
   }, 'fac' + q, true)
 }

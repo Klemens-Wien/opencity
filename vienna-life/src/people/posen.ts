@@ -1,0 +1,45 @@
+import * as THREE from 'three'
+/** Errechnete Haltungen für Situationen, für die es keine Aufnahmen gibt: ducken, am Boden liegen, knien, Hände hoch, salutieren, Schlauch halten.
+ *  Alle entstehen aus der ruhigen Standpose, indem Gliedmaßen auf Ziele gebeugt werden. */
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
+type Ws = THREE.Matrix4[]
+export const at = (W: Ws, i: number) => new THREE.Vector3().setFromMatrixPosition(W[i])
+/** Knochen i0..i1 samt Kindern um einen Punkt drehen (Weltlage) */
+export function turnBones(W: Ws, i0: number, i1: number, p: THREE.Vector3, q: THREE.Quaternion) { const m = new THREE.Matrix4().makeRotationFromQuaternion(q).setPosition(p.clone().sub(p.clone().applyQuaternion(q))); for (let i = i0; i <= i1; i++) W[i].premultiply(m) }
+/** Zwei-Knochen-Lösung: Gliedmaße u-l-e so beugen, dass e das Ziel erreicht */
+export function ik(W: Ws, u: number, l: number, e: number, last: number, to: THREE.Vector3, hint: THREE.Vector3) { const A = at(W, u), B = at(W, l), C = at(W, e), a = A.distanceTo(B), b = B.distanceTo(C), d = to.clone().sub(A), D = Math.min(d.length(), (a + b) * .999); d.normalize(); const x = (a * a - b * b + D * D) / (2 * D), h = Math.sqrt(Math.max(0, a * a - x * x)), n = hint.clone().addScaledVector(d, -hint.dot(d)).normalize(), J = A.clone().addScaledVector(d, x).addScaledVector(n, h), Q = (f: THREE.Vector3, t: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(f.normalize(), t.normalize()); turnBones(W, u, last, A, Q(B.sub(A), J.clone().sub(A))); const B2 = at(W, l), C2 = at(W, e); turnBones(W, l, last, B2, Q(C2.sub(B2), A.clone().addScaledVector(d, D).sub(B2))) }
+const rot = (W: Ws, a: number, b: number, p: number, ax: THREE.Vector3, w: number) => turnBones(W, a, b, at(W, p), new THREE.Quaternion().setFromAxisAngle(ax, w))
+const shift = (W: Ws, d: THREE.Vector3) => { const m = new THREE.Matrix4().makeTranslation(d.x, d.y, d.z); for (const w of W) w.premultiply(m) }
+/** Arme: links Oberarm 7, rechts 16. Beine: links 24, rechts 28 */
+const arm = (W: Ws, r: boolean, to: THREE.Vector3, hint: THREE.Vector3) => r ? ik(W, 16, 17, 18, 23, to, hint) : ik(W, 7, 8, 9, 14, to, hint)
+const leg = (W: Ws, r: boolean, to: THREE.Vector3, hint: THREE.Vector3) => r ? ik(W, 28, 29, 30, 31, to, hint) : ik(W, 24, 25, 26, 27, to, hint)
+/** Fußsohle nach dem Beugen wieder ausrichten */
+const foot = (W: Ws, r: boolean, dir: THREE.Vector3) => { const [f, t] = r ? [30, 31] : [26, 27]; turnBones(W, f, t, at(W, f), new THREE.Quaternion().setFromUnitVectors(at(W, t).sub(at(W, f)).normalize(), dir.clone().normalize())) }
+const FOOT = V(0, -.62, .78)
+export const POSES: Record<string, (W: Ws, h: number) => void> = {
+  /** Liegt halb auf der Seite, wie in stabiler Seitenlage */
+  boden(W) { rot(W, 0, 31, 0, X, -Math.PI / 2); rot(W, 0, 31, 0, Z, 1.02); shift(W, V(0, .17 - at(W, 0).y, 0)); const p = at(W, 0), c = at(W, 3); leg(W, true, V(p.x + .16, .1, p.z + .52), V(1, .35, .5)); leg(W, false, V(p.x - .02, .09, p.z + .74), V(1, .1, .2)); foot(W, true, V(.3, -.1, .9)); foot(W, false, V(.3, -.1, .9)); arm(W, true, V(c.x + .36, .09, c.z - .2), V(.3, .4, 1)); arm(W, false, V(c.x + .34, .07, c.z - .02), V(.6, .2, .5)); rot(W, 5, 5, 5, X, .25) },
+  /** Kauert sich zusammen, Hände über dem Kopf */
+  duck(W, h) { const L = at(W, 26), R = at(W, 30); shift(W, V(0, .4 * h / 1.75 - at(W, 0).y, -.1)); leg(W, false, V(L.x + .04, L.y, .06), V(.25, .2, 1)); leg(W, true, V(R.x - .04, R.y + .02, -.12), V(-.25, .1, 1)); foot(W, false, FOOT); foot(W, true, FOOT); rot(W, 1, 23, 1, X, .5); rot(W, 3, 23, 3, X, .32); rot(W, 5, 5, 5, X, .3); const k = at(W, 5); arm(W, false, V(k.x + .1, k.y + .16, k.z + .03), V(1, -.3, .5)); arm(W, true, V(k.x - .1, k.y + .16, k.z + .03), V(-1, -.3, .5)) },
+  /** Kniet und hilft jemandem am Boden */
+  knien(W, h) { const L = at(W, 26), k = h / 1.75; shift(W, V(0, .5 * k - at(W, 0).y, 0)); leg(W, false, V(L.x + .05, L.y, .3), V(.2, .3, 1)); leg(W, true, V(-.14, .1, -.42), V(-.1, -.6, 1)); foot(W, false, FOOT); foot(W, true, V(0, -.75, .5)); rot(W, 1, 23, 1, X, .42); rot(W, 3, 23, 3, X, .2); arm(W, false, V(.13, .3 * k, .56), V(.8, .3, 0)); arm(W, true, V(-.12, .32 * k, .5), V(-.8, .3, 0)) },
+  /** Ergibt sich */
+  haende(W, h) { arm(W, false, V(.33, h * .99, .1), V(1, -.4, .1)); arm(W, true, V(-.33, h * .99, .1), V(-1, -.4, .1)) },
+  salut(W) { const k = at(W, 5); arm(W, true, V(k.x - .12, k.y + .1, k.z + .1), V(-1, .1, -.1)); arm(W, false, V(.19, at(W, 0).y - .06, .02), V(.6, 0, -1)); leg(W, false, V(.06, at(W, 26).y, 0), Z); leg(W, true, V(-.06, at(W, 30).y, 0), Z) },
+  /** Steht mit dem Strahlrohr */
+  schlauch(W, h) { const k = h / 1.75; leg(W, false, V(.13, at(W, 26).y, .2), V(.1, 0, 1)); leg(W, true, V(-.15, at(W, 30).y, -.2), V(-.1, 0, 1)); rot(W, 1, 23, 1, X, .14); arm(W, false, V(.02, 1.08 * k, .5), V(1, -.6, 0)); arm(W, true, V(-.12, .98 * k, .22), V(-1, -.4, -.4)) },
+  /** Trägt eine Kiste vor dem Bauch */
+  tragen(W, h) { const k = h / 1.75; arm(W, false, V(.2, 1.02 * k, .32), V(1, -.8, -.4)); arm(W, true, V(-.2, 1.02 * k, .32), V(-1, -.8, -.4)); rot(W, 1, 6, 1, X, -.05) },
+  /** Arbeitet auf Hüfthöhe: Motorraum, Herd, Absperrung */
+  werken(W, h) { const k = h / 1.75; rot(W, 1, 23, 1, X, .34); rot(W, 5, 5, 5, X, .15); arm(W, false, V(.15, .98 * k, .5), V(1, -.4, -.3)); arm(W, true, V(-.13, 1.03 * k, .46), V(-1, -.4, -.3)) },
+  /** Regelt den Verkehr: ein Arm ausgestreckt */
+  regeln(W) { const s = at(W, 16), t = at(W, 7); arm(W, true, V(s.x - .62, s.y - .02, .06), V(0, -1, -.4)); arm(W, false, V(t.x + .1, t.y + .05, .56), V(1, -.6, 0)) }
+}
+export { X, Y, Z }
+/** Zielhaltung als Überlagerung: Hände an die Ausrüstung, Oberkörper leicht eingedreht. pitch > 0 zeigt nach oben. Liefert die Lage der rechten Hand. */
+export function aimPose(W: Ws, kind: 1 | 2, pitch: number, low: number) {
+  const P = -Math.max(-1.1, Math.min(1.1, pitch)) * (1 - low) + low * .72, Q = new THREE.Quaternion().setFromAxisAngle(X, P); if (kind === 2) { rot(W, 2, 23, 2, Y, -.42); rot(W, 4, 5, 4, Y, .4) } rot(W, 3, 23, 3, X, P * .22); const s = at(W, 16), t = at(W, 7), o = V((s.x + t.x) / 2, (s.y + t.y) / 2, (s.z + t.z) / 2)
+  const T = (x: number, y: number, z: number) => V(x, y, z).applyQuaternion(Q).add(o); if (kind === 1) { arm(W, true, T(-.03, .02, .52), V(-.7, -1, 0)); arm(W, false, T(.035, -.015, .5), V(.8, -1, 0)) } else { arm(W, true, T(-.13, -.02, .2), V(-1, -.75, -.1)); arm(W, false, T(-.08, .0, .47), V(.5, -1, 0)) }
+}
+/** Schlag mit der rechten Hand, t von 0 bis 1 */
+export function swingPose(W: Ws, t: number) { const a = Math.sin(Math.min(1, t * 1.5) * Math.PI), s = at(W, 16); rot(W, 2, 23, 2, Y, .5 - 1.05 * a); arm(W, true, V(s.x + .1 * a - .12, s.y + .14 - .34 * t, s.z + .12 + .46 * a), V(-1, -.3, -.3)); arm(W, false, V(.14, s.y - .16, .3), V(1, -.8, 0)) }
