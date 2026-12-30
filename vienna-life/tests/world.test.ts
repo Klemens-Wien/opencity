@@ -1,3 +1,4 @@
+import { voraus } from '../src/game/sperre'
 import { describe, expect, it, beforeAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -29,3 +30,4 @@ describe('Daten', () => {
   it('Verweise stimmen', () => { for (const p of PROPS) expect(siteDef(p.site)).toBeTruthy(); for (const j of JOBS) if (!['taxi', 'unternehmer'].includes(j.id)) expect(siteDef(j.site), j.id).toBeTruthy(); for (const b of BIZ) expect(siteDef(b.site), b.id).toBeTruthy(); expect(new Set(CARS.map(c => c.id)).size).toBe(CARS.length) })
   it('jedes Auto wird in einem Autohaus verkauft', () => { const K = SITES.filter(s => s.kind === 'salon').map(s => s.id.replace('s_', '')); for (const c of CARS) expect(K, c.id).toContain(c.dealer) })
 })
+it('Straßensperren finden die Straße voraus, nicht dahinter', () => { let n = 0, weit = 0; for (const e of g.edges) { if (e.c > 5 || e.h || e.air || e.len < 60 || n >= 200) continue; n++; const p = g.at(e, e.len / 2), o = voraus(g, p.x, p.z, p.dx * 15, p.dz * 15, 150); if (!o) continue; weit++; expect(Math.hypot(o.x - p.x, o.z - p.z)).toBeLessThan(215); expect(o.e.c).toBeLessThan(8); expect(Math.abs(Math.hypot(o.dx, o.dz) - 1)).toBeLessThan(.02) } expect(n).toBe(200); expect(weit).toBeGreaterThan(120) })

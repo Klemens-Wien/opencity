@@ -71,6 +71,9 @@ const ST: Record<number, [number, number, number, number, number, number]> = {
   13: [L.ash, L.ash, L.ash, L.ash, L.ash, 3], 14: [L.blind, L.blind, L.blind, L.blind, L.blind, 3], 15: [L.green, L.green, L.green, L.green, L.green, 3]
 }
 function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: number[], shops: number[], doors: number[] = [], fac: number[] = []) {
+  // Flughafen: Pier und Terminal als weiße Fassade mit Fensterbändern, Fluggastbrücken einstöckig auf schlanken Stützen, Betriebsgebäude mit flachem Dach
+  const ax0 = b.rings[0].x[0] + x0, az0 = b.rings[0].z[0] + z0; let flug = false
+  if (ax0 > 13250 && ax0 < 15300 && az0 > 9000 && az0 < 10700) { let A = 0; const R = b.rings[0], n = R.x.length; for (let i = 0, j = n - 1; i < n; j = i++) A += (R.x[j] - R.x[i]) * (R.z[j] + R.z[i]) / 2; A = Math.abs(A); flug = b.s === 9 || b.s === 12 || b.s === 11 && A > 1400; if ((b.s === 10 || b.s === 5) && A < 1400 && b.H < 8) { b.s = 11; b.roof = [] } if (flug && n === 4 && b.H < 9.5 && A < 190) { if (b.mn > 2) b.H = 6.4; else if (A < 60) { b.H = 3.2; const cx = (R.x[0] + R.x[1] + R.x[2] + R.x[3]) / 4, cz = (R.z[0] + R.z[1] + R.z[2] + R.z[3]) / 4; for (let i = 0; i < 4; i++) { const l = Math.hypot(R.x[i] - cx, R.z[i] - cz) || 1; R.x[i] = cx + (R.x[i] - cx) / l * .7; R.z[i] = cz + (R.z[i] - cz) / l * .7 } } } }
   const pal = PAL[palOf[b.s]], col = pal[Math.floor(hash(b.seed * 7919 + b.F) * pal.length)], old = isOld(b.s), st = ST[b.s]
   const r = hash(b.seed * 31 + 5), [cr, cg, cb] = col.map(v => Math.min(255, v * (.93 + .12 * r))) as RGB
   const lift = Math.min(b.sl * .5, 1.4), yb = b.y0 + b.mn, y1 = b.y0 + lift + b.H, solid = b.mn < 2.2
@@ -90,6 +93,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
       if (w < .05) continue
       if (lod === 0 && solid) edges.push(ax + x0, az + z0, bx + x0, bz + z0, yb - 1, y1)
       let y = base, cover = f >= 2 ? (f - 2) : 0
+      if (flug) { const y2 = f >= 2 ? Math.max(base, b.y0 + Math.min(cover, b.H) - 1.2) : base, T = y1 - y2, nf = T < 3.4 || w < 1.6 ? T < 2.4 || w < 1.6 ? 0 : 1 : Math.max(1, Math.round(T / 4.2)), fh = T / Math.max(1, nf), nw = Math.max(1, Math.round(w / 2.4)); if (T < .05) continue; if (f < 2 && b.mn < .5) quad(ax, az, bx, bz, b.y0 - .7, base, N, M, 0, w / 3, 0, .4, L.blind, 0, 170, 172, 174); if (!nf || b.mn > 20) { quad(ax, az, bx, bz, y2, y1, N, M, 0, w / 3, 0, T / 4, L.blind, 0, 232, 234, 236); continue } for (let k = 0; k < nf; k++) { const Y = y2 + k * fh, lo = b.mn > .5 || k || f >= 2 ? .85 : .25; quad(ax, az, bx, bz, Y, Y + lo, N, M, 0, w / 3, 0, lo / 4, L.blind, 0, 236, 238, 240); quad(ax, az, bx, bz, Y + lo, Y + fh - .55, N, M, 0, nw, 0, 1, L.cur_u, 2, 225, 230, 235); quad(ax, az, bx, bz, Y + fh - .55, Y + fh, N, M, 0, w / 3, 0, .14, L.blind, 0, 236, 238, 240) } continue }
       if (f >= 2) { const c = Math.max(base - 1, b.y0 + Math.min(cover, b.H) - 1.2); if (c < y1) quad(ax, az, bx, bz, c, y1, N, M, 0, w / 3, c / 4, y1 / 4, L.blind, 0); continue }
       if (b.mn < .5) quad(ax, az, bx, bz, b.y0 - .7, base, N, M, 0, w / 3, 0, (base - b.y0 + .7) / 4, old ? L.ash : L.blind, 0, cr * .75, cg * .74, cb * .72)
       const nb = Math.round(w / st[5]), blank = nb < 1 || w < 1.5

@@ -15,7 +15,7 @@ npm run build    # fertige Fassung nach dist/
 - **Begehbar:** Wohnungen, Penthouse, Einfamilienhäuser, Villen mit Garten und Pool, fünf Autohäuser, drei Banken, Supermarkt, Einkaufsgalerie, Möbelhaus, Boutique, Café, Restaurant, Heuriger, Naschmarkt, Hotel, Klinik, Polizei, zwei Bahnhofshallen, Büro, Maklerbüro, Werkstatt, Depot, Baustelle, Tankstellen. Läden haben Öffnungszeiten.
 - **Häuser und Läden:** Fast jedes Wohnhaus und die Geschäfte mit Auslage kann man betreten. Man läutet an, schaut sich die Wohnung an und kann sie kaufen. Die Räume entstehen beim Betreten nach festen Regeln und sehen beim nächsten Besuch gleich aus.
 - **Nachtclub:** Tanzfläche, DJ, Bar und Büro; man kann ihn besuchen, kaufen und in Stufen ausbauen.
-- **Autos stehlen und Fahndung:** Fremde Autos lassen sich nehmen, geparkt oder im Verkehr. Es gibt fünf Fahndungsstufen mit Streifenwagen, Polizist:innen zu Fuß und ab vier Sternen einem Hubschrauber. Man kann sie abhängen, umlackieren oder wird festgenommen und zahlt Strafe.
+- **Autos stehlen und Fahndung:** Fremde Autos lassen sich nehmen, geparkt oder im Verkehr. Es gibt fünf Fahndungsstufen mit Streifenwagen, Polizist:innen zu Fuß und ab vier Sternen einem Hubschrauber. Man kann sie abhängen, umlackieren oder wird festgenommen und zahlt Strafe. Streifen verfolgen frei über die Fahrbahn, schneiden den Weg ab und keilen ein. Ab drei Sternen gibt es Straßensperren mit Nagelband, bewaffnete Einsatzkräfte in Deckung und bei langer Verfolgung einen Hubschrauber. Geschossen werden kann auch aus dem Auto; Reifen verlieren Luft, Streifenwagen und Hubschrauber fallen aus. Wer außer Sicht bleibt, wird nur noch im Suchkreis gesucht.
 - **Karte:** Kategorien wie Autohäuser oder Banken antippen, Ort wählen, dann „Betreten“, „Sofort hin“ oder „Route“. Weit hineingezoomt reagieren auch gewöhnliche Häuser.
 - **Startgeld:** 10 Millionen Euro, in den Einstellungen abschaltbar.
 - **U-Bahn:** alle Linien im Kartengebiet mit begehbaren Stationen, Fahrscheinen und fahrenden Zügen.
@@ -28,11 +28,14 @@ npm run build    # fertige Fassung nach dist/
 - **Passant:innen:** Tagesabläufe nach Uhrzeit, betreten und verlassen Gebäude, saisonale Kleidung, eigene Wesensarten im Gespräch, Flucht und Deckung bei Gefahr.
 - **Umgebung:** Tageslauf, vier Jahreszeiten, Regen, Schnee, Nebel, nasse Straßen, Ampelverkehr mit Taxis, Bussen, Straßenbahnen, Einsatzfahrzeugen, Fahrrädern, Motorrädern und Rollern, Passant:innen mit eigenen Tätigkeiten.
 
-- **Flughafen:** Pisten, Rollwege, Vorfeld, Standplätze, Terminal, Pier und Kontrollturm liegen nach OpenStreetMap. Es gibt Linienverkehr mit An- und Abflügen, Pistenbefeuerung und Gleitweganzeige. Betretbar sind Terminal 3, Flugsteig, Privatflugzentrum, Großhangar und Turmkanzel.
-- **Fliegen:** vier Muster (Sportflugzeug, Geschäftsflugzeug, Verkehrsflugzeug, Hubschrauber) zum Kaufen, Mieten oder Stehlen. Flugmechanik mit Anstellwinkel, Überziehen, Klappen, Fahrwerk und Schäden, dazu Cockpit, Autopilot, Absprung mit Fallschirm, Rundflug und Reisen als Fluggast. Muster und Fluglinien sind erfunden.
+- **Flughafen:** Pisten, Rollwege, Vorfeld, Standplätze, Terminal, Pier und Kontrollturm liegen nach OpenStreetMap. Es gibt Linienverkehr mit An- und Abflügen, Pistenbefeuerung und Gleitweganzeige. Betretbar sind Terminal 3, Flugsteig, Privatflugzentrum, Großhangar und Turmkanzel. Am Vorfeld stehen Schlepper, Gepäckwagen, Tankwagen, Treppen und Förderbänder, Kolonnen und Busse fahren zwischen den Plätzen, Personal fertigt ab. Dazu kommen Standmarkierungen, Haltelinien, Rollwegschilder, Lichtmasten, Windsäcke, Radar und Tanklager.
+- **Fliegen:** vier Muster (Sportflugzeug, Geschäftsflugzeug, Verkehrsflugzeug, Hubschrauber) zum Kaufen, Mieten oder Stehlen. Flugmechanik mit Anstellwinkel, Überziehen, Klappen, Fahrwerk und Schäden, dazu Cockpit, Autopilot, Absprung mit Fallschirm, Rundflug und Reisen als Fluggast. Muster und Fluglinien sind erfunden. „Sofort fliegen“ (Übersicht, Karte beim Flughafen, Vorfeld, Schalter) setzt dich kostenlos auf die Startbahn, in die Luft über Wien oder in den Landeanflug. Mit eingeschalteter Lenkhilfe hebt die Maschine bei vollem Schub selbst ab und fängt vor dem Aufsetzen ab. L landet automatisch.
 - **Prater und Attraktionen:** Riesenrad, Achterbahn, Wildwasserbahn, Turmrutsche, zwei Kettenkarusselle, Freifallturm, Autodrom, Geisterbahn, Windkanal, Spiegelirrgarten, Planetarium und Spielhalle (nur Spielgeld) lassen sich benutzen. Am Donauturm gibt es Aussicht und Bungee, im Stephansdom Türmerstube und Glocke.
 - **Sehenswürdigkeiten innen:** Stephansdom, Votiv-, Karls- und Peterskirche, Rathaus, Parlament, Staatsoper, Burgtheater, Hofburg, Schönbrunn, beide Belvedere, Kunst- und Naturhistorisches Museum, Secession. Dazu erzeugte Kirchen, Schulen, Kliniken, Theater, Bahnhöfe und Hallen im ganzen Gebiet.
 - **Motorboote** an sieben Anlegestellen auf Donaukanal, Donau und Alter Donau.
+
+## Per Link spielen
+Der Ordner `docs/` im Hauptverzeichnis enthält die fertige Fassung für GitHub Pages (Settings, Pages, Branch wählen, Ordner `/docs`). Sie läuft ohne Installation im Browser. Der Spielstand bleibt im jeweiligen Browser.
 
 ## Steuerung
 
@@ -40,7 +43,7 @@ npm run build    # fertige Fassung nach dist/
 |---|---|---|
 | Zu Fuß | WASD, Maus, Umschalt laufen, Leertaste springen | Joystick links, rechts wischen zum Umsehen |
 | Im Auto | WASD, Leertaste Handbremse, R Motor, C Kamera, V Fahrmodus | Lenkrad, Pfeile oder Joystick, Gas- und Bremspedal |
-| Flugzeug | W/S Schub, Pfeile Höhen- und Querruder, G Fahrwerk, Bild auf/ab Klappen, V Autopilot, Leertaste Bremse, F Absprung | Stick, Gas- und Bremspedal, eigene Tasten |
+| Flugzeug | W/S Schub, Pfeile Höhen- und Querruder, G Fahrwerk, Bild auf/ab Klappen, V Autopilot, L automatisch landen, Leertaste Bremse, F Absprung | Stick, Gas- und Bremspedal, eigene Tasten |
 | Hubschrauber | W/S steigen und sinken, Pfeile neigen, A/D drehen | Stick, Gas- und Bremspedal |
 | Aktion | E oder Linksklick, Rechtsklick für weitere Aktionen, F Fahrzeug | eigene Tasten |
 | Ausrüstung | 1 ziehen, 2 wechseln, 3 laden, 4 Verbandstasche, rechte Maustaste zielen, linke auslösen | Ziehen, Wechseln, Laden, Auslösen mit Zielhilfe |
