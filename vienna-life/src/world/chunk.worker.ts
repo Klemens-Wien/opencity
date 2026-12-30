@@ -242,10 +242,13 @@ function ribbon(m: Mesh, xs: number[], zs: number[], off: number, w: number, x0:
     for (let q = 0; q <= st; q++) { const t = (a + (b - a) * q / st) / l, X = xs[i] + dx * t, Z = zs[i] + dz * t, p = [X + nx * (off - w / 2), Z + nz * (off - w / 2), X + nx * (off + w / 2), Z + nz * (off + w / 2)], v = m.vert(p[0], hAt(p[0] + x0, p[1] + z0) + y, p[1], 0, 1, 0, 0, t * l, k, 0, 0, 0, ...c); m.vert(p[2], hAt(p[2] + x0, p[3] + z0) + y, p[3], 0, 1, 0, 1, t * l, k, 0, 0, 0, ...c); if (pv >= 0) m.i.push(pv, pv + 1, v, pv + 1, v + 1, v); pv = v }
   }
 }
+/** Häuser aus den Karten, die in einem eigens gebauten Wahrzeichen stecken: Mitte des umschließenden Rechtecks */
+const FREMD = [[-4459.1, 2589.6], [-643.9, 400.7], [-360.2, 294.2], [-351.4, 334], [-341.5, 338.6], [-1058.1, -247], [-201, -23.4]]
+function fremd(r: Ring, x0: number, z0: number) { const m = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2, x = m(r.x) + x0, z = m(r.z) + z0; return FREMD.some(f => Math.abs(f[0] - x) < .6 && Math.abs(f[1] - z) < .6) }
 function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Transferable[]] {
   const t0 = performance.now(), x0 = cx * CH, z0 = cz * CH, r = new Rd(dv, x0, z0), wall = new Mesh(), edges: number[] = [], shops: number[] = [], doors: number[] = [], fac: number[] = []
   tops = lod === 0 || lod === 3 ? new Uint16Array(TN * TN) : null
-  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (b.H > 100 && cx === 8 && cz === -3) continue; /* Praterturm: steht als bewegtes Fahrgeschäft da */ if (lod !== 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops, doors, fac) }
+  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (b.H > 100 && cx === 8 && cz === -3) continue; /* Praterturm: steht als bewegtes Fahrgeschäft da */ if (fremd(b.rings[0], x0, z0)) continue; if (lod !== 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops, doors, fac) }
   const out: ChunkOut = { cx, cz, lod, ms: 0 }, tr: Transferable[] = []
   const put = (k: 'wall' | 'ground' | 'mark' | 'rail' | 'water', m: Mesh) => { if (m.i.length) { const o = m.out(); out[k] = o; for (const v of Object.values(o)) tr.push(v.buffer as ArrayBuffer) } }
   put('wall', wall); if (tops) { out.tops = tops; tr.push(tops.buffer as ArrayBuffer); tops = null }
@@ -279,7 +282,7 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
     }
     for (let n = r.u16(); n > 0; n--) { const q = r.ring(); if (full) for (const o of [-.7175, .7175]) { ribbon(rl, q.x, q.z, o, .07, x0, z0, .024, 0, 1e9, [150, 150, 155], 1); ribbon(mk, q.x, q.z, o + .055, .045, x0, z0, .02, 0, 1e9, [18, 18, 18]) } }
     out.decks = []
-    for (let n = r.u16(); n > 0; n--) { const c = r.u8(), w = r.u8() / 10, k = r.u16(), p = new Float32Array(k * 3); for (let i = 0; i < k; i++) { p[i * 3] = r.px() + x0; p[i * 3 + 2] = r.px() + z0; p[i * 3 + 1] = r.u16() / 50 + 100 } out.decks.push({ c, w, p }); deck(g, p, w, c, x0, z0) }
+    for (let n = r.u16(); n > 0; n--) { const c = r.u8(), w = r.u8() / 10, k = r.u16(), p = new Float32Array(k * 3); for (let i = 0; i < k; i++) { p[i * 3] = r.px() + x0; p[i * 3 + 2] = r.px() + z0; p[i * 3 + 1] = r.u16() / 50 + 100 } if (Math.abs(p[0] + 975.6) < .5 && Math.abs(p[2] - 29.6) < .5) continue; /* Rampe vor dem Parlament: liefe mitten durch die Säulen */ out.decks.push({ c, w, p }); deck(g, p, w, c, x0, z0) }
     if (!full) { put('ground', g); put('water', wa); put('mark', mk); far(r, surf); out.ms = performance.now() - t0; return [out, tr] }
     for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0, a = r.u8() / 256 * 6.28318, v = r.u8(), s = surf[Math.min(CH - 1, Math.max(0, Math.floor(z - z0))) * CH + Math.min(CH - 1, Math.max(0, Math.floor(x - x0)))]; if (s === Surf.Water && t !== 14) continue; props.push(t, x, hAt(x, z) + (t === 14 || s <= 1 ? 0 : CURB), z, a, v) }
     // Wald- und Weinbergstreuung

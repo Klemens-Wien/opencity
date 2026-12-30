@@ -25,6 +25,8 @@ npm run build    # fertige Fassung nach dist/
 - **Taxi und Chauffeur:** Auf der Karte einen beliebigen Punkt antippen, Strecke, Zeit und Preis sehen, einsteigen. Der Wagen fährt wirklich durch die Straßen, hält an Ampeln und lässt sich vorspulen oder früher anhalten.
 - **Hauspersonal:** Chauffeur, Butler, Reinigung, Küche, Garten, Garage und Leibwache. Alle sind in den eigenen Häusern zu sehen, haben Aufgaben und bekommen Tageslohn.
 - **Überfälle:** Banken, Autohäuser, Juweliere, Casino, Hotels, Tankstellen und Geschäfte. Reines Spiel mit der Zeit und bewusst abstrakt, danach sucht die Polizei. Spitäler, Kirchen, Schulen, Ämter und Wohnhäuser sind ausgenommen.
+- **Startup-Modus:** Firma in einer von acht Branchen gründen, Produkt entwickeln, Team und Preis steuern, Entscheidungen treffen, bis zu fünf Finanzierungsrunden abschließen, Gewinne ausschütten, verkaufen oder an die Börse gehen. Leiten kann man sie im Menü oder im Gründerhaus.
+- **Börse:** sechzehn erfundene Firmen mit stündlichen Kursen, Verlauf, Risiko, Dividende und geschätztem Potenzial. Die Schätzung ist im Schnitt nützlich, aber nicht sicher. Eigene Startups und die Holding der gekauften Betriebe können an die Börse gehen. Ort: Börsensaal am Schottenring.
 - **Gespräche:** Passant:innen und Personal kommen von selbst auf die Spielfigur zu, in den Einstellungen abschaltbar.
 - **U-Bahn:** alle Linien im Kartengebiet mit begehbaren Stationen, Fahrscheinen und fahrenden Zügen.
 - **Fahrzeuge:** 17 kaufbare Modelle mit Cockpit, Licht, Türen, Fahrmodi, Verbrauch und sichtbarem Unfallschaden; acht Kameras. Grill, Leuchten, Spiegel, Wischer, Zierleisten, Auspuff und Felgen sind ausmodelliert. Marken und Modelle lassen sich im Spiel umbenennen.

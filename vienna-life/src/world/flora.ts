@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { lit, U, NOISE } from '../render/materials'
+import { lit, U, NOISE, CLIP, CUT } from '../render/materials'
 import type { Ground } from './ground'
 import { CURB, Surf } from './format'
 /** Baum- und Straucharten Wiens. shape: rund, säule, kegel, schirm, busch */
@@ -13,8 +13,8 @@ export const SPEC: Species[] = [
   { n: 'Birke', H: 13, cr: 3, tb: 2.6, r: .16, shape: 'saeule', bark: [214, 212, 204], leaf: 'klein', hue: [84, 36, 30], aut: 0xd6a51e, card: 1.2 },
   { n: 'Kirsche', H: 7, cr: 3, tb: 1.9, r: .17, shape: 'schirm', bark: [82, 58, 50], leaf: 'lanz', hue: [92, 30, 22], aut: 0xb8391a, bloom: 0xf3cdd6, card: 1.05 },
   { n: 'Pappel', H: 18, cr: 2, tb: 1.6, r: .26, shape: 'saeule', bark: [98, 92, 80], leaf: 'klein', hue: [88, 32, 24], aut: 0xd2ab2a, card: 1.15 },
-  { n: 'Fichte', H: 18, cr: 3.1, tb: 1.2, r: .24, shape: 'kegel', bark: [88, 66, 52], leaf: 'nadel', hue: [122, 24, 15], aut: 0, ever: true, card: 1.7 },
-  { n: 'Föhre', H: 15, cr: 3.4, tb: 7.4, r: .25, shape: 'schirm', bark: [116, 84, 66], leaf: 'nadel', hue: [108, 22, 20], aut: 0, ever: true, card: 1.35 },
+  { n: 'Fichte', H: 18, cr: 3.1, tb: 1.2, r: .24, shape: 'kegel', bark: [88, 76, 66], leaf: 'nadel', hue: [122, 24, 15], aut: 0, ever: true, card: 1.7 },
+  { n: 'Föhre', H: 15, cr: 3.4, tb: 7.4, r: .25, shape: 'schirm', bark: [112, 92, 78], leaf: 'nadel', hue: [108, 22, 20], aut: 0, ever: true, card: 1.35 },
   { n: 'Hainbuche', H: 1.7, cr: 1.1, tb: .1, r: .03, shape: 'busch', bark: [76, 68, 58], leaf: 'klein', hue: [90, 34, 21], aut: 0xb07a2a, card: .62 },
   { n: 'Flieder', H: 2.6, cr: 1.5, tb: .15, r: .04, shape: 'busch', bark: [88, 78, 66], leaf: 'herz', hue: [96, 28, 22], aut: 0x9c8a30, bloom: 0xa88cc4, card: .8 },
   { n: 'Eibe', H: 1.5, cr: 1, tb: .1, r: .04, shape: 'busch', bark: [92, 58, 46], leaf: 'nadel', hue: [126, 26, 12], aut: 0, ever: true, card: .6 }]
@@ -73,6 +73,8 @@ vec3 sway(vec3 p,mat4 I,float leaf){ vec3 o=I[3].xyz; vec3 d=normalize((vec4(uWi
  float br=sin(w*1.7+ph+p.y*.55+r*.8)+.5*sin(w*3.1+p.x*1.1+p.z*.9); p+=(d*.75+vec3(.0,.55,.0))*br*r*.022*(s+.05*step(.01,s));
  p+=leaf*vec3(sin(uTime*7.+p.x*9.+p.y*5.),sin(uTime*8.3+p.z*8.)*.7,cos(uTime*6.1+p.y*7.))*(.006+.034*s); return p; }`
 const pick = (S: Species) => S.ever ? 'float lfOn=1.;' : 'float lfOn=step(aR,max(uFlora.x,uFlora.z*' + (S.bloom ? '1.' : '.0') + ')*1.02);'
+/** Bäume aus Innenhöfen wachsen nicht in betretene Räume hinein */
+const schnitt = (s: THREE.WebGLProgramParametersWithUniforms) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_INSTANCING\nvWP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + CLIP).replace('#include <map_fragment>', CUT + '\n#include <map_fragment>') }
 /** Laub: Jahreszeit im Shader, dazu Durchleuchten gegen die Sonne */
 function leafPatch(k: number, basic: boolean) {
   const S = SPEC[k]; return (s: THREE.WebGLProgramParametersWithUniforms) => {
@@ -80,6 +82,7 @@ function leafPatch(k: number, basic: boolean) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float aR; uniform vec4 uFlora; varying float vR,vL;${basic ? '' : WIND}`).replace('#include <uv_vertex>', `#include <uv_vertex>\n${pick(S)} vR=aR; vL=lfOn; vMapUv=vec2(uv.x*.5+(1.-lfOn)*.5,uv.y);`)
     if (!basic) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed=sway(transformed,instanceMatrix,lfOn);\n#endif')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vR,vL; uniform vec4 uFlora; uniform vec3 uAC,uBC,uSunC;`).replace('#include <alphatest_fragment>', `{ float gl=dot(diffuseColor.rgb,vec3(.3,.59,.11)); ${S.ever ? '' : `vec3 au=uAC*gl*mix(5.2,7.2,vR); float ak=vL*smoothstep(vR*.7,vR*.7+.32,uFlora.y); diffuseColor.rgb=mix(diffuseColor.rgb,au,ak); diffuseColor.rgb=mix(diffuseColor.rgb,gl*vec3(1.35,1.62,.5),vL*uFlora.w*.6);`} ${S.bloom ? 'diffuseColor.rgb=mix(diffuseColor.rgb,uBC*(.35+gl*4.2),vL*smoothstep(.0,.5,uFlora.z)*step(fract(vR*7.3),' + (S.n === 'Kirsche' ? '.96' : '.5') + '));' : ''} }\n#include <alphatest_fragment>`)
+    if (!basic) schnitt(s)
     if (!basic) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90=.12; material.specularColor=vec3(.022);').replace('#include <emissivemap_fragment>', '#ifdef USE_FOG\n{ float bk=max(dot(normalize(vFogW),uFD),0.); totalEmissiveRadiance+=diffuseColor.rgb*vL*uSunC*(.05+.55*bk*bk*bk)*vec3(1.05,1.1,.55); }\n#endif')
   }
 }
@@ -88,7 +91,7 @@ export function leafMaterial(k: number, map: THREE.Texture) {
   const dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .38 }); dep.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aR; uniform vec4 uFlora;' + WIND).replace('#include <uv_vertex>', `#include <uv_vertex>\n${pick(S)} vMapUv=vec2(uv.x*.5+(1.-lfOn)*.5,uv.y);`).replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed=sway(transformed,instanceMatrix,0.);\n#endif') }; dep.customProgramCacheKey = () => 'laubd' + (S.ever ? 1 : S.bloom ? 2 : 0)
   return { m, dep, basic: () => { const b = new THREE.MeshBasicMaterial({ map, alphaTest: .36, side: THREE.DoubleSide, vertexColors: true }); b.onBeforeCompile = leafPatch(k, true); b.customProgramCacheKey = () => 'laubb' + k; return b } }
 }
-export const barkMaterial = () => { const m = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;' + WIND).replace('#include <begin_vertex>', '#include <begin_vertex>\nvBp=position;\n#ifdef USE_INSTANCING\ntransformed=sway(transformed,instanceMatrix,0.);\n#endif'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n{ float an=atan(vBp.z,vBp.x)*3.2; float f=fbm(vec2(an*2.2,vBp.y*1.3))+.5*vn(vec2(an*7.,vBp.y*4.)); diffuseColor.rgb*=.55+.75*f; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.09,.03),smoothstep(1.6,.1,vBp.y)*.45*smoothstep(.35,.7,vn(vec2(an,vBp.y*2.)))); }') }, 'rinde', true); return m }
+export const barkMaterial = () => { const m = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;' + WIND).replace('#include <begin_vertex>', '#include <begin_vertex>\nvBp=position;\n#ifdef USE_INSTANCING\ntransformed=sway(transformed,instanceMatrix,0.);\n#endif'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\n{ float an=atan(vBp.z,vBp.x)*3.2; float f=fbm(vec2(an*2.2,vBp.y*1.3))+.5*vn(vec2(an*7.,vBp.y*4.)); diffuseColor.rgb*=.55+.75*f; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.09,.03),smoothstep(1.6,.1,vBp.y)*.45*smoothstep(.35,.7,vn(vec2(an,vBp.y*2.)))); }'); schnitt(s) }, 'rinde', true); return m }
 /** Gras, Kräuter und Blumen rund um die Kamera */
 export class Grass {
   mesh: THREE.InstancedMesh; private last = { x: 1e9, z: 1e9, n: 0 }; private tiles = new Map<string, Float32Array>(); private T = 6

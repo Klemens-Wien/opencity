@@ -13,7 +13,7 @@ const STONE: RGB = [224, 214, 192], CFG: Record<string, Cfg> = {
   rathaus: { col: [214, 202, 176], bay: 4.2, fl: 7.4, g: L.lancet, p: L.lancet, u: L.lancet, def: 26 }, oper: { col: [222, 206, 172], bay: 4.6, fl: 7.6, g: L.rich_g, p: L.rich_p1, u: L.rich_u, def: 17, bal: true },
   karl: { col: [240, 232, 212], bay: 5, fl: 9, g: L.bar_p, p: L.bar_p, u: L.bar_u, def: 20, bal: true }, peter: { col: [236, 226, 204], bay: 4, fl: 9, g: L.bar_p, p: L.bar_u, u: L.bar_u, def: 22 },
   hofburg: { col: [232, 222, 200], bay: 4, fl: 6.2, g: L.bar_g, p: L.bar_p, u: L.bar_u, def: 21, bal: true }, khm: { col: [218, 206, 178], bay: 4.8, fl: 8, g: L.rich_g, p: L.rich_p0, u: L.rich_u, def: 25, bal: true }, nhm: { col: [218, 206, 178], bay: 4.8, fl: 8, g: L.rich_g, p: L.rich_p0, u: L.rich_u, def: 25, bal: true },
-  burg: { col: [228, 216, 190], bay: 4.4, fl: 8, g: L.rich_g, p: L.rich_p1, u: L.rich_u, def: 20, bal: true }, parlament: { col: [240, 236, 226], bay: 4.4, fl: 8.4, g: L.rich_g, p: L.rich_p0, u: L.rich_u, def: 18, bal: true },
+  burg: { col: [228, 216, 190], bay: 4.4, fl: 8, g: L.rich_g, p: L.rich_p1, u: L.rich_u, def: 20, bal: true }, parlament: { col: [230, 223, 206], bay: 4.4, fl: 8.4, g: L.rich_g, p: L.rich_p0, u: L.rich_u, def: 18, bal: true },
   belvo: { col: [240, 234, 218], bay: 3.8, fl: 6.6, g: L.bar_g, p: L.bar_p, u: L.bar_u, def: 16, bal: true }, belvu: { col: [240, 232, 212], bay: 3.8, fl: 6, g: L.bar_g, p: L.bar_u, u: L.bar_u, def: 8, bal: true },
   schoenbrunn: { col: [238, 200, 116], bay: 3.9, fl: 6, g: L.bar_g, p: L.bar_p, u: L.bar_u, def: 21, bal: true }, gloriette: { col: [240, 226, 188], bay: 5, fl: 10, g: L.blind, p: L.blind, u: L.blind, def: 12, bal: true },
   secession: { col: [246, 243, 234], bay: 9, fl: 10, g: L.blind, p: L.blind, u: L.blind, def: 9 }, haas: { col: [190, 196, 200], bay: 2.6, fl: 3.8, g: L.off_g, p: L.cur_u, u: L.cur_u, def: 37 },
@@ -26,7 +26,28 @@ function tileTexture() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const z = Math.abs((x + 8) % 16 - 8), k = Math.floor(((y + z) % 32) / 4); g.fillStyle = C[k]; g.globalAlpha = .82 + ((x * 7 + y * 13) % 5) * .045; const ox = y % 2 ? t / 2 : 0; g.beginPath(); g.moveTo(x * t + ox, y * t); g.lineTo(x * t + t - 1 + ox, y * t); g.lineTo(x * t + t - 1 + ox, y * t + t * .6); g.lineTo(x * t + t / 2 + ox, y * t + t + 1); g.lineTo(x * t + ox, y * t + t * .6); g.fill() }
   const T = new THREE.CanvasTexture(c); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 8; return T
 }
+/** Auffahrtsterrasse im Ehrenhof von Schönbrunn */
+const TERRASSE: P2[] = [[-4478.6, 2584], [-4481.9, 2594.9], [-4438.8, 2607.8], [-4436.1, 2598.9], [-4441.6, 2597.3], [-4436.3, 2579.6], [-4463.8, 2571.4], [-4468.5, 2587]]
+/** Arkadenstufe vor dem Rathaus */
+const STUFE: P2[] = [[-1041.4, -293.4], [-1056.2, -296.3], [-1057.6, -289.4], [-1053.9, -283.6], [-1056.3, -270.7], [-1057.4, -265.9], [-1060, -252.9], [-1054.4, -251], [-1049.8, -252], [-1052.5, -241], [-1052.4, -238.9], [-1056.5, -240.3], [-1061, -242.6], [-1062.1, -241.8], [-1064.2, -230.5], [-1065.3, -225.6], [-1067.5, -212.8], [-1068.6, -208], [-1070.5, -205.9], [-1073.5, -207.3], [-1074.8, -200.6], [-1060.3, -197.6]]
+type P3 = Part & { out?: number; auf?: number }
+const inR = (x: number, z: number, r: P2[]) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c }
+/** Rasterzellen (1 m), die ein Umriss mit Löchern bedeckt */
+export function zellen(p: P2[][]): Set<number> { const X = p[0].map(q => q[0]), Z = p[0].map(q => q[1]), S = new Set<number>(); for (let z = Math.floor(Math.min(...Z)) + .5; z < Math.max(...Z); z++) for (let x = Math.floor(Math.min(...X)) + .5; x < Math.max(...X); x++) if (p.reduce((c, r) => c !== inR(x, z, r), false)) S.add(Math.floor(x + 32768) * 65536 + Math.floor(z + 32768)); return S }
+/** Bauteile aus OSM überlappen einander oft. Verdeckte fallen weg, sich durchdringende rücken um Zentimeter auseinander: Sonst flimmern Wände, die genau aufeinander liegen. */
+export function entflechten<T extends { p: P2[][]; h: number | null; mn: number; rs: string | null; rh: number | null }>(L: T[]): (T & { out: number; auf: number })[] {
+  const C = L.map(p => zellen(p.p)), H = L.map(p => p.h ?? 4), E = L.map((p, i) => H[i] - (!p.rs || p.rs === 'flat' ? 0 : p.rh ?? 3)), weg = L.map(() => false), nb: number[][] = L.map(() => [])
+  for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) if (i !== j && !weg[i] && !weg[j]) {
+    const lo = Math.max(L[i].mn, L[j].mn), hi = Math.min(H[i], H[j]); if (hi - lo < .1) continue; let n = 0; for (const k of C[i]) if (C[j].has(k)) n++
+    if (C[i].size > 3 && n > C[i].size * .985 && L[j].mn <= L[i].mn && E[j] >= H[i] - .01 && (E[j] > H[i] + .01 || C[j].size > C[i].size || j < i)) { weg[i] = true; break }
+    if (n > 1 || !C[i].size) { nb[i].push(j); nb[j].push(i) }
+  }
+  // Höheres steht vorne: So deckt eine Fassade ganz, was dahinter endet
+  const F = L.map(() => -1); [...L.keys()].filter(i => !weg[i]).sort((a, b) => H[a] - H[b] || a - b).forEach(i => { F[i] = 1 + nb[i].reduce((m, j) => Math.max(m, F[j]), -1) })
+  return L.map((p, i) => ({ ...p, out: Math.min(9, F[i]) * .06, auf: Math.min(9, F[i]) * .04 })).filter((_, i) => !weg[i])
+}
 export class Landmarks {
+  /** Säulen und Becken, an denen man nicht durchgehen kann */ private kol: number[] = []
   list: LM[] = []; wheel = new THREE.Group(); cabins: THREE.Mesh[] = []; group = new THREE.Group()
   constructor(private w: World) {}
   build(data: LM[]) {
@@ -38,18 +59,21 @@ export class Landmarks {
       if (l.key === 'donauturm') { this.donauturm(g, l, base) } else if (l.key === 'gloriette') this.gloriette(g, l, base)
       else {
         // Grundkörper nur dort, wo keine Bauteile die Fläche erklären
-        const covered = parts.filter(p => p.mn < 1).length > 3, bh = l.key === 'schoenbrunn' ? 20 : Math.max(l.h ?? 0, c.def)
-        if (l.key === 'hofburg' || l.key === 'schoenbrunn' || l.key === 'belvu') { for (const k of this.outer(l.outline)) this.part(g, t, au, l, c, { p: k, h: l.key === 'hofburg' ? 21 : l.key === 'belvu' ? 9 : 22.5, mn: 0, f: null, rs: 'mansard', rh: l.key === 'belvu' ? 3 : 4.2, rc: l.key === 'schoenbrunn' ? '#6a4a40' : '#6ebe9f', ro: null, rd: null, fc: null, n: '' }, base) }
-        else if (!['dc', 'millennium', 'steph', 'secession'].includes(l.key) || !covered) for (const k of this.outer(l.outline)) this.part(g, t, au, l, c, { p: k, h: l.key === 'dc' ? 8 : Math.min(bh, 26), mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' }, base)
-        else if (l.key === 'steph') for (const k of this.outer(l.outline)) this.part(g, t, au, l, { ...c, fl: 13 }, { p: k, h: 13, mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' }, base)
-        for (const p of parts) this.part(g, t, au, l, c, p, base)
+        const flaeche = new Set<number>(), dach = new Set<number>(), Q: P3[] = []; for (const k of this.outer(l.outline)) for (const q of zellen(k)) flaeche.add(q); for (const p of parts) if (p.mn < 1) for (const q of zellen(p.p)) if (flaeche.has(q)) dach.add(q)
+        const deckt = dach.size / Math.max(1, flaeche.size), bh = l.key === 'schoenbrunn' ? 20 : Math.max(l.h ?? 0, c.def)
+        if (deckt > .9) { const lo = Math.max(3, Math.min(...parts.filter(p => p.mn < 1).map(p => (p.h ?? 4) - (p.rh ?? 0))) - .6); if (deckt < .995) for (const k of this.outer(l.outline)) Q.push({ p: k.map(r => inset(ccw(r), r === k[0] ? .35 : -.35)), h: lo, mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: 'kern' }) }
+        else if (l.key === 'hofburg' || l.key === 'schoenbrunn' || l.key === 'belvu') { for (const k of this.outer(l.outline)) Q.push({ p: k, h: l.key === 'hofburg' ? 21 : l.key === 'belvu' ? 9 : 22.5, mn: 0, f: null, rs: 'mansard', rh: l.key === 'belvu' ? 3 : 4.2, rc: l.key === 'schoenbrunn' ? '#6a4a40' : '#6ebe9f', ro: null, rd: null, fc: null, n: '' }) }
+        else for (const k of this.outer(l.outline)) Q.push({ p: k, h: l.key === 'dc' || l.key === 'millennium' ? 8 : Math.min(bh, 26), mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' })
+        if (l.key === 'schoenbrunn') Q.push({ p: [TERRASSE], h: 6.6, mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' })
+        if (l.key === 'rathaus') Q.push({ p: [STUFE], h: 2.3, mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' })
+        for (const p of entflechten([...Q, ...parts])) this.part(g, t, au, l, c, p, base)
         this.extras(g, au, l, base)
       }
       for (const [b, m] of [[g, W.mats.wall], [t, roofMat], [au, gold]] as [GB, THREE.Material][]) if (b.i.length) { const o = new THREE.Mesh(b.geometry(), m); o.position.set(l.x, y0, l.z); o.castShadow = o.receiveShadow = true; o.name = l.key; this.group.add(o) }
       const e: number[] = []; for (const r of rings) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; e.push(a[0], a[1], b[0], b[1], y0 - 2, y0 + 30) }
       if (l.key !== 'gloriette') W.ground.addWalls(-100 - li, new Float32Array(e))
     })
-    this.pest(-72 - 95, -38); this.riesenrad(1737, -901); this.group.updateMatrixWorld(true)
+    W.ground.addWalls(-91, new Float32Array(this.kol)); this.pest(-201.2, -23.4); this.riesenrad(1737, -901); this.group.updateMatrixWorld(true)
   }
   /** Gruppiert Ringe zu Außenring + Löchern */
   private outer(R: P2[][]) { const inP = (p: P2, r: P2[]) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c }; const out: P2[][][] = []; for (const r of R) { const h = out.find(o => inP(r[0], o[0])); if (h) h.push(r); else out.push([r]) } return out }
@@ -62,8 +86,8 @@ export class Landmarks {
     if (Math.abs(ya - yb) > .05 || ya > top + .05) { g.set(goth ? L.ash : L.blind, col); g.wall(a, b, top, ya, yb, 0, w / 3, 0, (Math.max(ya, yb) - top) / 4) }
   }
   private ledge(g: GB, a: P2, b: P2, y: number, o: number, h: number) { const w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / w * o, nz = -(b[0] - a[0]) / w * o; const A: P2 = [a[0] + nx, a[1] + nz], B: P2 = [b[0] + nx, b[1] + nz]; g.wall(A, B, y, y + h, y + h, 0, w / 3, 0, .1); g.q([A[0], y + h, A[1]], [a[0], y + h, a[1]], [b[0], y + h, b[1]], [B[0], y + h, B[1]]); g.q([A[0], y, A[1]], [B[0], y, B[1]], [b[0], y, b[1]], [a[0], y, a[1]]) }
-  private part(g: GB, t: GB, au: GB, l: LM, c: Cfg, p: Part, base: number) {
-    const R = [ccw(p.p[0]), ...p.p.slice(1).map(r => ccw(r).reverse() as P2[])], r = R[0], h = p.h ?? (p.f ?? 1) * 4, rs = p.rs ?? 'flat', o = obb(r), goth = c.u === L.lancet
+  private part(g: GB, t: GB, au: GB, l: LM, c: Cfg, p: P3, base: number) {
+    const o0 = p.out ?? 0, R = [inset(ccw(p.p[0]), -o0), ...p.p.slice(1).map(r => inset(ccw(r), o0).reverse() as P2[])], r = R[0], h = (p.h ?? (p.f ?? 1) * 4) + (p.auf ?? 0), rs = p.rs ?? 'flat', o = obb(r), goth = c.u === L.lancet
     let rh = rs === 'flat' ? 0 : p.rh ?? (rs === 'gabled' ? o.hw * 1.1 : 3); rh = Math.min(rh, h - p.mn); const y0 = base + p.mn, ye = base + h - rh, gold = p.rc?.toUpperCase() === '#FFD700', col: RGB = l.key === 'steph' ? c.col : p.fc && l.key !== 'dc' ? hex(p.fc).map(v => Math.min(255, v * 1.06)) as RGB : c.col
     const rc = p.rc ? hex(p.rc) : [120, 118, 112], G = rc[1] > rc[0] + 12, spire = (rs === 'pyramidal' || rs === 'onion' || rs === 'dome') && r.length >= 5, rl = goth && spire ? L.ash : G ? ROOF0 + 2 : rs === 'flat' ? ROOF0 + 4 : ROOF0 + 3, rcol: RGB = rl === L.ash ? col : G ? [255, 255, 255] : [190, 188, 184]
     const cyl = r.length > 12 && o.hl < 9 && o.hl / o.hw < 1.15
@@ -99,11 +123,11 @@ export class Landmarks {
   }
   column(g: GB, x: number, z: number, y: number, h: number, r: number, col: RGB) { g.set(L.blind, col); g.box(x, y, z, r * 2.9, r * .5, r * 2.9); g.lathe(x, z, [[r * 1.3, y + r * .5], [r * 1.35, y + r * .8], [r, y + r * 1.1], [r * 1.02, y + h * .35], [r * .84, y + h - r * 2.6], [r * 1.02, y + h - r * 2.5], [r * .92, y + h - r * 2.2], [r * 1.5, y + h - r * .5]], 16, 3); g.box(x, y + h - r * .5, z, r * 3.1, r * .5, r * 3.1) }
   /** Säulenportikus mit Dreiecksgiebel; (nx,nz) zeigt nach außen */
-  portico(g: GB, x: number, z: number, nx: number, nz: number, y: number, w: number, h: number, n: number, dep: number, col: RGB) {
-    const tx = -nz, tz = nx, a = Math.atan2(tz, tx), r = h * .052; for (let s = 0; s < 6; s++) { g.set(L.blind, [214, 208, 196]); g.box(x + nx * (dep * .5 + .8), y - .1, z + nz * (dep * .5 + .8), w + 3 - s * .5, .17 * (s + 1), dep + 4 - s * .7, a) }
-    for (let i = 0; i < n; i++) { const t = (i / (n - 1) - .5) * (w - r * 3); this.column(g, x + tx * t + nx * dep, z + tz * t + nz * dep, y + 1, h - 1, r, col) }
-    g.set(L.blind, col); g.box(x + nx * dep * .5, y + h, z + nz * dep * .5, w, h * .12, dep + r * 3, a); const Y = y + h * 1.12, k = h * .24, F = dep + r * 1.8, P = (s: number, d: number, yy: number) => [x + tx * s + nx * d, yy, z + tz * s + nz * d], W = w / 2 + .4
-    g.q(P(W, F, Y), P(-W, F, Y), P(0, F, Y + k), P(0, F, Y + k)); g.set(ROOF0 + 2, [255, 255, 255]); g.q(P(-W, F + .5, Y), P(-W, -1, Y), P(0, -1, Y + k + .2), P(0, F + .5, Y + k + .2), [0, 3, 0, 3]); g.q(P(W, -1, Y), P(W, F + .5, Y), P(0, F + .5, Y + k + .2), P(0, -1, Y + k + .2), [0, 3, 0, 3]); g.set(L.blind, STONE); for (const s of [-1, 1]) g.rod(P(s * W, F + .2, Y + .1), P(0, F + .2, Y + k + .1), .28, 4)
+  portico(g: GB, x: number, z: number, nx: number, nz: number, y: number, w: number, h: number, n: number, dep: number, col: RGB, dach = 2, stufe = .17, steil = .24) {
+    const tx = -nz, tz = nx, a = Math.atan2(tz, tx), r = h * .052; for (let s = 0; s < 6; s++) { g.set(L.blind, [214, 208, 196]); g.box(x + nx * (dep * .5 + .8), y - .1, z + nz * (dep * .5 + .8), w + 3 - s * .5, stufe * (s + 1), dep + 4 - s * .7, a) }
+    for (let i = 0; i < n; i++) { const t = (i / (n - 1) - .5) * (w - r * 3), X = x + tx * t + nx * dep, Z = z + tz * t + nz * dep; for (let k = 0; k < 4; k++) { const e = [[-1, -1], [1, -1], [1, 1], [-1, 1]], A = e[k], B = e[(k + 1) % 4], q = r * 1.2; this.kol.push(X + A[0] * q, Z + A[1] * q, X + B[0] * q, Z + B[1] * q, y - 1, y + h) } this.column(g, x + tx * t + nx * dep, z + tz * t + nz * dep, y + 1, h - 1, r, col) }
+    g.set(L.blind, col); g.box(x + nx * dep * .5, y + h, z + nz * dep * .5, w, h * .12, dep + r * 3, a); const Y = y + h * 1.12, k = h * steil, F = dep + r * 1.8, P = (s: number, d: number, yy: number) => [x + tx * s + nx * d, yy, z + tz * s + nz * d], W = w / 2 + .4
+    g.q(P(W, F, Y), P(-W, F, Y), P(0, F, Y + k), P(0, F, Y + k)); g.set(ROOF0 + dach, dach === 2 ? [255, 255, 255] : [190, 188, 184]); g.q(P(-W, F + .5, Y), P(-W, -1, Y), P(0, -1, Y + k + .2), P(0, F + .5, Y + k + .2), [0, 3, 0, 3]); g.q(P(W, -1, Y), P(W, F + .5, Y), P(0, F + .5, Y + k + .2), P(0, -1, Y + k + .2), [0, 3, 0, 3]); g.set(L.blind, STONE); g.q(P(-W, -1, Y - .06), P(-W, F + .5, Y - .06), P(0, F + .5, Y + k + .1), P(0, -1, Y + k + .1)); g.q(P(W, F + .5, Y - .06), P(W, -1, Y - .06), P(0, -1, Y + k + .1), P(0, F + .5, Y + k + .1)); for (const s of [-1, 1]) g.rod(P(s * W, F + .2, Y + .1), P(0, F + .2, Y + k + .1), .28, 4)
   }
   private extras(g: GB, au: GB, l: LM, y: number) {
     const G = (k: number, r = .5, h = 6): void => { void k; void r; void h }; void G
@@ -118,10 +142,27 @@ export class Landmarks {
       const col = CFG[l.key].col, r = ccw(l.outline[0]), H = l.key === 'votiv' ? 16 : 28; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]); if (w < 2) continue; const n = Math.max(1, Math.round(w / 8.4)); for (let k = 0; k < n; k++) { const X = a[0] + (b[0] - a[0]) * k / n, Z = a[1] + (b[1] - a[1]) * k / n; g.set(L.ash, col); g.lathe(X, Z, [[.5, y + H - 9], [.5, y + H + 1], [.75, y + H + 1.2], [.4, y + H + 2], [0, y + H + 6]], 4, 1, .78) } }
       if (l.key === 'rathaus') { au.set(0); au.lathe(-1057.5, -246.5, [[.25, y + 98], [.4, y + 99], [.45, y + 100.4], [.2, y + 101.2], [.05, y + 103.4], [0, y + 104]], 8) }
     } else if (l.key === 'karl') { // Portikus Richtung Resselpark und Reliefsäulen
-      const nx = -.52, nz = -.854; this.portico(g, -59.5, 1111.5, nx, nz, y, 17, 13, 6, 5, [240, 234, 218])
+      const nx = -.4451, nz = -.8955; this.portico(g, -60.35, 1108.7, nx, nz, y, 19.4, 12.5, 6, 5, [240, 234, 218], 2, .17, .42)
       for (const [x, z] of [[-73, 1122.7], [-41.4, 1106.8]]) { g.set(L.blind, [226, 216, 194]); for (let k = 0; k < 90; k++) { const a = k * .42, Y = y + 6 + k * .37; g.box(x + Math.cos(a) * 2.02, Y, z + Math.sin(a) * 2.02, .5, .34, .85, a) } au.set(0); au.lathe(x, z, [[.1, y + 51], [.5, y + 51.7], [.1, y + 52.4], [0, y + 53]], 6) }
-    } else if (l.key === 'parlament') this.portico(g, -986, 48, .95, -.31, y, 33, 15, 8, 9, [242, 239, 230])
+    } else if (l.key === 'parlament') this.parlament(g, au, y)
     else if (l.key === 'secession') { au.set(0); const cx = -491.6, cz = 897.4, Y = y + 15.4; for (let k = 0; k < 900; k++) { const u = Math.acos(1 - 1.7 * ((k + .5) / 900)), a = k * 2.39996, R = 4.5, x = Math.sin(u) * Math.cos(a), v = Math.cos(u), z = Math.sin(u) * Math.sin(a), s = .26; const p = [cx + x * R, Y + v * R, cz + z * R], t = [-z * s, .1, x * s], w = [x * .3, .28, z * .3]; au.q([p[0] - t[0], p[1], p[2] - t[2]], [p[0] + t[0], p[1], p[2] + t[2]], [p[0] + w[0] + t[0] * .3, p[1] + w[1], p[2] + w[2] + t[2] * .3], [p[0] + w[0] - t[0] * .3, p[1] + w[1], p[2] + w[2] - t[2] * .3]) } au.lathe(cx, cz, Array.from({ length: 12 }, (_, i) => [Math.cos(i / 11 * 2.7 - 1.13) * 4.1, Y + Math.sin(i / 11 * 2.7 - 1.13) * 4.1]), 20) }
+  }
+  /** Säulenvorbau am Mitteltrakt, Giebelfiguren und Pallas-Athene-Brunnen */
+  private parlament(g: GB, au: GB, y: number) {
+    const x = -986.77, z = 56.6, nx = .9817, nz = .1906, tx = -nz, tz = nx, H = (a: number, b: number) => this.w.ground.terrain(a, b), yv = Math.min(H(x + nx * 10, z + nz * 10), H(x + tx * 14, z + tz * 14), H(x - tx * 14, z - tz * 14)), c: RGB = [234, 227, 210], h = (y + 20 - yv) / 1.12, dep = 8.5, r = h * .052, F = dep + r * 1.8, Y = yv + h * 1.12, W = 13.8
+    this.portico(g, x, z, nx, nz, yv, 27.6, h, 8, dep, c, 3, .06)
+    // Giebelfeld: Figuren, in der Mitte am größten, auf goldenem Grund
+    const mensch = (X: number, Z: number, B: number, s: number) => { g.set(L.blind, [244, 240, 230]); g.lathe(X, Z, [[.34 * s, B], [.3 * s, B + .5 * s], [.2 * s, B + .95 * s], [.3 * s, B + 1.35 * s], [.1 * s, B + 1.5 * s], [.15 * s, B + 1.62 * s], [.13 * s, B + 1.78 * s], [0, B + 1.86 * s]], 9) }
+    for (let i = -7; i <= 7; i++) { const s = i * 1.55, m = h * .24 * (1 - Math.abs(s) / W) - .5; if (m > .55) mensch(x + tx * s + nx * (F + .12), z + tz * s + nz * (F + .12), Y + .05, Math.min(1.75, m / 1.9)) }
+    for (const [s, k] of [[-W + .3, 0], [0, h * .24], [W - .3, 0]]) { const X = x + tx * s + nx * (F - .6), Z = z + tz * s + nz * (F - .6); g.set(L.blind, STONE); g.box(X, Y + k, Z, 1.1, .9, 1.1, Math.atan2(tz, tx)); mensch(X, Z, Y + k + .9, 1.5) }
+    // Brunnen: Becken, Sockel, vier Flussfiguren, Athene mit goldenem Helm, Speer und Nike
+    const bx = -969.5, bz = 60.3, by = H(bx, bz); g.set(L.blind, [214, 206, 190]); g.lathe(bx, bz, [[5.3, by - .4], [5.3, by + .75], [5.45, by + .8], [5.45, by + 1], [4.95, by + 1], [4.9, by + .3]], 40, 10); g.lathe(bx, bz, [[2.3, by], [2.3, by + 1.6], [1.75, by + 1.8], [1.45, by + 2.2], [1.35, by + 5.1], [1.7, by + 5.35], [1.7, by + 5.7], [0, by + 5.7]], 24, 6)
+    for (let k = 0; k < 4; k++) { const a = Math.atan2(nz, nx) + Math.PI / 4 + k * Math.PI / 2; mensch(bx + Math.cos(a) * 1.85, bz + Math.sin(a) * 1.85, by + 1.7, 1.05) }
+    const f = by + 5.7; g.set(L.blind, [246, 243, 236]); g.lathe(bx, bz, [[.95, f], [.85, f + .6], [.62, f + 2], [.5, f + 2.7], [.66, f + 3.4], [.55, f + 3.75], [.17, f + 3.95], [.17, f + 4.1], [.29, f + 4.3], [.27, f + 4.65]], 18, 4); g.rod([bx + tx * .5, f + 3.5, bz + tz * .5], [bx + tx * 1.25 + nx * .2, f + 2.7, bz + tz * 1.25 + nz * .2], .15); g.rod([bx - tx * .5, f + 3.5, bz - tz * .5], [bx - tx * 1.1 + nx * .5, f + 2.95, bz - tz * 1.1 + nz * .5], .15)
+    au.set(0); au.lathe(bx, bz, [[.33, f + 4.5], [.33, f + 4.68], [.22, f + 4.88], [0, f + 5]], 14); for (let k = 0; k < 7; k++) { const a = -1 + k * .42; au.rod([bx + nx * Math.sin(a) * .2, f + 4.72 + Math.cos(a) * .18, bz + nz * Math.sin(a) * .2], [bx + nx * Math.sin(a) * .42, f + 4.72 + Math.cos(a) * .5, bz + nz * Math.sin(a) * .42], .05, 5) }
+    au.rod([bx + tx * 1.3 + nx * .2, f, bz + tz * 1.3 + nz * .2], [bx + tx * 1.3 + nx * .2, f + 5.6, bz + tz * 1.3 + nz * .2], .05, 6); au.lathe(bx + tx * 1.3 + nx * .2, bz + tz * 1.3 + nz * .2, [[.05, f + 5.5], [.14, f + 5.7], [0, f + 6.3]], 6); const qx = bx - tx * 1.12 + nx * .55, qz = bz - tz * 1.12 + nz * .55; au.lathe(qx, qz, [[.12, f + 3], [.2, f + 3.15], [.1, f + 3.55], [.14, f + 3.75], [0, f + 3.95]], 8); for (const e of [-1, 1]) au.q([qx, f + 3.3, qz], [qx + tx * .1 * e, f + 3.6, qz + tz * .1 * e], [qx + tx * .55 * e, f + 4.15, qz + tz * .55 * e], [qx + tx * .3 * e, f + 3.45, qz + tz * .3 * e])
+    const wa = new THREE.Mesh(new THREE.CircleGeometry(4.95, 40).rotateX(-Math.PI / 2), std({ color: 0x2f5a62, roughness: .08, metalness: .2 })); wa.position.set(bx, by + .72, bz); wa.receiveShadow = true; this.group.add(wa)
+    for (let k = 0; k < 16; k++) { const a = k / 8 * Math.PI, b = (k + 1) / 8 * Math.PI; this.kol.push(bx + Math.cos(a) * 5.4, bz + Math.sin(a) * 5.4, bx + Math.cos(b) * 5.4, bz + Math.sin(b) * 5.4, by - 1, by + 1.2) }
   }
   private donauturm(g: GB, l: LM, y: number) {
     const { x, z } = l, c: RGB = [214, 212, 204], ring = (r: number) => Array.from({ length: 12 }, (_, i) => [x + Math.cos(i / 6 * Math.PI) * r, z + Math.sin(i / 6 * Math.PI) * r] as [number, number]); this.w.ground.addTall(ring(9), y + 170); this.w.ground.addTall(ring(2.5), y + 250); g.set(L.blind, c); g.lathe(x, z, [[6.2, y - 1], [5.2, y + 14], [4.1, y + 60], [3.6, y + 120], [3.7, y + 150]], 24, 8); g.lathe(x, z, [[3.7, y + 146], [9, y + 151], [9.4, y + 153]], 32, 8); g.set(L.cur_u, [120, 130, 140], 1); g.lathe(x, z, [[9.4, y + 153], [10.2, y + 157]], 32, 20); g.set(L.blind, [236, 234, 228]); g.lathe(x, z, [[10.2, y + 157], [10.5, y + 157.4], [10.5, y + 158.4], [8.6, y + 158.6]], 32, 8); g.set(L.cur_u, [120, 130, 140], 1); g.lathe(x, z, [[8.6, y + 158.6], [9.6, y + 163], [9.4, y + 166]], 32, 20); g.set(L.blind, [236, 234, 228]); g.lathe(x, z, [[9.6, y + 166], [9.8, y + 167.4], [6, y + 170], [2.4, y + 171], [2.2, y + 184], [1.2, y + 188], [.9, y + 214], [.4, y + 216], [.3, y + 252], [0, y + 252.4]], 24, 6)
