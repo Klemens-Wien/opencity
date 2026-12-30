@@ -51,7 +51,7 @@ npm run build    # fertige Fassung nach dist/
 Der Ordner `docs/` im Hauptverzeichnis enthält die fertige Fassung für GitHub Pages (Settings, Pages, Branch wählen, Ordner `/docs`). Sie läuft ohne Installation im Browser. Der Spielstand bleibt im jeweiligen Browser.
 
 ## Als einzelne Datei
-`node tools/eine_datei.mjs dist Vienna-Life.html` packt eine fertige Fassung in eine einzige HTML-Datei. Sie startet per Doppelklick in Chrome, Edge oder einem anderen aktuellen Browser, ohne Internet und Installation.
+`node tools/eine_datei.mjs dist Vienna-Life.html` packt eine fertige Fassung in eine einzige HTML-Datei. Sie startet per Doppelklick in Chrome, Edge oder einem anderen aktuellen Browser, ohne Internet und Installation. Mit einer Zahl dahinter (etwa `19`) liegen die Daten in mehreren kleineren Dateien daneben, höchstens so viele MB groß.
 
 ## Steuerung
 
