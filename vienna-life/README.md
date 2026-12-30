@@ -50,6 +50,9 @@ npm run build    # fertige Fassung nach dist/
 ## Per Link spielen
 Der Ordner `docs/` im Hauptverzeichnis enthält die fertige Fassung für GitHub Pages (Settings, Pages, Branch wählen, Ordner `/docs`). Sie läuft ohne Installation im Browser. Der Spielstand bleibt im jeweiligen Browser.
 
+## Als einzelne Datei
+`node tools/eine_datei.mjs dist Vienna-Life.html` packt eine fertige Fassung in eine einzige HTML-Datei. Sie startet per Doppelklick in Chrome, Edge oder einem anderen aktuellen Browser, ohne Internet und Installation.
+
 ## Steuerung
 
 | | Computer | Handy und Tablet |
