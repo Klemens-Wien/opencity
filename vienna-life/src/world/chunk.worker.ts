@@ -1,14 +1,11 @@
 /// <reference lib="webworker" />
 import earcut from 'earcut'
+import { hole, netz, packe } from '../core/netz'
 import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, L, ROOF0, Surf, type ChunkOut } from './format'
 let H: Uint16Array, hx = 0, hz = 0, base = '', index: Record<string, [number, number, number][]> = {}
 const regions = new Map<string, Promise<Map<string, DataView>>>()
-async function gunzip(url: string) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status)
-  let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2)
-  if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  return b
-}
+netz.gleichzeitig = 2
+const gunzip = (url: string) => hole(url, packe)
 function region(k: string) {
   let p = regions.get(k)
   if (!p) {

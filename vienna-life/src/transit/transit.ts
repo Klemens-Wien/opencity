@@ -3,7 +3,7 @@ import type { Game } from '../game/game'
 import type { Site } from '../interior/build'
 import { interiorMat } from '../interior/build'
 import { DYN } from '../interior/sites'
-import { BASE } from '../core/assets'
+import { json } from '../core/assets'
 import { U } from '../render/materials'
 import { guestLook, turn, type Guest } from '../people/crowd'
 import { CARS, CL, DOORS, HL, Net, STEP, TL, fmtWait, type Line, type Stop, type TrainPos } from './net'
@@ -21,7 +21,7 @@ export class Transit {
   constructor(private g: Game) {}
   get t() { return this.g.t + this.skip }
   async init() {
-    const g = this.g, raw = await (await fetch(BASE + 'world/ubahn.json')).json(); this.net = new Net(raw); const ter = (x: number, z: number) => g.world.ground.terrain(x, z); g.scene.add(this.root); this.root.add(this.inner)
+    const g = this.g, raw = await json('world/ubahn.json'); this.net = new Net(raw); const ter = (x: number, z: number) => g.world.ground.terrain(x, z); g.scene.add(this.root); this.root.add(this.inner)
     for (const l of this.net.lines) for (const s of l.st) { DYN.set(s.id, { id: s.id, place: '', name: `${l.id} ${s.n}`, kind: 'ubahn', w: 17, d: 120, h: 9, plot: s.k === 'e', build: () => {}, adr: s.k === 'e' ? 'Hochstation' : 'U-Bahn-Station' }); const E: Omit<Ent, 'id' | 's'>[] = s.k === 'u' ? (s.ex ?? []).map(([x, z, yaw]) => ({ x, z, yaw, y: ter(x, z) + .14, pit: true })) : [{ x: s.x + Math.sin(s.yaw) * (s.up![0] + s.up![1] * 6), z: s.z + Math.cos(s.yaw) * (s.up![0] + s.up![1] * 6), yaw: s.yaw, y: 0, pit: false }]; if (s.k === 'u') { const [c, q] = [Math.sin(s.yaw), Math.cos(s.yaw)], a = E.map(e => (e.x - s.x) * c + (e.z - s.z) * q); if (a[1] < a[0]) E.reverse() } E.forEach((e, i) => { if (!e.pit) e.y = Math.max(ter(e.x, e.z), ter(e.x + 2, e.z + 2), ter(e.x - 2, e.z - 2)) + .12; const id = `ue_${s.id}_${i}`; this.ents.push({ ...e, id, s }); DYN.set(id, { id, place: '', name: `U-Bahn ${s.n}`, kind: 'ubahn', w: 4, d: 9, h: 3, plot: true, build: () => {}, adr: l.id }) }) }
     // Abschnitte: Hochbahn und Tunnel
     for (const l of this.net.lines) { let i = 0; const k = l.k; while (i < k.length) { const u = k[i] === 'u'; let j = i; while (j < k.length && (k[j] === 'u') === u) j++; if (u) { for (let a = i * STEP - 90; a < j * STEP + 90;) { const b = Math.min(a + 210, j * STEP + 90); let c = Math.max(a, 0); const d = Math.min(b, l.L); for (const s of l.st) if (s.k === 'u') { const p = s.s - HL - 1, q = s.s + HL + 1; if (p < d && q > c) { if (p > c + 2) this.part(this.tun, l, c, p); c = q } } if (d > c + 2) this.part(this.tun, l, c, d); a = b } } else for (let a = i; a < j; a += 28) { const b = Math.min(j, a + 28); this.part(this.via, l, a, b, [a === i && i > 0, b === j && j < k.length], STEP) } i = j } }

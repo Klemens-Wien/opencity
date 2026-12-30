@@ -2,7 +2,7 @@ import { CARGLSL } from './glass'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { BASE } from '../core/assets'
+import { roh } from '../core/assets'
 import { NOISE, lit, std, U } from '../render/materials'
 import { bodyGeometry, bodyMaterial, bodyU, DENTS, DENT_GLSL, paintKit, profile, skinX, type BodyU, type Kit } from './body'
 import { withDetails } from './detail'
@@ -12,7 +12,7 @@ interface HPart { part: string; mat: string; pos: Int16Array; nor: Int8Array; uv
 let hero: { piv: Record<string, number[]>; parts: HPart[] } | null = null, heroP: Promise<void> | null = null
 export function loadHero() {
   return heroP ??= (async () => {
-    const b = await (await fetch(BASE + 'cars/hero.bin')).arrayBuffer(), dv = new DataView(b), n = dv.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; const al = () => { o = (o + 3) & ~3 }
+    const b = await roh('cars/hero.bin'), dv = new DataView(b), n = dv.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; const al = () => { o = (o + 3) & ~3 }
     hero = { piv: h.pivots, parts: h.parts.map((e: any) => { const pos = new Int16Array(b, o, e.v * 3); o += e.v * 6; al(); const nor = new Int8Array(b, o, e.v * 4); o += e.v * 4; let uv; if (e.uv) { uv = new Float32Array(b, o, e.v * 2); o += e.v * 8 } const idx = e.v > 65535 ? new Uint32Array(b, o, e.i) : new Uint16Array(b, o, e.i); o += idx.byteLength; al(); return { part: e.part, mat: h.mats[e.mat], pos, nor, uv, idx } }) }
   })()
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BASE } from '../core/assets'
+import { json } from '../core/assets'
 import type { Game } from '../game/game'
 import { CRAFT, craft, LINES, type CraftModel } from './data'
 import { Vorfeld } from './vorfeld'
@@ -45,7 +45,7 @@ export class AirTraffic {
   vor!: Vorfeld
   floor(x: number, z: number) { return this.g.world.ground.at(x, z, -1e4).y }
   async init() {
-    const D = await (await fetch(BASE + 'world/airport.json')).json(); this.runways = D.runways; this.nodes = D.nodes; this.pads = D.heli; this.adj = this.nodes.map(() => []); for (const [a, b, k] of D.edges as number[][]) { const l = Math.hypot(this.nodes[a][0] - this.nodes[b][0], this.nodes[a][1] - this.nodes[b][1]) * (k === 1 ? 1.25 : 1); this.adj[a].push([b, l, k]); this.adj[b].push([a, l, k]) }
+    const D = await json('world/airport.json'); this.runways = D.runways; this.nodes = D.nodes; this.pads = D.heli; this.adj = this.nodes.map(() => []); for (const [a, b, k] of D.edges as number[][]) { const l = Math.hypot(this.nodes[a][0] - this.nodes[b][0], this.nodes[a][1] - this.nodes[b][1]) * (k === 1 ? 1.25 : 1); this.adj[a].push([b, l, k]); this.adj[b].push([a, l, k]) }
     this.stands = (D.stands as any[]).map((s, i) => { const h = hash(i + 3), m = s.k === 'gate' ? CRAFT[2] : s.k === 'jet' ? CRAFT[1] : h > .93 ? CRAFT[3] : CRAFT[0], back = s.k === 'gate' ? 15.5 : 0; return { ...s, px: s.x - Math.sin(s.yaw) * back, pz: s.z - Math.cos(s.yaw) * back, m, skin: Math.floor(hash(i * 5 + 1) * (s.k === 'gate' ? LINES.length : m.col.length)), reg: REG(i + 11), used: hash(i * 3 + 7) < (s.k === 'gate' ? .72 : .84) } })
     D.heli.forEach((p: number[], i: number) => { if (i === 9 || i === 10) this.stands.push({ ref: 'H' + i, x: p[0], z: p[1], px: p[0], pz: p[1], yaw: 1, y: p[2], k: 'ga', m: CRAFT[3], skin: i % 4, reg: REG(i + 90), used: true }) })
     // Pier Nord: im Plan fehlen dort Standplätze, die Reihe folgt dem Gebäude

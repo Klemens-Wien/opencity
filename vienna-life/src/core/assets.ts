@@ -1,19 +1,16 @@
 import * as THREE from 'three'
+import { hole, packe, alsJson, alsBild } from './netz'
 export const BASE = typeof document === 'undefined' ? '' : new URL('./', document.baseURI).href
-export async function bin(path: string): Promise<ArrayBuffer> {
-  const r = await fetch(BASE + path); if (!r.ok) throw new Error(`${path}: ${r.status}`)
-  let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2)
-  if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  return b
-}
-export async function image(path: string): Promise<ImageBitmap> {
-  const r = await fetch(BASE + path); if (!r.ok) throw new Error(`${path}: ${r.status}`)
-  return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
-}
+export const bin = (path: string): Promise<ArrayBuffer> => hole(BASE + path, packe, path)
+export const roh = (path: string): Promise<ArrayBuffer> => hole(BASE + path, b => b, path)
+export const json = (path: string): Promise<any> => hole(BASE + path, alsJson, path)
+export const image = (path: string): Promise<ImageBitmap> => hole(BASE + path, alsBild, path)
+/** Zeichenfläche im Hintergrund; ältere Browser bekommen eine gewöhnliche */
+const flaeche = (w: number, h: number) => { try { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); if (g) return g } catch { /* fehlt */ } const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true })! }
 /** Liest einen 4-spaltigen Atlas (RGB + separates A) in ein Texturarray. */
 async function atlas(name: string, size: number): Promise<{ d: Uint8Array; n: number }> {
   const [c, a] = await Promise.all([image(`tex/${name}.webp`), image(`tex/${name}_a.webp`)]), T = c.width / 4, n = c.height / T * 4
-  const d = new Uint8Array(size * size * 4 * n), cv = new OffscreenCanvas(size, size), g = cv.getContext('2d', { willReadFrequently: true })!
+  const d = new Uint8Array(size * size * 4 * n), g = flaeche(size, size)
   for (let i = 0; i < n; i++) {
     const sx = i % 4 * T, sy = Math.floor(i / 4) * T; g.drawImage(c, sx, sy, T, T, 0, 0, size, size); const p = g.getImageData(0, 0, size, size).data; g.drawImage(a, sx, sy, T, T, 0, 0, size, size); const q = g.getImageData(0, 0, size, size).data
     // V zeigt nach oben: Zeilen spiegeln

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { CH, CX0, CX1, CZ0, CZ1, HW, HH, GRID, FAC, type ChunkOut, type Buf } from './format'
 import { Ground } from './ground'
-import { BASE, bin, tex, texArray } from '../core/assets'
+import { BASE, bin, json, tex, texArray } from '../core/assets'
 import { NOISE, U, facadeMaterial, farMaterial, groundMaterial, waterMaterial, lit } from '../render/materials'
 import CW from './chunk.worker?worker'
 interface Slot { cx: number; cz: number; lod: number; want: number; busy: number; group: THREE.Group | null; out?: ChunkOut; next?: THREE.Group; seen: number }
@@ -13,7 +13,7 @@ export class World {
   constructor(public detail: Detail) { this.root.name = 'welt' }
   async init(aniso: number, step: (s: string, f: number) => void) {
     const D = this.detail; step('Geländemodell', .05)
-    const [hb, meta] = await Promise.all([bin('world/height.bin'), fetch(BASE + 'world/meta.json').then(r => r.json())]); this.ground.setHeights(hb)
+    const [hb, meta] = await Promise.all([bin('world/height.bin'), json('world/meta.json')]); this.ground.setHeights(hb)
     step('Fassaden und Oberflächen', .2)
     const [fa, fn, ga, gn, map] = await Promise.all([texArray([['fac_a', FAC.length], ['roof_a', 5]], D.tex, true, aniso), texArray([['fac_n', FAC.length], ['roof_n', 5]], D.tex, false, aniso), texArray([['gnd_a', 13]], D.tex, true, aniso), texArray([['gnd_n', 13]], D.tex, false, aniso), tex('world/map.webp'), tex('world/flow.webp', false).then(t => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; U.tFlow.value = t })])
     this.mapTex = map; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter
