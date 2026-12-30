@@ -5,7 +5,7 @@ GEO = os.environ.get('GEO', '.')
 LON0, LAT0 = 16.3725, 48.2085               # Stephansplatz = (0,0)
 KX = 111320 * math.cos(math.radians(LAT0)); KY = 111200.0
 CH = 256; RG = 8                             # Chunk 256 m, Region 8x8 Chunks
-CX0, CX1, CZ0, CZ1 = -23, 20, -35, 16        # Chunk-Bereich [min, max)
+CX0, CX1, CZ0, CZ1 = -23, 72, -35, 56        # Chunk-Bereich [min, max)
 Q = 50                                       # 2 cm Quantisierung
 def proj(a):
     a = np.asarray(a, float); return np.column_stack([(a[:, 0] - LON0) * KX, -(a[:, 1] - LAT0) * KY])

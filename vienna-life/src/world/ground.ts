@@ -1,16 +1,28 @@
-import { CH, GRID, CX0, CZ0, HW, HH, CURB, Surf, type ChunkOut } from './format'
+import { CH, GRID, CX0, CZ0, HW, HH, HM, HN, TM, TN, CURB, Surf, type ChunkOut } from './format'
 export interface Hit { y: number; surf: number; deck: boolean }
 /** Höhen-, Oberflächen- und Wandabfragen für Physik und KI. */
 export class Ground {
-  H!: Float32Array; surf = new Map<number, Uint8Array>(); decks = new Map<number, { w: number; c: number; p: Float32Array }[]>(); walls = new Map<number, Float32Array>()
+  /** Höhe über 100 m in Zentimetern */ H!: Uint16Array; surf = new Map<number, Uint8Array>(); decks = new Map<number, { w: number; c: number; p: Float32Array }[]>(); walls = new Map<number, Float32Array>()
   private grid = new Map<number, number[]>(); private owner = new Map<number, number[]>(); extra: { x0: number; z0: number; x1: number; z1: number; y: number; surf: number }[] = []
   static key = (cx: number, cz: number) => (cx + 512) * 1024 + cz + 512
-  setHeights(b: ArrayBuffer) { const d = new Int16Array(b), H = new Float32Array(HW * HH); for (let j = 0; j < HH; j++) { let v = 0; for (let i = 0; i < HW; i++) { v = (v + d[j * HW + i]) & 0xffff; H[j * HW + i] = v / 100 + 100 } } this.H = H }
+  setHeights(b: ArrayBuffer) { const d = new Int16Array(b), H = new Uint16Array(HW * HH); for (let j = 0, o = 0; j < HH; j++) { let v = 0; for (let i = 0; i < HW; i++, o++) { v += d[o]; H[o] = v + (j ? H[o - HW] : 0) } } this.H = H }
+  /** Ausschnitt rund um einen Chunk für die Worker, am Kartenrand fortgesetzt */
+  patch(cx: number, cz: number) { const P = new Uint16Array(HN * HN), i0 = (cx - CX0) * CH / GRID - HM, j0 = (cz - CZ0) * CH / GRID - HM; for (let j = 0; j < HN; j++) { const q = Math.min(HH - 1, Math.max(0, j0 + j)) * HW; for (let i = 0; i < HN; i++) P[j * HN + i] = this.H[q + Math.min(HW - 1, Math.max(0, i0 + i))] } return P }
   terrain(x: number, z: number) {
     const H = this.H; let u = x / GRID - CX0 * CH / GRID, v = z / GRID - CZ0 * CH / GRID; u = Math.min(Math.max(u, 0), HW - 1.001); v = Math.min(Math.max(v, 0), HH - 1.001)
     const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * HW + i, h00 = H[o], h11 = H[o + HW + 1]
-    return a > b ? h00 + (H[o + 1] - h00) * a + (h11 - H[o + 1]) * b : h00 + (H[o + HW] - h00) * b + (h11 - H[o + HW]) * a
+    return 100 + .01 * (a > b ? h00 + (H[o + 1] - h00) * a + (h11 - H[o + 1]) * b : h00 + (H[o + HW] - h00) * b + (h11 - H[o + HW]) * a)
   }
+  private tops = new Map<number, Uint16Array>(); /** Wahrzeichen: Umriss, Oberkante, Rahmen */ tall: { r: [number, number][]; y: number; b: [number, number, number, number] }[] = []
+  setTops(cx: number, cz: number, t?: Uint16Array) { const k = Ground.key(cx, cz); t ? this.tops.set(k, t) : this.tops.delete(k) }
+  /** Dachhöhe an dieser Stelle; -Infinity, wo kein Haus steht */
+  top(x: number, z: number) {
+    let v = 0, y = -Infinity; const cx = Math.floor(x / CH), cz = Math.floor(z / CH); if (this.tops.size) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const u = Math.floor((x - (cx + i) * CH + TM) / 2), w = Math.floor((z - (cz + j) * CH + TM) / 2); if (u < 0 || w < 0 || u >= TN || w >= TN) continue; const t = this.tops.get(Ground.key(cx + i, cz + j)); if (t && t[w * TN + u] > v) v = t[w * TN + u] } if (v) y = v / 100 + 100
+    for (const T of this.tall) if (T.y > y && x > T.b[0] && x < T.b[1] && z > T.b[2] && z < T.b[3]) { let c = false; const r = T.r; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) y = T.y } return y
+  }
+  addTall(r: [number, number][], y: number) { const X = r.map(p => p[0]), Z = r.map(p => p[1]); this.tall.push({ r, y, b: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }) }
+  /** Wasserspiegel an dieser Stelle */
+  water(x: number, z: number) { return this.terrain(x, z) - 1.1 }
   surface(x: number, z: number): number { const cx = Math.floor(x / CH), cz = Math.floor(z / CH), s = this.surf.get(Ground.key(cx, cz)); return s ? s[Math.min(255, Math.floor(z - cz * CH)) * CH + Math.min(255, Math.floor(x - cx * CH))] : Surf.Side }
   /** Bodenhöhe unter einem Bezugspunkt; Brücken nur, wenn man auf bzw. über ihnen ist. */
   at(x: number, z: number, yRef: number, out: Hit = { y: 0, surf: 0, deck: false }): Hit {
@@ -18,6 +30,7 @@ export class Ground {
     out.y = this.terrain(x, z) + (s <= 1 ? 0 : s === Surf.Water ? -2.2 : CURB)
     const cx = Math.floor(x / CH), cz = Math.floor(z / CH)
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const D = this.decks.get(Ground.key(cx + i, cz + j)); if (D) for (const d of D) { const y = deckY(d, x, z); if (y > out.y && y < yRef + .9) { out.y = y; out.surf = d.c <= 8 ? Surf.Asphalt : Surf.Side; out.deck = true } } }
+    if (yRef > out.y + 1.8) { const t = this.top(x, z); if (t > out.y && t < yRef + .9) { out.y = t; out.surf = Surf.Side; out.deck = true } }
     for (const e of this.extra) if (x > e.x0 && x < e.x1 && z > e.z0 && z < e.z1 && e.y < yRef + .9 && e.y > out.y - 1) { out.y = e.y; out.surf = e.surf; out.deck = true }
     return out
   }

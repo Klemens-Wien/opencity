@@ -2,7 +2,7 @@ import math,numpy as np,requests,io,concurrent.futures as cf
 from PIL import Image
 Z=14;n=2**Z
 def t(lon,lat):return (lon+180)/360*n,(1-math.asinh(math.tan(math.radians(lat)))/math.pi)/2*n
-x0,y0=t(16.285,48.292);x1,y1=t(16.45,48.168)
+x0,y0=t(16.283,48.293);x1,y1=t(16.632,48.071)
 X=range(int(x0),int(x1)+1);Y=range(int(y0),int(y1)+1)
 def g(a):
     x,y=a;r=requests.get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{Z}/{x}/{y}.png');r.raise_for_status()

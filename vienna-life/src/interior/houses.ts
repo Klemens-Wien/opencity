@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Site, MK, Mat } from './build'
 import { PLACES, dyn, shell, door, counter, monitor, cloth, cafe, boutique, buero, hotel, altbau, col, atm, type SiteDef } from './sites'
+import { ART } from './oeff'
 import { parseHouse, rng, houseSeed, size, lookOf, floorName, resident, units, type HouseKey } from '../game/houseid'
 const PI = Math.PI
 /** Wem gehört die Wohnung? Vom Spiel gesetzt, damit Mieter:innen nach dem Kauf ausziehen. */
@@ -56,6 +57,7 @@ const SHOP: Record<number, { n: (s: string) => string; w: number; d: number; h: 
 /** Erzeugt den Schauplatz zu einem Schlüssel; null, wenn es keiner ist */
 export function houseDef(id: string): SiteDef | null {
   const k = parseHouse(id); if (!k) return null; const pl = { x: k.x, z: k.z, nx: k.nx, nz: k.nz, y: k.y, w: 12, H: k.H, car: null }; PLACES[id] ??= pl; const km = Math.hypot(k.x, k.z) / 1000, adr = km < 1 ? 'Innere Stadt' : `Wien, ${km.toFixed(1).replace('.', ',')} km vom Stephansplatz`
+  if (k.art) { const A = ART[k.art] ?? ART[16], sd = Math.round(Math.abs(k.x * 3 + k.z * 7)) + k.seed; return { id, place: id, name: k.art === 10 ? 'Pfarrkirche ' + ['St. Anna', 'St. Josef', 'St. Leopold', 'Maria Hilf', 'St. Florian', 'St. Michael', 'Zum Guten Hirten', 'St. Barbara', 'St. Martin', 'St. Elisabeth'][Math.floor(rng(sd + 4)() * 10)] : A.n(rng(sd)), kind: 'laden', w: A.w, d: A.d, h: Math.max(A.h * .8, Math.min(A.h, k.H + 1)), build: A.b(rng(sd), sd), adr, cat: A.cat } }
   if (k.shop) { const S = SHOP[k.kind] ?? SHOP[0]; return { id, place: id, name: S.n(N[Math.floor(rng(k.seed * 57 + Math.round(k.x + k.z))() * N.length)]), kind: 'laden', w: S.w || Math.max(6.8, Math.min(9.6, k.w)), d: S.d, h: S.h, build: S.b(k), adr, cat: S.cat } }
   const l = lookOf(k.style), z = size(k), n = units(k), uh = k.F > 1 ? (k.H - Math.min(4.6, k.H / k.F * 1.2)) / Math.max(1, k.F - 1) : 0; return { id, place: id, name: l === 'buero' ? 'Büro ' + resident(k) : owner.has(id) ? 'Deine Wohnung' : l === 'haus' ? 'Haus ' + resident(k) : `Wohnung ${resident(k)}`, kind: l === 'buero' ? 'arbeit' : 'wohnung', w: z.w, d: z.d, h: z.h, dy: k.unit ? Math.min(4.6, k.H / k.F * 1.2) + (k.unit - 1) * uh : 0, build: l === 'buero' ? work : l === 'altbau' && rng(houseSeed(k) + 3)() < .5 ? old(k) : flat(k), adr: n > 1 ? `${floorName(k.unit)}, ${adr}` : adr, cat: l === 'buero' ? 'bueros' : 'wohn' }
 }

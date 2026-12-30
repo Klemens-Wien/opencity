@@ -1,5 +1,5 @@
 import { bin } from '../core/assets'
-export interface Edge { a: number; b: number; c: number; one: boolean; w: number; name: string; p: number[]; h?: number[]; len: number; cum: number[] }
+export interface Edge { a: number; b: number; c: number; one: boolean; w: number; name: string; p: number[]; h?: number[]; len: number; cum: number[]; /** Flugbetriebsfläche: keine Passanten, kein Straßenverkehr */ air?: boolean }
 export const C = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, residential: 5, living: 6, unclassified: 7, service: 8, tram: 9, ped: 10 }
 export const LIMIT = [130, 80, 50, 50, 50, 30, 20, 50, 15, 45, 0]
 /** Straßennetz mit räumlichem Index, Ampelphasen und Routenplanung. */

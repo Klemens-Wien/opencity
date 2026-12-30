@@ -3,7 +3,7 @@ from common import *
 import pickle, sys, json, gzip
 from PIL import Image, ImageDraw
 OUT=sys.argv[1]; S=.5; Wd=int((CX1-CX0)*CH*S); Hd=int((CZ1-CZ0)*CH*S)
-COL={0:(92,92,96),1:(122,118,112),2:(168,162,152),3:(128,127,125),4:(92,112,58),5:(56,74,38),6:(160,148,122),7:(62,88,96),8:(150,134,86),9:(190,172,134),10:(84,116,60),11:(112,118,62),12:(104,98,92)}
+COL={0:(92,92,96),1:(122,118,112),2:(168,162,152),3:(128,127,125),4:(92,112,58),5:(56,74,38),6:(160,148,122),7:(62,88,96),8:(150,134,86),9:(190,172,134),10:(84,116,60),11:(112,118,62),12:(104,98,92),13:(98,99,102),14:(150,148,142)}
 im=Image.new('RGB',(Wd,Hd),COL[4]); d=ImageDraw.Draw(im); t=lambda r:[((x-CX0*CH)*S,(z-CZ0*CH)*S) for x,z in r.coords]
 for g in pickle.load(open(f'{GEO}/cov.pkl','rb')):
     for l,p in g:
@@ -16,4 +16,5 @@ for b in bld:
     c=(128,70,54) if b['old'] and b['seed']&3 else (104,92,88) if b['old'] else (140,92,72) if b['s']==10 else (150,148,144); k=.85+b['seed']/255*.3
     d.polygon(t(b['g'].exterior),fill=tuple(int(v*k) for v in c))
     for r in b['g'].interiors: d.polygon(t(r),fill=(112,112,104))
-im=im.resize((Wd//2,Hd//2),Image.LANCZOS); im.save(f'{OUT}/map.webp',quality=82,method=6); print(im.size)
+# höchstens 4096 px je Seite
+M=43; k=CH*S/M; im=im.resize((round(Wd/k),round(Hd/k)),Image.LANCZOS); im.save(f'{OUT}/map.webp',quality=82,method=6); print(im.size)

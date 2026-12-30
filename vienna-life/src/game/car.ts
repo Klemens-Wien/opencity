@@ -9,7 +9,7 @@ import type { Traffic } from '../vehicles/traffic'
 import type { Crowd } from '../people/crowd'
 import type { Site } from '../interior/build'
 export interface Ctx { world: World; props: Props; traffic: Traffic; crowd: Crowd; sites: Site[]; wet: number; ground(x: number, z: number, y: number): { y: number; surf: number } }
-const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62], RO = [0, .35, .1, .05, .8, 1, .7, 1, 1, .8, .5, 1, 1]
+const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62, 1, .98], RO = [0, .35, .1, .05, .8, 1, .7, 1, 1, .8, .5, 1, 1, 0, .06]
 /** Fahrzeug des Spielers: Physik, Darstellung, Schaden und Beleuchtung */
 export class Car {
   m: CarModel; view: CarView; phys: CarPhysics; dents: number[][] = []; light = 0; ind = 0; warn = false; blink = 0; private bt = 0; impact = 0; impactAt = new THREE.Vector3(); scrape = 0; brake = 0; private o = new THREE.Vector3(); box: Box; inside = false; hot = 0; box0 = { hl: 0, off: 0 }; indTick: boolean | null = null; onHit: (dv: number, what: string) => void = () => {}; private cool = 0; roll = 0; pitch = 0; beams: THREE.SpotLight[] = []; private av = new THREE.Vector3(); private pv = new THREE.Vector3()

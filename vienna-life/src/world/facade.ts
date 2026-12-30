@@ -90,7 +90,7 @@ export class Facade {
         for (let a = 0; a < nb; a++) { const q = (a + .5) / nb, X0 = ax + ux * q, Z0 = az + uz * q; if (!near(X0, Z0)) continue; const s = flip ? 1 : 0, ox = ax + ux * (a + s) / nb, oz = az + uz * (a + s) / nb
           for (let r = 0; r < rows; r++) { const Y = y + r * rh; if (Math.abs(Y - p.y) > R) continue; this.put(K.m, ox, Y, oz, nx, nz, sx, sy, 1); this.zier(l, K, sd, a, r, Y, sx, sy, X0, Z0, nx, nz, art, nb) } }
       }
-      const d = o.doors; if (d) for (let i = 0; i < d.length; i += 9) { const [x, y, z, nx, nz, st, sd, F, H] = d.subarray(i, i + 9); if (!near(x, z)) continue; const old = st <= 4, tx = nz, tz = -nx
+      const d = o.doors; if (d) for (let i = 0; i < d.length; i += 10) { const [x, y, z, nx, nz, st, sd, F, H] = d.subarray(i, i + 10); if (!near(x, z)) continue; const old = st <= 4, tx = nz, tz = -nx
         if (old && F > 2 && hash(sd * 13 + 2) < .6) { const gh = Math.min(4.6, H); this.put(X('balkon'), x, y + gh + .02, z, nx, nz) }
         if (old) for (const s of [-1, 1]) this.put(X('leuchte'), x + tx * s * 1.22, y + 2.75, z + tz * s * 1.22, nx, nz); this.put(X('klingel'), x + tx * 1.17, y + 1.45, z + tz * 1.17, nx, nz); this.put(X('tafel'), x - tx * 1.2, y + 2.2, z - tz * 1.2, nx, nz) }
       const h = o.shops; if (h) for (let i = 0; i < h.length; i += 8) { const [x, y, z, nx, nz, kind, sd, w] = h.subarray(i, i + 8); if (!near(x, z)) continue; const q = hash(sd * 17 + 3), c = TUCH[Math.floor(hash(sd * 5 + 9) * TUCH.length)]; if (q < .5) this.put(X('markise'), x, y + 3.32, z, nx, nz, Math.min(w - .3, 8), 1, kind === 1 ? 1.15 : .9, c); if (hash(sd * 23 + 1) < .55) this.put(X('schild'), x + nz * (w / 2 - .12), y + 3.45, z - nx * (w / 2 - .12), nx, nz, 1, 1, 1, c) }

@@ -5,7 +5,7 @@ import sys,json,gzip,struct,numpy as np
 from PIL import Image,ImageDraw
 from scipy import ndimage as nd, sparse as sp
 from scipy.sparse.linalg import cg
-D=sys.argv[1]; M=json.load(open(D+'/meta.json')); CH=256; X0,X1,Z0,Z1=-23,20,-35,16; G=8; W,H=(X1-X0)*CH//G,(Z1-Z0)*CH//G
+D=sys.argv[1]; M=json.load(open(D+'/meta.json')); CH=256; X0,X1,Z0,Z1=M['cx0'],M['cx1'],M['cz0'],M['cz1']; G=8; W,H=(X1-X0)*CH//G,(Z1-Z0)*CH//G
 im=Image.new('L',(W,H)); dr=ImageDraw.Draw(im)
 for k,L in M['regions'].items():
     b=open(f'{D}/r_{k}.bin','rb').read(); b=gzip.decompress(b) if b[:2]==b'\x1f\x8b' else b; o0=0

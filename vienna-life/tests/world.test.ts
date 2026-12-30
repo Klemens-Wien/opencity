@@ -3,8 +3,13 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { Graph } from '../src/world/graph'
 import { SITES, PLACES, makeSite, siteDef } from '../src/interior/sites'
+import '../src/interior/houses'
+import '../src/interior/orte'
 import { PROPS, JOBS, BIZ } from '../src/game/state'
 import { CARS } from '../src/vehicles/data'
+// Zeichenfläche für Bilder und Tafeln: hier zählt nur die Begehbarkeit
+const ctx: any = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 10 }) : k === 'getImageData' || k === 'createImageData' ? (_a: number, _b: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'canvas' ? {} : /^create/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
+(globalThis as any).document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => ctx, style: {} }) }
 const g = new Graph()
 beforeAll(() => { let b = readFileSync('public/world/roads.bin') as Buffer; if (b[0] === 0x1f) b = gunzipSync(b) as Buffer; g.set(JSON.parse(b.toString())) })
 describe('Straßennetz', () => {
@@ -13,7 +18,7 @@ describe('Straßennetz', () => {
   it('schiebt Stadtmöbel von der Fahrbahn', () => { const e = g.edges.find(q => q.c === 4 && q.len > 60 && !q.h)!, m = g.at(e, e.len / 2), p = new Float32Array([8, m.x + .3, 0, m.z, 0, 0, 14, m.x, 0, m.z, 0, 0]); g.offroad(p, m.x, m.z); if (p[0]) { const d = g.nearest(p[1], p[3], q => q.c >= 2 && q.c <= 7 && !q.h)!; expect(d.d).toBeGreaterThan(g.edges[d.e].w / 2) } expect(p[6]).toBe(14); expect(p[7]).toBeCloseTo(m.x, 2) })
 })
 describe('Räume', () => {
-  it.each(SITES.map(s => s.id))('%s: alle Interaktionen sind zu Fuß erreichbar', id => {
+  it.each([...SITES.map(s => s.id), ...[10, 11, 12, 13, 14, 15, 16].flatMap(a => [3, 88, 201].map(n => ['o', 1800, 1750, 1700, 0, a, n, 60 + n].join('_')))])('%s: alle Interaktionen sind zu Fuß erreichbar', id => {
     const D = siteDef(id), s = makeSite(D), P = .2, B = s.bounds, y0 = s.y, start = D.plot ? s.marks.gate ?? { x: D.kind === 'villa' ? -5 : 0, z: 1.5 } : s.marks.in, key = (i: number, j: number, l: number) => (i + 500) * 4000 + (j + 500) * 4 + l; expect(start, 'Startpunkt').toBeTruthy()
     const st: [number, number, number][] = [[Math.round(start.x / P), Math.round(start.z / P), y0 + ((start as any).y ?? 0)]], seen = new Map<number, [number, number, number]>()
     while (st.length) { const [i, j, y] = st.pop()!, x = i * P, z = j * P; if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) continue; const w = s.toWorld(x, z), q = { x: w[0], z: w[1] }; const h = s.height(q.x, q.z, y + .1); if (h === null || Math.abs(h - y) > .65) continue; const k = key(i, j, h > y0 + 2 ? 1 : h > y0 + 1 ? 2 : 0); if (seen.has(k)) continue; s.push(q, .28, h); const l = s.toLocal(q.x, q.z); if (Math.hypot(l[0] - x, l[1] - z) > .16) continue; seen.set(k, [x, z, h]); st.push([i + 1, j, h], [i - 1, j, h], [i, j + 1, h], [i, j - 1, h]) }

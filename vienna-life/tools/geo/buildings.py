@@ -71,9 +71,13 @@ for i,o in enumerate(out):
     elif f >= 3: s = 'gemeinde' if u<.34 else 'modern' if u<.66 else 'post' if u<.88 else 'plain'
     else: s = 'post' if a<900 else 'office'
     if f == 1 and a > 900 and s not in ('stone',): s='indus' if u<.6 else 'office'
+    air = C[i][0] > 11500 and C[i][1] > 8200                       # Flughafen: Glas für Terminals und Piers, hohe Hangars
+    if air and (c == 'transportation' or re.search('Terminal|Pier|Office Park|General Aviation', o['name'])): s = 'glass'
+    if air and (c == 'hangar' or 'hangar' in o['name'].lower()) and not h: s = 'indus'; h = 19 if a > 3500 else 11
     old = s in ('rich','plain','baroque','bieder','jugend','stone')
     est = 4.7+4.0*(f-1)+.5 if old else {'glass':3.7*f+1,'office':3.6*f+.8,'indus':max(5.5,4.2*f),'shed':2.8,'green':4}.get(s, 3.05*f+.6)
     hh = h if (h and (o['part'] or not o['f'])) else est
+    if air and h: hh = h
     if s == 'stone' and h is None and not o['part']: hh = 14
     if old and not o['part'] and s!='stone': hh = est
     o.update(s=STY[s], F=f, H=max(2.4, min(hh, 260)), old=old, seed=int(r.integers(256)))

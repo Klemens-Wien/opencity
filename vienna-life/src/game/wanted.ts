@@ -1,6 +1,7 @@
 /** Fahndung: reine Spiellogik ohne Grafik. `wanted` läuft stufenlos von 0 bis 5, angezeigt werden aufgerundete Sterne. */
-export type Crime = 'knacken' | 'autoraub' | 'gefaehrdung' | 'streife' | 'rasen' | 'bank'
+export type Crime = 'flugzeug' | 'knacken' | 'autoraub' | 'gefaehrdung' | 'streife' | 'rasen' | 'bank'
 export const CRIMES: Record<Crime, { heat: number; cap: number; text: string }> = {
+  flugzeug: { heat: 2, cap: 4, text: 'Flugzeug entwendet' },
   knacken: { heat: 1, cap: 3, text: 'Autodiebstahl gemeldet' }, autoraub: { heat: 1, cap: 4, text: 'Die Fahrerin oder der Fahrer hat die Polizei gerufen' }, gefaehrdung: { heat: 1, cap: 4, text: 'Passant:in gefährdet' },
   streife: { heat: 1, cap: 5, text: 'Streifenwagen gerammt' }, rasen: { heat: 1, cap: 1, text: 'Eine Streife hat dich beim Rasen gesehen' }, bank: { heat: 3, cap: 5, text: 'Großfahndung nach Bankraub' }
 }

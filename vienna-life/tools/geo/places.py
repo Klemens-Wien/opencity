@@ -49,7 +49,7 @@ def plot(lon,lat,w,d,r=500,slope=1.6,mx=6,near=45):
             for sd in(-1,1):
                 nx,nz=dz*sd,-dx*sd; off=e[4]/2+2.6; cx,cz=q.x+nx*off,q.y+nz*off          # Vorderkante zur Straße; Normale zeigt vom Grundstück zur Straße = -n
                 f=shapely.Polygon([(cx+dx*u*w/2+nx*v,cz+dz*u*w/2+nz*v) for u,v in((-1,0),(1,0),(1,d),(-1,d))])
-                if not(-5700<cx<4950 and -8800<cz<3950): continue
+                if not(CX0*CH+190<cx<CX1*CH-190 and CZ0*CH+190<cz<CZ1*CH-190): continue
                 if any(bld[k]['g'].intersects(f) for k in tb.query(f)) or any(E[k][0].distance(f)<E[k][1][4]/2+.6 for k in te.query(f.buffer(8))) or any(W[k].intersects(f) for k in tw.query(f)): continue
                 hs=[hz(cx+dx*u*w/2+nx*v,cz+dz*u*w/2+nz*v) for u in(-1,0,1) for v in(0,d/2,d)]; sl=max(hs)-min(hs)
                 if sl>slope*3: continue
@@ -68,4 +68,5 @@ import multiprocessing as mp
 def job(k): return k,(facade(*F[k]) if k in F else plot(*Pl[k]))
 with mp.Pool(4) as p:
     for k,v in p.imap_unordered(job,[k for k in [*F,*Pl] if not out.get(k)]): out[k]=v; print(k,v)
-json.dump({k:out[k] for k in [*F,*Pl]},open('src/game/places.json','w'),indent=0)
+# Von Hand ergänzte Orte (Flughafen, Attraktionen, Wahrzeichen) bleiben erhalten
+json.dump(out,open('src/game/places.json','w'),indent=0)

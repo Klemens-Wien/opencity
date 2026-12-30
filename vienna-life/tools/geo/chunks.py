@@ -9,6 +9,8 @@ seg = load('segment'); lu = load('land_use'); land = load('land'); wat = load('w
 W2 = dict(motorway=11.5,trunk=10.5,primary=12.5,secondary=11,tertiary=9.4,residential=9,living_street=7,unclassified=7.5,service=4.2)
 W1 = dict(motorway=11.5,trunk=9.5,primary=9.8,secondary=8.4,tertiary=7.6,residential=7.4,living_street=6,unclassified=6.4,service=3.8)
 CLS = ['motorway','trunk','primary','secondary','tertiary','residential','living_street','unclassified','service','tram','pedestrian']
+import airport
+TAXI, APR, AMARK, AJS = airport.build(inf, bld, lu); AIR = TAXI.union(APR).buffer(3); shapely.prepare(AIR)
 names = {}; roads = []; feet = []; trams = []; rails=[]; peds = []
 def rng(r): return r.get('between') or [0,1]
 for s in seg:
@@ -36,6 +38,7 @@ for s in seg:
         if any(t[0]<=m<=t[1] for t in tun): continue
         gg = substring(g, a, b, normalized=True)
         if gg.geom_type!='LineString' or gg.length<.3: continue
+        if c in ('service','unclassified','track','footway','path') and s['subtype']!='rail' and AIR.intersects(gg) and AIR.intersection(gg).length > gg.length*.3: continue   # Vorfeldstraßen sind nur Markierung
         r = dict(g=gg, c=c, b=any(t[0]<=m<=t[1] for t in br), ow=ow, no=no, link=link, n=(s['names'] or {}).get('primary'),
                  con=[((k-a)/(b-a), i) for k,i in con if a-1e-9<=k<=b+1e-9], surf={x['value'] for x in s['road_surface'] or []}, tram=c=='tram')
         if s['subtype']=='rail':
@@ -116,11 +119,15 @@ for x in lu+land:
 for r in roads+peds: r['poly']=r['g'].buffer(r['w']/2, quad_segs=3)
 for r in feet: r['poly']=r['g'].buffer(r['w']/2, cap_style='flat')
 for r in rails: r['poly']=r['g'].buffer(2.6, cap_style='flat')
+PK=[]
+for x in inf:
+    t=dict(x['source_tags'] or [])
+    if x['class']=='parking' and x['g'].geom_type in('Polygon','MultiPolygon') and t.get('parking') not in('underground','multi-storey','rooftop','street_side','lane') and x['g'].area>180: PK.append(shapely.make_valid(x['g']))
 Wp=[shapely.make_valid(x['g']) for x in wat if x['g'].geom_type in('Polygon','MultiPolygon')]
 g_road=[r for r in roads if not r['b']]; cob=[r for r in g_road if 'paving_stones' in r['surf']]
 urb=[b['g'] for b in bld if b['F']>=3 and b['g'].area>110]+[shapely.Polygon(l['outline'][0]) for l in lms]
 allg=[b['g'] for b in bld]+[shapely.Polygon(l['outline'][0]).buffer(0) for l in lms]
-S={k:(STRtree(v),v) for k,v in dict(road=[r['poly'] for r in g_road if 'paving_stones' not in r['surf']],cob=[r['poly'] for r in cob],ped=[r['poly'] for r in peds if not r['b']]+lay[2],feet=[r['poly'] for r in feet if not r['b']],rail=[r['poly'] for r in rails if not r['b']],water=Wp,bld=allg,urb=urb,l4=lay[4],l5=lay[5],l8=lay[8],l9=lay[9],l10=lay[10],l11=lay[11]).items()}
+S={k:(STRtree(v),v) for k,v in dict(road=[r['poly'] for r in g_road if 'paving_stones' not in r['surf']],cob=[r['poly'] for r in cob],ped=[r['poly'] for r in peds if not r['b']]+lay[2],feet=[r['poly'] for r in feet if not r['b']],rail=[r['poly'] for r in rails if not r['b']],water=Wp,bld=allg,urb=urb,l4=lay[4],l5=lay[5],l8=lay[8],l9=lay[9],l10=lay[10],l11=lay[11],taxi=polys(TAXI),apr=polys(APR),park=PK).items()}
 def near(k,box):
     t,v=S[k]; 
     return [v[i] for i in t.query(box)]
@@ -142,9 +149,9 @@ def ground(box):
         g=shapely.intersection(free,PO(g),grid_size=.01)
         ps=[p for p in polys(g) if p.area>eps]
         if ps: free=PO(shapely.difference(free,shapely.union_all(ps),grid_size=.01)); res.extend((l,p) for p in ps)
-    take(0,road); take(1,cb); take(7,wtr); take(12,rail)
+    take(13,U(near('taxi',box),box)); take(14,U(near('apr',box),box)); take(0,road); take(1,cb); take(7,wtr); take(12,rail)
     greens=shapely.union_all([U(near(k,box),box) for k in('l4','l5','l11','l8','l10')])
-    take(2,ped)
+    take(2,ped); take(13,shapely.difference(U(near('park',big),big),B.buffer(.3)))
     take(6,shapely.intersection(feet,greens)); take(10,U(near('l10',box),box)); take(9,U(near('l9',box),box)); take(11,U(near('l11',box),box)); 
     take(5,U(near('l5',box),box)); take(4,U(near('l4',box),box)); take(8,U(near('l8',box),box))
     take(3,feet); take(3,side); take(3,ub); take(4,free,.2)
@@ -222,6 +229,19 @@ for r in roads:
                 q=np.array([b.x,b.y])+n*(w/2-1.05); pt=shapely.box(q[0]-1,q[1]-1,q[0]+1,q[1]+1)
                 if any(BT[1][i].distance(shapely.Point(q))<2.2 for i in BT[0].query(pt.buffer(3))): continue
                 P(14,q[0],q[1],math.atan2(d[1],d[0])+(math.pi if (sd<0 and not r['ow']) else 0),int(R0.integers(256)))
+for t_,p_,w_ in AMARK: q=p_[len(p_)//2]; marks[ck((p_[0][0]+p_[-1][0])/2,(p_[0][1]+p_[-1][1])/2)].append((t_,p_,w_))
+# Parkplätze: Reihen geparkter Autos
+npk=0
+for g in PK:
+    for q in polys(g):
+        r=np.asarray(q.minimum_rotated_rectangle.exterior.coords); e=r[1]-r[0]; e2=r[2]-r[1]; u=(e if np.hypot(*e)>np.hypot(*e2) else e2); R=np.hypot(*(e+e2))/2; u=u/np.hypot(*u); v=np.array([-u[1],u[0]]); c=np.array(q.centroid.coords[0]); inn=q.buffer(-2.6); shapely.prepare(inn); a=math.atan2(v[1],v[0])
+        for j,o in enumerate(np.arange(-R,R,8.4)):
+            for i in np.arange(-R,R,2.75):
+                p=c+u*i+v*(o+(2.6 if j%2 else 0))
+                if R0.random()>.5 or not inn.contains(shapely.Point(p)): continue
+                if any(BT[1][k].distance(shapely.Point(p))<3 for k in BT[0].query(shapely.Point(p).buffer(3))) or len(S['road'][0].query(shapely.Point(p).buffer(1.4),predicate='intersects')): continue
+                P(14,p[0],p[1],a+(math.pi if R0.random()<.3 else 0),int(R0.integers(256))); npk+=1
+print('Parkplätze',len(PK),'Autos',npk,flush=True)
 seen=set(); allr=STRtree([r['poly'] for r in g_road]); rp=[r['poly'] for r in g_road]
 for l in lamps:
     k=(int(l[0]//13),int(l[1]//13))
@@ -241,6 +261,8 @@ bb=collections.defaultdict(list)
 for i,b in enumerate(bld): c=b['g'].centroid; bb[ck(c.x,c.y)].append(i)
 # Geschäfte aus echten POI-Kategorien (keine Markennamen übernommen)
 KIND=dict(cafe=1,coffee_shop=1,bakery=1,restaurant=2,casual_eatery=2,bar=2,fast_food_restaurant=2,fashion_and_apparel_store=3,shopping=3,shoe_store=3,jewelry_store=4,flowers_and_gifts_store=5,food_and_beverage_store=6,grocery_store=6,bank_or_credit_union=7,pharmacy_and_drug_store=8,hotel=9,electronics_store=3,books_music_and_video_store=5,personal_care_and_beauty_store=3,art_gallery=5,specialty_store=5,hardware_home_and_garden_store=5,sporting_goods_store=3,second_hand_store=5,personal_or_beauty_service=5)
+# Art des Hauses für die Innenräume, solange kein Geschäft darin ist: 10 Kirche, 11 Museum und Amt, 12 Schule, 13 Spital, 14 Halle für Sport und Bühne, 15 Bahnhof und Terminal
+ART={**dict.fromkeys(('church','chapel','cathedral','mosque','synagogue','temple','shrine','monastery','religious'),10),**dict.fromkeys(('museum','civic','government','public','townhall','palace','castle','library','fire_station','police','courthouse'),11),**dict.fromkeys(('school','university','college','kindergarten','dormitory'),12),**dict.fromkeys(('hospital','clinic'),13),**dict.fromkeys(('sports_centre','sports_hall','stadium','theatre','grandstand','pavilion','cinema'),14),**dict.fromkeys(('train_station','transportation'),15)}
 tb=STRtree([b['g'] for b in bld]); shop=collections.defaultdict(collections.Counter)
 pl=load('place',['geometry','basic_category'])
 pts=[p for p in pl if p['basic_category'] in KIND]; ip,ib=tb.query_nearest([p['g'] for p in pts],max_distance=6,all_matches=False)
@@ -267,7 +289,7 @@ def chunk(k):
         return b
     L=[i for i in bb.get(k,[]) if i not in SKIP]; o+=struct.pack('<H',len(L))
     for i in L:
-        b=bld[i]; g=b['g']; c=np.asarray(g.exterior.coords)[:-1]; hs=dem(c[:,0],c[:,1]); sh=shop.get(i); kd=sh.most_common(1)[0][0] if sh else 0
+        b=bld[i]; g=b['g']; c=np.asarray(g.exterior.coords)[:-1]; hs=dem(c[:,0],c[:,1]); sh=shop.get(i); kd=sh.most_common(1)[0][0] if sh else ART.get(b['cls'],0)
         R=[g.exterior,*g.interiors]; rc=b['rc']; rci=0
         if rc and rc.startswith('#') and len(rc)==7:
             r_,g_,b_=[int(rc[j:j+2],16) for j in(1,3,5)]; rci=1+(r_//43)*36+(g_//43)*6+b_//43 if r_//43<6 else 215
@@ -301,7 +323,7 @@ def chunk(k):
     return k,bytes(o),[(l,p) for l,p in gp]
 if __name__=='__main__':
     ks=[(x,z) for z in range(CZ0,CZ1) for x in range(CX0,CX1)]
-    if len(sys.argv)>2: ks=[(x,z) for x,z in ks if abs(x)<3 and abs(z)<3]
+    if len(sys.argv)>2: a_=[int(v) for v in sys.argv[2].split(',')]; ks=[(x,z) for x,z in ks if a_[0]<=x<a_[1] and a_[2]<=z<a_[3]]   # nur ein Ausschnitt: x0,x1,z0,z1
     done={}; cov=[]
     with mp.get_context('fork').Pool(4) as pool:
         for k,b,gp in pool.imap_unordered(chunk,ks,chunksize=8):
@@ -313,7 +335,8 @@ if __name__=='__main__':
         blob=b''.join(done[k] for k in kk); idx[f'{r[0]}_{r[1]}']=[[k[0],k[1],len(done[k])] for k in kk]
         open(f'{OUT}/r_{r[0]}_{r[1]}.bin','wb').write(gzip.compress(blob,9))
     json.dump(dict(q=Q,chunk=CH,region=RG,cx0=CX0,cz0=CZ0,cx1=CX1,cz1=CZ1,grid=G,hw=HG.shape[1],hh=HG.shape[0],lon0=LON0,lat0=LAT0,kx=KX,ky=KY,regions=idx),open(f'{OUT}/meta.json','w'),separators=(',',':'))
-    h=np.clip((HG-100)*100,0,65535).astype('<u2'); open(f'{OUT}/height.bin','wb').write(gzip.compress(np.diff(h.astype(int),axis=1,prepend=0).astype('<i2').tobytes(),9))
+    h=np.clip((HG-100)*100,0,65535).astype(int); open(f'{OUT}/height.bin','wb').write(gzip.compress(np.diff(np.diff(h,axis=1,prepend=0),axis=0,prepend=0).astype('<i2').tobytes(),9))   # zweifache Differenz: Zeile und Spalte
+    json.dump(AJS,open(f'{OUT}/airport.json','w'),separators=(',',':'))
     open(f'{OUT}/roads.bin','wb').write(gzip.compress(open(f'{GEO}/roads.json','rb').read(),9))
     json.dump(lms,open(f'{OUT}/landmarks.json','w'),separators=(',',':'))
     pickle.dump(cov,open(f'{GEO}/cov.pkl','wb'))

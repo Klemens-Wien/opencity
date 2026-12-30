@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { CSM } from 'three/examples/jsm/csm/CSM.js'
+import { CH, CX0, CX1, CZ0, CZ1 } from '../world/format'
 /** Von allen Weltmaterialien geteilte Uniforms. */
 export const U = {
   uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uPud: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uDry: { value: 0 }, uHour: { value: 12 }, uGlow: { value: new THREE.Color(1, .70, .42) },
@@ -13,7 +14,7 @@ export const U = {
   uCp: { value: new THREE.Vector4(0, 0, 0, 0) }, uCr: { value: new THREE.Vector2(1, 0) }, uC0: { value: new THREE.Vector3() }, uC1: { value: new THREE.Vector3() }
 }
 export const NOISE = /* glsl */`
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h21(vec2 p){p=mod(p,1021.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`
 export const CLIP = 'uniform vec4 uCp; uniform vec2 uCr; uniform vec3 uC0,uC1;', CUT = 'if(uCp.w>.5){ vec3 cd=vWP-uCp.xyz; vec3 cl=vec3(cd.x*uCr.x-cd.z*uCr.y,cd.y,cd.x*uCr.y+cd.z*uCr.x); if(all(greaterThan(cl,uC0))&&all(lessThan(cl,uC1))) discard; }'
@@ -116,7 +117,7 @@ if(fGlass>.1){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),
   }, 'fac' + q, true)
 }
 /** Kachelgröße je Bodenlayer in Metern */
-const GS = [4, 3, 4, 5, 4, 4, 3, 8, 6, 4, 4, 4, 3]
+const GS = [4, 3, 4, 5, 4, 4, 3, 8, 6, 4, 4, 4, 3, 4, 5]
 export function groundMaterial(a: THREE.Texture, n: THREE.Texture) {
   return lit(new THREE.MeshStandardMaterial({ roughness: 1 }), s => {
     Object.assign(s.uniforms, U, { tA: { value: a }, tN: { value: n } })
@@ -125,10 +126,10 @@ attribute vec4 aD; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; vary
 vF=uv; vD=aD; vWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uRain,uTime,uPud,uSnow,uFrost,uDry; uniform vec4 uFlora,uWind; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP; vec4 fN,tx; vec3 fNg; float pud,fr,sno; vec2 mN;${CLIP}${NOISE}${SSR}
-const float GS[13]=float[13](${GS.map(v => v.toFixed(1)).join(',')});`)
+const float GS[15]=float[15](${GS.map(v => v.toFixed(1)).join(',')});`)
       .replace('#include <map_fragment>', `${CUT}
-int ly=int(vD.x+.5); float gs=GS[ly]; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition),flt=step(.8,fNg.y); mN=vec2(0.);
-tx=texture(tA,vec3(g,vD.x)); fN=texture(tN,vec3(g,vD.x)); bool gras=ly==4||ly==5||ly==10; bool str=ly<=1;
+int ly=int(vD.x+.5); float gs=GS[ly],lt=ly==13?0.:ly==14?3.:vD.x; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition),flt=step(.8,fNg.y); mN=vec2(0.);
+tx=texture(tA,vec3(g,lt)); fN=texture(tN,vec3(g,lt)); bool gras=ly==4||ly==5||ly==10; bool str=ly<=1||ly>=13;
 float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,vD.x)); vec4 n2=texture(tN,vec3(g2,vD.x)); tx=mix(tx,t2,.45); fN.zw=mix(fN.zw,n2.zw,.4);}
 float m1=fbm(vF*.045),m2=fbm(vF*.31); vec3 alb=tx.rgb*(.62+.5*(m1+.5*m2));
 if(ly==0){ // Asphalt: Gesteinskörnung, Flickstellen mit Vergussnaht, Risse, Ölflecken
@@ -138,6 +139,8 @@ if(ly==0){ // Asphalt: Gesteinskörnung, Flickstellen mit Vergussnaht, Risse, Ö
   alb*=1.-.35*smoothstep(.70,.82,vn(vF*1.1+31.))*smoothstep(.45,.7,vn(vF*.13+2.)); }
 else if(ly==1){ float gl=dot(alb,vec3(.33)); alb=mix(alb,vec3(gl),.45)*.92; alb*=.86+.28*h21(floor(vF*vec2(8.,8.))); }
 else if(ly==2||ly==3){ float gl=dot(alb,vec3(.33)); alb=mix(alb,vec3(gl)*vec3(1.02,1.,.96),.5); float gum=smoothstep(.985,.99,vn(vF*9.))*(1.-smoothstep(8.,24.,dist)); alb*=1.-.3*gum; alb*=.90+.2*smoothstep(.3,.7,fbm(vF*.8)); }
+else if(ly==13){ float gl=dot(alb,vec3(.33)); alb=mix(alb,gl*vec3(.97,.99,1.03),.9)*(.98+.16*smoothstep(.35,.7,fbm(vF*.02+3.))); alb*=1.-.30*smoothstep(.52,.75,fbm(vF*vec2(.05,.05)+11.))*smoothstep(.3,.7,vn(vF*.4)); vec2 sj=abs(fract(vF/vec2(9.))-.5); alb*=1.-.22*smoothstep(.494,.498,max(sj.x,sj.y))*(1.-smoothstep(60.,260.,dist)); }
+else if(ly==14){ float gl=dot(alb,vec3(.33)); alb=vec3(gl)*vec3(1.10,1.08,1.03)*1.12; vec2 pj=vF/7.5; alb*=.9+.2*h21(floor(pj)); vec2 sj=abs(fract(pj)-.5); alb*=1.-.55*smoothstep(.490,.496,max(sj.x,sj.y))*(1.-smoothstep(90.,500.,dist)); alb*=1.-.35*smoothstep(.62,.80,fbm(vF*.09+5.)); }
 if(gras||ly==11||ly==8){ // Pflanzenflächen folgen der Jahreszeit
   float gl=dot(alb,vec3(.3,.55,.15)); vec3 dryc=gl*vec3(1.55,1.22,.62); alb=mix(alb,vec3(gl)*vec3(.86,1.12,.42),.4); alb=mix(alb,dryc,clamp(uDry*.72+smoothstep(.5,.8,fbm(vF*.021+4.))*.35,0.,.9)); alb*=1.+.22*uFlora.w; alb*=.8+.42*smoothstep(.25,.75,vn(vF*.9))*(.6+.8*vn(vF*4.1)); if(ly==8) alb=mix(alb,gl*vec3(1.3,.95,.6),uDry*.6);
   if(ly==4&&uFlora.w>.02){ float fl=step(.965,h21(floor(vF*7.)))*smoothstep(.55,.75,vn(vF*.12+5.)); alb=mix(alb,mix(vec3(.8,.62,.05),vec3(.85),step(.5,h21(floor(vF*7.)+4.))),fl*uFlora.w*(1.-smoothstep(9.,30.,dist))); } }
@@ -168,10 +171,10 @@ export function farMaterial(map: THREE.Texture) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tMask; uniform float uNight,uTime,uSnow,uDry; uniform vec4 uFlora; uniform vec3 uGlow; varying vec3 vWP;${NOISE}\nfloat wat;`)
       .replace('#include <map_fragment>', `if(texture2D(tMask,vMapUv).r>.5) discard;\n#include <map_fragment>\nwat=smoothstep(1.35,1.6,diffuseColor.b/max(.001,diffuseColor.r)); diffuseColor.rgb*=.75+.5*fbm(vWP.xz*.06); { float gr=smoothstep(1.02,1.25,diffuseColor.g/max(.001,diffuseColor.r)); float gl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,gl*vec3(.92,1.08,.60),gr*.6); diffuseColor.rgb=mix(diffuseColor.rgb,gl*mix(vec3(1.35,1.02,.62),vec3(1.7,.95,.35),uFlora.y),gr*max(uDry*.6,uFlora.y*.7)); diffuseColor.rgb*=.78; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),uSnow*(1.-wat)*(.55+.3*gr)); } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.045,.038),wat);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.95,.12,wat);')
-      .replace('#include <emissivemap_fragment>', `{ float r=smoothstep(.09,.05,abs(diffuseColor.r-diffuseColor.b))*step(.05,diffuseColor.r); totalEmissiveRadiance+=uGlow*uNight*r*.035*(1.-wat); }`)
+      .replace('#include <emissivemap_fragment>', `{ float r=smoothstep(.62,.12,abs(diffuseColor.r-diffuseColor.b)/max(.02,diffuseColor.r))*smoothstep(1.2,1.,diffuseColor.g/max(.02,diffuseColor.r)); totalEmissiveRadiance+=uGlow*uNight*(.25+.75*r)*(.004+.05*dot(diffuseColor.rgb,vec3(.33)))*(1.-wat); }`)
   }, 'far')
 }
-const [WX, WZ, WW, WH] = [-5888, -8960, 11008, 13056]
+const [WX, WZ, WW, WH] = [CX0 * CH, CZ0 * CH, (CX1 - CX0) * CH, (CZ1 - CZ0) * CH]
 export function waterMaterial() {
   return lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .05, metalness: .0 }), s => {
     Object.assign(s.uniforms, U)

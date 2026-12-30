@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import earcut from 'earcut'
-import { CH, Q, GRID, CX0, CZ0, HW, HH, CURB, L, ROOF0, Surf, type ChunkOut } from './format'
-let H: Float32Array, base = '', index: Record<string, [number, number, number][]> = {}
+import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, L, ROOF0, Surf, type ChunkOut } from './format'
+let H: Uint16Array, hx = 0, hz = 0, base = '', index: Record<string, [number, number, number][]> = {}
 const regions = new Map<string, Promise<Map<string, DataView>>>()
 async function gunzip(url: string) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status)
@@ -20,11 +20,11 @@ function region(k: string) {
 }
 /** Höhe auf den Dreiecken des 8-m-Gitters (identisch zur Physik). */
 function hAt(x: number, z: number) {
-  let u = x / GRID - CX0 * CH / GRID, v = z / GRID - CZ0 * CH / GRID
-  u = Math.min(Math.max(u, 0), HW - 1.001); v = Math.min(Math.max(v, 0), HH - 1.001)
-  const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * HW + i
-  const h00 = H[o], h11 = H[o + HW + 1]
-  return a > b ? h00 + (H[o + 1] - h00) * a + (h11 - H[o + 1]) * b : h00 + (H[o + HW] - h00) * b + (h11 - H[o + HW]) * a
+  let u = x / GRID - hx, v = z / GRID - hz
+  u = Math.min(Math.max(u, 0), HN - 1.001); v = Math.min(Math.max(v, 0), HN - 1.001)
+  const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * HN + i
+  const h00 = H[o], h11 = H[o + HN + 1]
+  return 100 + .01 * (a > b ? h00 + (H[o + 1] - h00) * a + (h11 - H[o + 1]) * b : h00 + (H[o + HN] - h00) * b + (h11 - H[o + HN]) * a)
 }
 class Mesh {
   p: number[] = []; n: number[] = []; u: number[] = []; d: number[] = []; c: number[] = []; i: number[] = []
@@ -48,7 +48,7 @@ const palOf = ['old', 'old', 'old', 'old', 'old', 'new', 'gem', 'new', 'new', 'm
 const isOld = (s: number) => s <= 4 || s === 13
 const hash = (n: number) => { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); return ((n ^ (n >>> 15)) >>> 0) / 4294967296 }
 interface Ring { x: number[]; z: number[]; f: number[] }
-interface Bld { s: number; seed: number; F: number; kind: number; nshop: number; H: number; y0: number; mn: number; rc: number; sl: number; rings: Ring[]; roof: number[][] }
+interface Bld { s: number; seed: number; F: number; kind: number; /** Art des Hauses ohne Geschäft, 10 bis 15 */ art: number; nshop: number; H: number; y0: number; mn: number; rc: number; sl: number; rings: Ring[]; roof: number[][] }
 class Rd {
   o = 0
   constructor(public d: DataView, public x0: number, public z0: number) {}
@@ -61,7 +61,7 @@ function readBld(r: Rd): Bld {
   const s = r.u8(), seed = r.u8(), F = r.u8(), k = r.u8(), H = r.u16() / 20, y0 = r.u16() / 50 + 100, mn = r.u16() / 20, rc = r.u8(), sl = r.u8() / 10, nr = r.u8(), rings: Ring[] = [], roof: number[][] = []
   for (let i = 0; i < nr; i++) { const g = r.ring(); for (let j = 0; j < g.x.length; j++) g.f.push(r.u8()); rings.push(g) }
   for (let n = r.u8(); n > 0; n--) { const m = r.u8(), f = []; for (let j = 0; j < m; j++) f.push(r.px(), r.px(), r.u8() / 20); roof.push(f) }
-  return { s, seed, F, kind: k & 15, nshop: k >> 4, H, y0, mn, rc, sl, rings, roof }
+  return { s, seed, F, kind: k >> 4 ? k & 15 : 0, art: k >> 4 ? 0 : k & 15, nshop: k >> 4, H, y0, mn, rc, sl, rings, roof }
 }
 /** Zuordnung Stil -> [EG, 1.OG(a/b), Regelgeschoß, Dachgeschoß, Achsbreite] */
 const ST: Record<number, [number, number, number, number, number, number]> = {
@@ -103,7 +103,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
       const shopw = f === 0 && (b.nshop > 0 || (b.s === 8)) && b.s !== 10 && b.F > 1 ? Math.min(nb, 2 + b.nshop * 3) : 0
       if (door < 0 && !shopw) { quad(ax, az, bx, bz, y, gY, N, M, 0, nb, 0, 1, court ? L.bied_u : st[0], 1); if (solid) rec(0, 1, y, gY - y, nb, 1, court ? L.bied_u : st[0], f === 1 ? 1 : 3) }
       else for (let k = 0; k < nb;) {
-        if (k === door) { const t = (k + .5) / nb; doors.push(X(t) + x0, base, Z(t) + z0, N, M, b.s, b.seed, b.F, b.H); quad(X(k / nb), Z(k / nb), X((k + 1) / nb), Z((k + 1) / nb), y, gY, N, M, 0, 1, 0, 1, old ? L.door0 : b.s === 10 ? L.door1 : L.door1, 1); k++; continue }
+        if (k === door) { const t = (k + .5) / nb; doors.push(X(t) + x0, base, Z(t) + z0, N, M, b.s, b.seed, b.F, b.H, b.art); quad(X(k / nb), Z(k / nb), X((k + 1) / nb), Z((k + 1) / nb), y, gY, N, M, 0, 1, 0, 1, old ? L.door0 : b.s === 10 ? L.door1 : L.door1, 1); k++; continue }
         const side = k < door ? 0 : 1, end = side ? nb : (door < 0 ? nb : door), sh = shopw > 0 && (side ? (k - door - 1) : k) < (door < 0 ? shopw : Math.ceil(shopw / 2)), e = sh ? Math.min(end, k + 3) : end
         const l = sh ? (b.kind === 1 || b.kind === 2 ? L.shop2 : hash(b.seed + k * 13) < (old ? .45 : .1) ? L.shop0 : L.shop1) : court ? L.bied_u : st[0]
         quad(X(k / nb), Z(k / nb), X(e / nb), Z(e / nb), y, gY, N, M, k, e, 0, 1, l, sh ? 2 : 1); if (!sh && solid) rec(k / nb, e / nb, y, gY - y, e - k, 1, l, 3)
@@ -132,6 +132,13 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
       }
     }
   })
+  // Eingang für Hallen, Kirchen, Glasbauten und Häuser abseits der Straße: ein Tor in der längsten freien Wand
+  if (lod === 0 && solid && b.H > 2.5 && (longest === 0 || b.s === 9 || b.s > 10)) {
+    let bw = 2.6, q: [number, number, number, number] | null = null; for (const g of b.rings.slice(0, 1)) for (let i = 0; i < g.x.length; i++) { const j = (i + 1) % g.x.length, w = Math.hypot(g.x[j] - g.x[i], g.z[j] - g.z[i]), k = w * (g.f[i] === 0 ? 1 : .4); if (g.f[i] < 2 && w > 2.6 && k > bw * (g.f[i] === 0 ? 1 : .4)) { bw = k; q = [g.x[i], g.z[i], g.x[j], g.z[j]] } }
+    if (q) { const w = Math.hypot(q[2] - q[0], q[3] - q[1]), ux = (q[2] - q[0]) / w, uz = (q[3] - q[1]) / w, N = uz, M = -ux, big = b.s !== 10 && b.s !== 12 && b.H > 5 && w > 6, hw = big ? 1.6 : .8, h = Math.min(b.H - .2, big ? 3.6 : 2.5), x = (q[0] + q[2]) / 2 + N * .07, z = (q[1] + q[3]) / 2 + M * .07
+      quad(x - ux * hw, z - uz * hw, x + ux * hw, z + uz * hw, base - .3, base + h, N, M, 0, big && b.s !== 13 ? 2 : 1, 0, 1, b.s === 13 || b.art === 10 ? L.door0 : b.s === 9 ? L.shop2 : L.door1, 1, 235, 230, 222); for (const e of [-1, 1]) quad(x + ux * hw * e - (e > 0 ? 0 : N * .07), z + uz * hw * e - (e > 0 ? 0 : M * .07), x + ux * hw * e - (e > 0 ? N * .07 : 0), z + uz * hw * e - (e > 0 ? M * .07 : 0), base - .3, base + h, ux * e, uz * e, 0, .1, 0, 1, L.blind, 0)
+      doors.push((q[0] + q[2]) / 2 + x0, base, (q[1] + q[3]) / 2 + z0, N, M, b.s, b.seed, b.F, b.H, b.art) }
+  }
   // Dach
   const rs = hash(b.seed * 17 + 3); let rl = ROOF0 + (b.s === 2 && rs < .12 ? 2 : old ? (rs < .52 ? 0 : rs < .8 ? 1 : 3) : b.s === 10 || b.s === 6 || b.s === 5 ? (rs < .62 ? 0 : 1) : b.s === 12 ? 1 : 3)
   let tint: RGB = [255, 255, 255]
@@ -145,7 +152,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
       const q = Math.hypot(ax, ay, az) || 1; ax /= q; ay /= q; az /= q; if (ay < 0) { ax = -ax; ay = -ay; az = -az }
       const flat = ay > .985, hl = Math.hypot(ax, az) || 1, ux = flat ? 1 : -az / hl, uz = flat ? 0 : ax / hl, l = flat && (old || b.s <= 8) ? ROOF0 + 3 : rl, d = D(l), v0 = m.v, fl: number[] = []
       for (let i = 0; i < n; i++) { const x = f[i * 3], z = f[i * 3 + 1], h = f[i * 3 + 2]; fl.push(x, z); m.vert(x, y1 + h + .1, z, ax, ay, az, (x * ux + z * uz) / 2.5, flat ? z / 2.5 : h / Math.max(.2, Math.sqrt(1 - ay * ay)) / 2.5, ...d, ...tint) }
-      const t = earcut(fl); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; const s = (fl[B * 2] - fl[A * 2]) * (fl[C * 2 + 1] - fl[A * 2 + 1]) - (fl[B * 2 + 1] - fl[A * 2 + 1]) * (fl[C * 2] - fl[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
+      const t = earcut(fl); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; if (tops) topTri(f[A * 3], f[A * 3 + 1], y1 + f[A * 3 + 2], f[B * 3], f[B * 3 + 1], y1 + f[B * 3 + 2], f[C * 3], f[C * 3 + 1], y1 + f[C * 3 + 2]); const s = (fl[B * 2] - fl[A * 2]) * (fl[C * 2 + 1] - fl[A * 2 + 1]) - (fl[B * 2 + 1] - fl[A * 2 + 1]) * (fl[C * 2] - fl[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
       // Giebelwände
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, x1 = f[i * 3], z1 = f[i * 3 + 1], h1 = f[i * 3 + 2], x2 = f[j * 3], z2 = f[j * 3 + 1], h2 = f[j * 3 + 2]
@@ -162,7 +169,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
   } else {
     const P: number[] = [], ho: number[] = []; b.rings.forEach((g, i) => { if (i) ho.push(P.length / 2); g.x.forEach((x, k) => P.push(x, g.z[k])) })
     const lip = b.s === 12 || b.s === 15 ? 0 : .35, v0 = m.v, d = D(b.s === 15 ? L.green : b.s === 12 ? ROOF0 + 3 : ROOF0 + 4); for (let i = 0; i < P.length; i += 2) m.vert(P[i], y1 - lip, P[i + 1], 0, 1, 0, P[i] / 4, P[i + 1] / 4, ...d, ...tint)
-    const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; const s = (P[B * 2] - P[A * 2]) * (P[C * 2 + 1] - P[A * 2 + 1]) - (P[B * 2 + 1] - P[A * 2 + 1]) * (P[C * 2] - P[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
+    const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; if (tops && b.mn < 2.6) topTri(P[A * 2], P[A * 2 + 1], y1 - lip, P[B * 2], P[B * 2 + 1], y1 - lip, P[C * 2], P[C * 2 + 1], y1 - lip); const s = (P[B * 2] - P[A * 2]) * (P[C * 2 + 1] - P[A * 2 + 1]) - (P[B * 2 + 1] - P[A * 2 + 1]) * (P[C * 2] - P[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
     if (lip && lod === 0) for (const g of b.rings) for (let i = 0; i < g.x.length; i++) { const j = (i + 1) % g.x.length, w = Math.hypot(g.x[j] - g.x[i], g.z[j] - g.z[i]) || 1; quad(g.x[j], g.z[j], g.x[i], g.z[i], y1 - lip, y1, -(g.z[j] - g.z[i]) / w, (g.x[j] - g.x[i]) / w, 0, w / 3, 0, .1, L.blind, 0) }
     // Frei schwebende Dachteile (Kolonnaden, Flugdächer) bekommen Säulen
     if (b.mn > 2.6 && b.H - b.mn < 4.5 && lod === 0) for (let i = 0; i < P.length; i += 2) { const j = (i + 2) % P.length, ex = P[j] - P[i], ez = P[j + 1] - P[i + 1], l = Math.hypot(ex, ez); if (l < 2.5) continue; const n = Math.max(1, Math.round(l / 5)), dx = ex / l * .28, dz = ez / l * .28; for (let k = 0; k < n; k++) { const f = (k + .5) / n, X = P[i] + ex * f - dz * 1.6, Z = P[i + 1] + ez * f + dx * 1.6; for (const [a, c] of [[dx, dz], [-dz, dx], [-dx, -dz], [dz, -dx]]) quad(X - a - c, Z - c + a, X + a - c, Z + c + a, b.y0 - .4, yb, -c / .28, a / .28, 0, .3, 0, b.mn / 4, L.blind, 0) } }
@@ -211,6 +218,13 @@ function drape(m: Mesh, tri: number[], x0: number, z0: number, y: number, layer:
     }
   }
 }
+/** Trägt ein Dachdreieck (x, z, Höhe) ins Höhenraster ein */
+let tops: Uint16Array | null = null
+function topTri(ax: number, az: number, ay: number, bx: number, bz: number, by: number, cx: number, cz: number, cy: number) {
+  const S = tops!, k = (bx - ax) * (cz - az) - (bz - az) * (cx - ax); if (Math.abs(k) < 1e-6) return
+  const j0 = Math.max(0, Math.floor((Math.min(az, bz, cz) + TM) / 2)), j1 = Math.min(TN - 1, Math.floor((Math.max(az, bz, cz) + TM) / 2)), i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) + TM) / 2)), i1 = Math.min(TN - 1, Math.floor((Math.max(ax, bx, cx) + TM) / 2))
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * 2 + 1 - TM, z = j * 2 + 1 - TM, u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / k, v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / k; if (u < -.001 || v < -.001 || u + v > 1.001) continue; const y = Math.max(1, Math.min(65535, Math.round((ay + (by - ay) * u + (cy - ay) * v - 100) * 100))), o = j * TN + i; if (y > S[o]) S[o] = y }
+}
 function raster(s: Uint8Array, t: number[], l: number) {
   const [x1, y1, x2, y2, x3, y3] = t, a = Math.max(0, Math.floor(Math.min(y1, y2, y3))), b = Math.min(CH - 1, Math.ceil(Math.max(y1, y2, y3)))
   for (let y = a; y <= b; y++) { const c = y + .5; let lo = 1e9, hi = -1e9; const e = (ax: number, ay: number, bx: number, by: number) => { if ((ay <= c) !== (by <= c)) { const x = ax + (c - ay) / (by - ay) * (bx - ax); if (x < lo) lo = x; if (x > hi) hi = x } }; e(x1, y1, x2, y2); e(x2, y2, x3, y3); e(x3, y3, x1, y1); for (let x = Math.max(0, Math.ceil(lo - .5)); x < Math.min(CH, hi - .5 + .001); x++) s[y * CH + x] = l }
@@ -226,18 +240,25 @@ function ribbon(m: Mesh, xs: number[], zs: number[], off: number, w: number, x0:
 }
 function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Transferable[]] {
   const t0 = performance.now(), x0 = cx * CH, z0 = cz * CH, r = new Rd(dv, x0, z0), wall = new Mesh(), edges: number[] = [], shops: number[] = [], doors: number[] = [], fac: number[] = []
-  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (lod < 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops, doors, fac) }
+  tops = lod === 0 || lod === 3 ? new Uint16Array(TN * TN) : null
+  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (b.H > 100 && cx === 8 && cz === -3) continue; /* Praterturm: steht als bewegtes Fahrgeschäft da */ if (lod !== 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops, doors, fac) }
   const out: ChunkOut = { cx, cz, lod, ms: 0 }, tr: Transferable[] = []
   const put = (k: 'wall' | 'ground' | 'mark' | 'rail' | 'water', m: Mesh) => { if (m.i.length) { const o = m.out(); out[k] = o; for (const v of Object.values(o)) tr.push(v.buffer as ArrayBuffer) } }
-  put('wall', wall)
-  if (lod === 0) {
-    const g = new Mesh(), wa = new Mesh(), mk = new Mesh(), rl = new Mesh(), surf = new Uint8Array(CH * CH).fill(Surf.Side), props: number[] = [], zeb: number[] = []
+  put('wall', wall); if (tops) { out.tops = tops; tr.push(tops.buffer as ArrayBuffer); tops = null }
+  /** Ferne Bäume aus Baumkataster und Waldflächen */
+  const far = (r: Rd, surf: Uint8Array) => {
+    const T: number[] = []; for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0; r.u8(); const v = r.u8(); if (t === 1) T.push(x, hAt(x, z), z, v) }
+    for (let j = 0; j < CH; j += 9) for (let i = 0; i < CH; i += 9) if (surf[j * CH + i] === Surf.Forest) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435), x = x0 + i + hash(h) * 9, z = z0 + j + hash(h + 1) * 9; T.push(x, hAt(x, z), z, 128 + hash(h + 4) * 127) }
+    if (T.length) { out.trees = new Float32Array(T); tr.push(out.trees.buffer as ArrayBuffer) }
+  }
+  if (lod === 0 || lod === 3) {
+    const full = lod === 0, cell = full ? GRID : 32, g = new Mesh(), wa = new Mesh(), mk = new Mesh(), rl = new Mesh(), surf = new Uint8Array(CH * CH).fill(Surf.Side), props: number[] = [], zeb: number[] = []
     for (let n = r.u16(); n > 0; n--) {
       const l = r.u8(), nr = r.u8(), P: number[] = [], ho: number[] = [], R: Ring[] = []
       for (let i = 0; i < nr; i++) { const q = r.ring(); R.push(q); if (i) ho.push(P.length / 2); q.x.forEach((x, k) => P.push(x, q.z[k])) }
       const t = earcut(P, ho), y = lift(l)
-      for (let i = 0; i < t.length; i += 3) { const T = [P[t[i] * 2], P[t[i] * 2 + 1], P[t[i + 1] * 2], P[t[i + 1] * 2 + 1], P[t[i + 2] * 2], P[t[i + 2] * 2 + 1]]; raster(surf, T, l); drape(l === Surf.Water ? wa : g, T, x0, z0, y, l) }
-      if (l <= 1 || l === Surf.Water) for (const q of R) for (let i = 0, k = q.x.length; i < k; i++) {
+      for (let i = 0; i < t.length; i += 3) { const T = [P[t[i] * 2], P[t[i] * 2 + 1], P[t[i + 1] * 2], P[t[i + 1] * 2 + 1], P[t[i + 2] * 2], P[t[i + 2] * 2 + 1]]; raster(surf, T, l); drape(l === Surf.Water ? wa : g, T, x0, z0, y, l, cell) }
+      if (full && (l <= 1 || l === Surf.Water)) for (const q of R) for (let i = 0, k = q.x.length; i < k; i++) {
         const j = (i + 1) % k, ax = q.x[i], az = q.z[i], bx = q.x[j], bz = q.z[j], on = (a: number, b: number) => (a < .03 && b < .03) || (a > CH - .03 && b > CH - .03); if (on(ax, bx) || on(az, bz)) continue
         const w = Math.hypot(bx - ax, bz - az); if (w < .02) continue; const st = Math.ceil(w / 6), nx = -(bz - az) / w, nz = (bx - ax) / w, lo = y - .02, hi = CURB, L2 = l === 7 ? Surf.Side : Surf.Slabs; let pv = -1
         // Außenring gegen UZS (y nach Süden): Normale zeigt zur Fahrbahn
@@ -247,12 +268,15 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
     for (let n = r.u16(); n > 0; n--) {
       const t = r.u8(), w = r.u8() / 10, q = r.ring(), W: RGB = [226, 226, 220]; let len = 0; for (let i = 0; i + 1 < q.x.length; i++) len += Math.hypot(q.x[i + 1] - q.x[i], q.z[i + 1] - q.z[i])
       if (t === 1) { const dx = q.x[1] - q.x[0], dz = q.z[1] - q.z[0], l = Math.hypot(dx, dz) || 1; zeb.push((q.x[0]) + x0, (q.z[0]) + z0, dx / l, dz / l, w); for (let o = -w / 2 + .5; o < w / 2 - .2; o += 1) ribbon(mk, [q.x[0] - dx / l * 1.6, q.x[0] + dx / l * 1.6], [q.z[0] - dz / l * 1.6, q.z[0] + dz / l * 1.6], o, .5, x0, z0, .018, 0, 9, W) }
+      else if (t === 5 || t === 6) ribbon(mk, q.x, q.z, 0, full ? w : Math.max(w, .5), x0, z0, CURB + (t === 5 ? .012 : .02), 0, 1e9, t === 5 ? [236, 186, 40] : [238, 238, 234])
+      else if (!full) continue
       else if (t === 2 || t === 3) ribbon(mk, q.x, q.z, 0, w, x0, z0, .017, 0, 1e9, W)
       else for (let s = 3; s < len - 3; s += 9) ribbon(mk, q.x, q.z, 0, w, x0, z0, .017, s, s + 3, W)
     }
-    for (let n = r.u16(); n > 0; n--) { const q = r.ring(); for (const o of [-.7175, .7175]) { ribbon(rl, q.x, q.z, o, .07, x0, z0, .024, 0, 1e9, [150, 150, 155], 1); ribbon(mk, q.x, q.z, o + .055, .045, x0, z0, .02, 0, 1e9, [18, 18, 18]) } }
+    for (let n = r.u16(); n > 0; n--) { const q = r.ring(); if (full) for (const o of [-.7175, .7175]) { ribbon(rl, q.x, q.z, o, .07, x0, z0, .024, 0, 1e9, [150, 150, 155], 1); ribbon(mk, q.x, q.z, o + .055, .045, x0, z0, .02, 0, 1e9, [18, 18, 18]) } }
     out.decks = []
     for (let n = r.u16(); n > 0; n--) { const c = r.u8(), w = r.u8() / 10, k = r.u16(), p = new Float32Array(k * 3); for (let i = 0; i < k; i++) { p[i * 3] = r.px() + x0; p[i * 3 + 2] = r.px() + z0; p[i * 3 + 1] = r.u16() / 50 + 100 } out.decks.push({ c, w, p }); deck(g, p, w, c, x0, z0) }
+    if (!full) { put('ground', g); put('water', wa); put('mark', mk); far(r, surf); out.ms = performance.now() - t0; return [out, tr] }
     for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0, a = r.u8() / 256 * 6.28318, v = r.u8(), s = surf[Math.min(CH - 1, Math.max(0, Math.floor(z - z0))) * CH + Math.min(CH - 1, Math.max(0, Math.floor(x - x0)))]; if (s === Surf.Water && t !== 14) continue; props.push(t, x, hAt(x, z) + (t === 14 || s <= 1 ? 0 : CURB), z, a, v) }
     // Wald- und Weinbergstreuung
     for (let j = 0; j < CH; j += 7) for (let i = 0; i < CH; i += 7) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435); const x = Math.min(CH - 1, i + hash(h) * 7), z = Math.min(CH - 1, j + hash(h + 1) * 7), s = surf[Math.floor(z) * CH + Math.floor(x)]; if (s === Surf.Forest && hash(h + 2) < .85) props.push(1, x + x0, hAt(x + x0, z + z0), z + z0, hash(h + 3) * 6.28, 128 + hash(h + 4) * 127) }
@@ -262,13 +286,11 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
   }
   else if (lod === 1) {
     // Ferne Bäume: nur Waldflächen rastern, Rest überlesen
-    const surf = new Uint8Array(CH * CH), T: number[] = []
-    for (let n = r.u16(); n > 0; n--) { const l = r.u8(), nr = r.u8(), P: number[] = [], ho: number[] = []; for (let i = 0; i < nr; i++) { const q = r.ring(); if (i) ho.push(P.length / 2); if (l === Surf.Forest) q.x.forEach((x, k) => P.push(x, q.z[k])) } if (l === Surf.Forest) { const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) raster(surf, [P[t[i] * 2], P[t[i] * 2 + 1], P[t[i + 1] * 2], P[t[i + 1] * 2 + 1], P[t[i + 2] * 2], P[t[i + 2] * 2 + 1]], 1) } }
+    const surf = new Uint8Array(CH * CH)
+    for (let n = r.u16(); n > 0; n--) { const l = r.u8(), nr = r.u8(), P: number[] = [], ho: number[] = []; for (let i = 0; i < nr; i++) { const q = r.ring(); if (i) ho.push(P.length / 2); if (l === Surf.Forest) q.x.forEach((x, k) => P.push(x, q.z[k])) } if (l === Surf.Forest) { const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) raster(surf, [P[t[i] * 2], P[t[i] * 2 + 1], P[t[i + 1] * 2], P[t[i + 1] * 2 + 1], P[t[i + 2] * 2], P[t[i + 2] * 2 + 1]], Surf.Forest) } }
     for (let n = r.u16(); n > 0; n--) { r.u8(); r.u8(); r.ring() } for (let n = r.u16(); n > 0; n--) r.ring()
     for (let n = r.u16(); n > 0; n--) { r.u8(); r.u8(); const k = r.u16(); for (let i = 0; i < k; i++) { r.px(); r.px(); r.u16() } }
-    for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0; r.u8(); const v = r.u8(); if (t === 1) T.push(x, hAt(x, z), z, v) }
-    for (let j = 0; j < CH; j += 9) for (let i = 0; i < CH; i += 9) if (surf[j * CH + i]) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435), x = x0 + i + hash(h) * 9, z = z0 + j + hash(h + 1) * 9; T.push(x, hAt(x, z), z, 128 + hash(h + 4) * 127) }
-    if (T.length) { out.trees = new Float32Array(T); tr.push(out.trees.buffer as ArrayBuffer) }
+    far(r, surf)
   }
   out.ms = performance.now() - t0; return [out, tr]
 }
@@ -294,8 +316,8 @@ function deck(g: Mesh, p: Float32Array, w: number, c: number, x0: number, z0: nu
 }
 self.onmessage = async (e: MessageEvent) => {
   const m = e.data
-  if (m.t === 'init') { base = m.base; index = m.regions; H = m.h; return }
+  if (m.t === 'init') { base = m.base; index = m.regions; return }
   const k = `${Math.floor((m.cx - CX0) / 8)}_${Math.floor((m.cz - CZ0) / 8)}`
-  try { const dv = (await region(k)).get(m.cx + ',' + m.cz); if (!dv) throw new Error('kein Chunk ' + m.cx + ',' + m.cz); const [o, tr] = build(m.cx, m.cz, m.lod, new DataView(dv.buffer, dv.byteOffset, dv.byteLength)); (self as any).postMessage(o, tr) }
+  try { const dv = (await region(k)).get(m.cx + ',' + m.cz); if (!dv) throw new Error('kein Chunk ' + m.cx + ',' + m.cz); H = m.h; hx = m.cx * CH / GRID - HM; hz = m.cz * CH / GRID - HM; const [o, tr] = build(m.cx, m.cz, m.lod, new DataView(dv.buffer, dv.byteOffset, dv.byteLength)); (self as any).postMessage(o, tr) }
   catch (err) { (self as any).postMessage({ err: String(err), cx: m.cx, cz: m.cz, lod: m.lod }) }
 }
