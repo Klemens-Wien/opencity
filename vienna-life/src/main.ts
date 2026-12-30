@@ -4,6 +4,12 @@ import { UI } from './game/ui'
 import { Tasks, setupJobs } from './game/jobs'
 import { setupLife } from './game/life'
 import { setupOrt } from './game/ort'
+import { setupFahrt } from './game/fahrt'
+import { setupPersonal } from './game/personal'
+import { setupRaub } from './game/raub'
+import { setupAnsprache } from './game/ansprache'
+import { setupBerufe } from './game/berufe'
+import { erkenne } from './game/besitz'
 import { setupLuxus } from './game/luxus'
 import { Spass } from './fun/spass'
 import { setupWelt } from './game/erweiterung'
@@ -14,10 +20,10 @@ import type { State } from './game/state'
 const root = document.getElementById('app')!, ui = new UI(root), input = new Input(root)
 const fatal = (t: string) => { ui.progress(t, 0) }
 async function main() {
-  applyNames(loadNames())
+  applyNames(loadNames()); erkenne()
   if (!document.createElement('canvas').getContext('webgl2')) { fatal('Dieses Gerät unterstützt WebGL 2 nicht. Vienna Life braucht einen aktuellen Browser mit Grafikbeschleunigung.'); return }
   const g = new Game(root, input); ui.g = g; g.ui = ui; for (const k in g.set.keys) KEYS[k as Act] = g.set.keys[k]
-  await g.boot((s, f) => ui.progress(s, f)); const T = new Tasks(g), J = setupJobs(T); ui.life = setupLife(T); setupOrt(T); const lux = setupLuxus(T); const fun = new Spass(g), welt = ui.welt = setupWelt(T); ui.touch()
+  await g.boot((s, f) => ui.progress(s, f)); const T = new Tasks(g), J = setupJobs(T); ui.life = setupLife(T); setupOrt(T); const lux = setupLuxus(T); const fun = new Spass(g), welt = ui.welt = setupWelt(T); const fahrt = ui.fahrt = setupFahrt(T), haus = ui.haus = setupPersonal(T, fahrt), raub = T.raub = setupRaub(T), rede = setupAnsprache(T, fahrt, haus), berufe = setupBerufe(T); ui.touch()
   // Taxistand
   const stand = T.stand(); const standSpot = { x: stand.x, z: stand.z, r: 4, label: 'Taxidienst beginnen', cb: () => { if (T.job) T.quit(); else J.taxi() } }; g.extra.push(standSpot)
   /** Neue Figur: ein alter Kleinwagen vor der Tür, sonst keine Vorgaben */
@@ -26,6 +32,6 @@ async function main() {
   await g.fill(-20, 30, f => ui.progress('Innere Stadt', .92 + f * .08)); g.sky.hour = 18.9; g.sky.setWeather('wolkig', true); ui.menu(); g.frame(.016); ui.loaded()
   let last = performance.now(), ref = 0, auto = 0; const loop = (t: number) => { if (!hold.on) { const dt = (t - last) / 1000; last = t; try { g.frame(dt) } catch (e) { if (ref++ < 5) console.error(e) } if ((auto += dt) > 25) { auto = 0; if (g.playing && !g.paused) g.save() } if (input.edge.length) { const E = input.edge.splice(0); if (ui.modal) { for (const b of E) ui.pad(b); if (!E.includes(9)) input.flush() } } if (g.playing) { if (input.once('pause', true) || input.once('handy', true)) { if (ui.inDialog) ui.closeDialog(); else if (ui.opened) ui.close(); else if (!ui.modal) ui.open('pause') } } } requestAnimationFrame(loop) }; const hold = { on: false }; requestAnimationFrame(loop)
   document.addEventListener('visibilitychange', () => { if (document.hidden && g.playing) { g.save(); if (!g.paused && !ui.modal) ui.open('pause') } }); addEventListener('pagehide', () => g.save())
-  Object.assign(window, { __vl: { g, T, J, ui, hold, fun, welt, lux, sites: SITES, places: PLACES, step: (n = 1, dt = .033) => { for (let i = 0; i < n; i++) g.frame(dt) }, info: () => { g.r.info.autoReset = false; g.r.info.reset(); g.frame(.016); return { ...g.r.info.render, prog: g.r.info.programs?.length, mem: g.r.info.memory } } } })
+  Object.assign(window, { __vl: { g, T, J, ui, hold, fun, welt, lux, fahrt, haus, raub, rede, berufe, sites: SITES, places: PLACES, step: (n = 1, dt = .033) => { for (let i = 0; i < n; i++) g.frame(dt) }, info: () => { g.r.info.autoReset = false; g.r.info.reset(); g.frame(.016); return { ...g.r.info.render, prog: g.r.info.programs?.length, mem: g.r.info.memory } } } })
 }
 main().catch(e => { console.error(e); fatal('Laden fehlgeschlagen: ' + (e?.message ?? e)) })

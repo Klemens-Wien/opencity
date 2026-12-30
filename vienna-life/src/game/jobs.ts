@@ -13,7 +13,7 @@ import { std } from '../render/materials'
 const R = Math.random, pick = <T>(a: readonly T[]) => a[Math.floor(R() * a.length)], shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 /** Bausteine, aus denen die Dienste bestehen */
 export class Tasks {
-  job: { id: JobId; flow: Flow } | null = null; cardboard: THREE.Mesh | null = null
+  job: { id: JobId; flow: Flow } | null = null; cardboard: THREE.Mesh | null = null; /** Beute, solange die Polizei noch sucht */ loot = 0; raub: { los: () => Promise<void>; lauf: unknown } | null = null
   constructor(public g: Game) {}
   get ui() { return this.g.ui } get st() { return this.g.st }
   say(who: string, t: string, sec = 4) { this.ui.bubble(who, t, sec) }
