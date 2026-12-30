@@ -14,12 +14,13 @@ export const ORTE: SiteDef[] = [
   O('dt_deck', 'Donauturm, Drehcafé', 13, 13, 3.4, aussicht('Kaffee und Torte'), 'gut 150 m über dem Donaupark', { tor: 'dt', dy: 153.2, pad: 4.6 }),
   O('terminal', 'Flughafen Wien, Terminal 3', 52, 40, 8.6, terminal, 'Schwechat, Abflughalle'), O('flugsteig', 'Pier Nord, Flugsteig G', 40, 19, 5.4, flugsteig, 'Schwechat, Wartebereich', { dy: 4 }), O('gacenter', 'Privatflugzentrum', 14, 11, 4, gacenter, 'Flughafen Wien, General Aviation'), O('hangar', 'Großhangar 1', 34, 30, 12, hangar, 'Flughafen Wien, Technik'), O('tower_top', 'Kontrollturm, Kanzel', 14, 14, 3.8, kanzel, 'gut 100 m über dem Vorfeld', { tor: 'tower', dy: 104.3, pad: 3.6 }),
   O('kaserne', 'Kaserne Rossau', 22, 19, 4, kaserne, '1090 Wien, Bundesheer'), O('feuerwache', 'Feuerwache Am Hof', 20, 13, 5, feuerwache, '1010 Wien, Am Hof'), O('ausruester', 'Ausrüster Falkner', 9, 8, 3.3, ausruester, '1150 Wien'),
-  O('boerse', 'Börsensaal am Schottenring', 26, 30, 9, boersensaal, '1010 Wien, Schottenring'), O('gruenderhaus', 'Gründerhaus', 16, 14, 3.6, gruenderhaus, '1010 Wien, Schottenring'),
+  O('boerse', 'Börsensaal am Schottenring', 26, 30, 9, boersensaal, '1010 Wien, Schottenring'), O('gruenderhaus', 'Gründerhaus', 16, 14, 3.6, firmensitz('gruender'), '1010 Wien, Schottenring'),
   O('casino', 'Spielhalle im Prater', 16, 14, 4.2, (s, D) => halle(s, D), '1020 Wien, Prater'),
   O('autodrom', 'Autodrom', 22, 18, 5, autodrom, '1020 Wien, Prater'), O('geisterbahn', 'Geisterbahn', 20, 16, 3.6, geisterbahn, '1020 Wien, Prater'), O('windkanal', 'Windkanal', 14, 14, 11, windkanal, '1020 Wien, Prater'), O('planetarium', 'Planetarium', 17, 17, 9.6, planetarium, '1020 Wien, Oswald-Thomas-Platz'), O('irrgarten', 'Spiegelirrgarten', 15.4, 15.4, 2.8, irrgarten, '1020 Wien, Prater')
 ]
 import { ausruester, feuerwache, kaserne } from './einsatzorte'
-import { boersensaal, gruenderhaus } from './wirtschaft'
+import { boersensaal } from './wirtschaft'
+import { firmensitz } from './bueros'
 import { spielhalle as halle } from './spielhalle'
 import { autodrom, geisterbahn, irrgarten, planetarium, windkanal } from './prater'
 for (const D of ORTE) register(D)
@@ -28,3 +29,4 @@ export const DOORS: [string, string][] = [['dt', 'dt_deck'], ['tower', 'tower_to
 import { LUXUS } from './luxus'
 import { FREI } from './frei'
 for (const D of [...LUXUS, ...FREI]) register(D)
+import './heime'

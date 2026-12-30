@@ -1,6 +1,6 @@
 import sys,re,io,requests,concurrent.futures as cf,pyarrow.parquet as pq,pyarrow as pa,pyarrow.compute as pc,os
 R='2026-12-16.0';B='https://overturemaps-us-west-2.s3.amazonaws.com/'
-BB=(16.285,48.073,16.628,48.2905)
+BB=(16.150,48.073,16.628,48.2905)
 s=requests.Session();a=requests.adapters.HTTPAdapter(pool_maxsize=32,max_retries=4);s.mount('https://',a)
 class F(io.RawIOBase):
     def __init__(f,u,n):f.u,f.n,f.p=u,n,0

@@ -1,6 +1,6 @@
 /** Gemeinsame Konstanten von Weltcompiler, Worker und Laufzeit. */
 export const CH = 256, Q = 50, GRID = 8
-export const CX0 = -23, CX1 = 72, CZ0 = -35, CZ1 = 56, RG = 8
+export const CX0 = -55, CX1 = 72, CZ0 = -35, CZ1 = 56, RG = 8
 export const HW = (CX1 - CX0) * CH / GRID + 1, HH = (CZ1 - CZ0) * CH / GRID + 1
 export const CURB = 0.13
 /** Rand des Höhenausschnitts, den ein Worker je Chunk bekommt (in Gitterzellen) */

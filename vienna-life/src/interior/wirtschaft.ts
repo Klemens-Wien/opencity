@@ -2,8 +2,7 @@ import * as THREE from 'three'
 import { counter, door, monitor, shell, type SiteDef } from './sites'
 import { sign } from './oeff'
 import type { Site } from './build'
-/** Börsensaal und Gründerhaus: frei gestaltete Räume, keine Pläne echter Gebäude. Zahlen kommen vom laufenden Spiel. */
-export const AUSHANG: { kurse: () => { n: string; p: number; h: number }[]; team: () => { n: string; t: number; prod: number; k: number } | null } = { kurse: () => [], team: () => null }
+import { AUSHANG } from './aushang'
 const PI = Math.PI, col = (c: number, r = .7) => ({ l: 1, c, r, s: 1.2 }) as any
 const schirm = (s: Site, x: number, y: number, z: number, ry: number, w: number, h: number, mal: (c: CanvasRenderingContext2D, W: number, H: number) => void, takt = 0) => {
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d')!; mal(g, c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, color: 0xd8d8d8 })); m.position.set(x + Math.sin(ry) * .06, y + h / 2, z + Math.cos(ry) * .06); m.rotation.y = ry; s.extras.push(m); s.box('schwarz', x, y - .05, z, w + .14, h + .1, .08, { ry })
@@ -19,19 +18,8 @@ export const boersensaal = (s: Site, D: SiteDef) => {
   s.cyl('nero', 0, 0, d * .5, 4.3, .02, 4.3, 48).cyl('nuss', 0, 0, d * .5, 1.6, 1.08, 1.6, 40).cyl('marmor', 0, 1.08, d * .5, 1.72, .05, 1.72, 40).block(-1.7, 1.7, d * .5 - 1.7, d * .5 + 1.7); for (let i = 0; i < 4; i++) { const t = i * PI / 2 + PI / 4; monitor(s, Math.sin(t) * 1.1, 1.13, d * .5 + Math.cos(t) * 1.1, t) } s.cyl('gold', 0, 1.13, d * .5, .05, 1.5, .05, 12)
   for (let i = 0; i < 6; i++) { const t = i / 6 * PI * 2 + .3; s.npc.push({ x: Math.sin(t) * 2.7, z: d * .5 + Math.cos(t) * 2.7, yaw: t + PI, role: i % 2 ? 'kollege' : 'seller', clip: ['cell_phone_textmessage', 'gestic_talk_neutral_01', 'gestic_listen_neutral_01', 'gestic_talk_relaxed_01'][i % 4] }) }
   // Kurstafeln und Schalter
-  schirm(s, -w * .165, 3.1, d - .2, PI, w * .31, 4.1, tafel(0, 9), 1500); schirm(s, w * .165, 3.1, d - .2, PI, w * .31, 4.1, tafel(9, 9), 1500); counter(s, 0, d - 2.8, 8, .8, 'nuss', 'nero', 1.12); for (const x of [-2.4, 0, 2.4]) { monitor(s, x, 1.12, d - 2.65, PI); s.npc.push({ x: x + .5, z: d - 1.7, yaw: PI, role: 'bank' }) } s.use(0, d - 3.9, 'Aktien handeln', 'boerse', undefined, 3)
+  schirm(s, -w * .165, 3.1, d - .2, PI, w * .31, 4.1, tafel(0, 19), 1500); schirm(s, w * .165, 3.1, d - .2, PI, w * .31, 4.1, tafel(19, 19), 1500); counter(s, 0, d - 2.8, 8, .8, 'nuss', 'nero', 1.12); for (const x of [-2.4, 0, 2.4]) { monitor(s, x, 1.12, d - 2.65, PI); s.npc.push({ x: x + .5, z: d - 1.7, yaw: PI, role: 'bank' }) } s.use(0, d - 3.9, 'Aktien handeln', 'boerse', undefined, 3)
   s.lathe('gold', b - 5.4, 1.5, d - 2.4, [[.34, 0], [.3, .08], [.2, .34], [.1, .46], [0, .48]]).box('nuss', b - 5.4, 0, d - 2.4, .5, 1.3, .5, { solid: true }).cyl('gold', b - 5.4, 1.3, d - 2.4, .04, .7, .04, 10); s.use(b - 5.4, d - 3.4, 'Börsenglocke', 'boerse', undefined, 1.4)
   for (const u of [-1, 1]) for (const z of [5, d - 6]) s.sofa(u * (w / 2 - 1), z, -u * PI / 2, 2, 'leder').plant(u * (w / 2 - .8), z + 2.2, 1.8); sign(s, 0, h - 1.6, d - .17, PI, 'BÖRSENSAAL', 5.4, '#2a1a10', '#f4c95d')
   s.pendant(0, d * .5, h, 2.6, 'luster', 60).lamp(0, h - .8, 5, 40, 0xffeed8).lamp(0, h - .8, d - 4, 44, 0xffeed8).lamp(a + 2, h - 1.4, d / 2, 26, 0xffeed8).lamp(b - 2, h - 1.4, d / 2, 26, 0xffeed8)
-}
-export const gruenderhaus = (s: Site, D: SiteDef) => {
-  const { w, d, h } = D, a = -w / 2, b = w / 2, T = AUSHANG.team(), n = T ? Math.min(10, T.t) : 0; s.amb = .5; shell(s, w, d, h, 'weiss', 'eiche', [[1.4, w - 4.4, .4, h - .8, 'gross']], false); door(s, a + 1.1)
-  s.box('salbei', 0, 0, d - .14, w, h, .02); counter(s, a + 3, 5.4, 3, .7, 'eiche', 'lack', 1.08); monitor(s, a + 2.4, 1.08, 5.5, PI); s.npc.push({ x: a + 3, z: 6.5, yaw: PI, role: 'seller' }); s.use(a + 3, 4.3, T ? T.n + ' leiten' : 'Firma gründen', 'startup', undefined, 2.1); sign(s, a + 3, 2.7, 6.95, PI, T ? T.n : 'Gründerhaus', 2.8, '#f4c95d', '#26090f'); s.box('salbei', a + 3, 0, 7.02, 5.6, h, .12, { solid: true })
-  // Arbeitsplätze, besetzt nach Teamgröße
-  let k = 0; for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) { const x = b - 2.6 - i * 4.2, z = 3.4 + j * 3.4; if (x < a + 6.4) continue; s.table(x, z, 1.8, 1.7, 'eiche'); for (const u of [-1, 1]) { s.chair(x, z + u * 1.2, u < 0 ? 0 : PI, 'stoffB', 'schwarz'); monitor(s, x, .76, z - u * -.28, u < 0 ? PI : 0); if (k++ < n) s.npc.push({ x, z: z + u * 1.15, yaw: u < 0 ? 0 : PI, role: 'kollege', clip: 'sit_table_idle_neutral_01' }) } }
-  // Besprechung mit Tafel
-  s.table(a + 3, d - 3.2, 2.6, 1.2, 'nuss'); for (const x of [a + 2.2, a + 3.8]) for (const u of [-1, 1]) s.chair(x, d - 3.2 + u * .95, u < 0 ? 0 : PI, 'stoffC', 'schwarz')
-  schirm(s, a + 3, 1.1, d - .18, PI, 3.4, 1.9, (g, W, H) => { g.fillStyle = '#f7f6f2'; g.fillRect(0, 0, W, H); g.fillStyle = '#26090f'; g.font = `700 ${H * .15}px sans-serif`; g.fillText(T ? T.n : 'Was ist deine Idee?', 50, H * .22); g.font = `500 ${H * .09}px sans-serif`; (T ? [`Produktreife ${Math.round(T.prod)} %`, `Kundschaft ${T.k.toLocaleString('de-AT')}`, `Team ${T.t}`, 'Ziel: Börse!'] : ['1. Produkt bauen', '2. Kundschaft finden', '3. Geldgeber überzeugen', '4. An die Börse']).forEach((t, i) => { g.fillStyle = ['#a31220', '#1f5a4a', '#24476a', '#8a5a10'][i]; g.fillRect(50, H * (.35 + i * .15), 22, 22); g.fillStyle = '#333'; g.fillText(t, 92, H * (.385 + i * .15)) }) })
-  s.use(a + 3, d - 4.8, 'Team zusammenrufen', 'stehung', undefined, 2); s.kitchen(b - 2.4, d - .45, 3, 'lack', 'eiche', PI).sofa(b - 6.6, d - 1, PI, 2, 'stoffG').plant(b - .7, .9, 1.7).plant(a + .7, d - .8, 1.5).box(col(0xa31220, .4), b - 5, 0, d - 3.4, .9, .42, .9, { r: .1, solid: true })
-  s.spots(a, b, 0, d, h, 5, 4).lamp(a + 3, h - .4, 3.4, 26, 0xfff4e4).lamp(b - 4.6, h - .4, 6, 34, 0xf6f8ff).lamp(a + 3, h - .4, d - 3, 26, 0xfff4e4)
 }

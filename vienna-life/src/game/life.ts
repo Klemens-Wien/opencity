@@ -9,7 +9,7 @@ import { fine, stars } from './wanted'
 import { owner } from '../interior/houses'
 import { club } from '../interior/club'
 import { floorName, houseId, lookOf, parseHouse, resident, units, type HouseKey } from './houseid'
-import { DYN, FURN, homeDeco, siteDef, PLACES, front } from '../interior/sites'
+import { DYN, foyerOf, FURN, homeDeco, siteDef, PLACES, front } from '../interior/sites'
 /** Freiwilliges Stadtleben: Einkaufen, Bank, Spital, Polizei, Hotel, Bahnhof, Einrichtung. Nichts davon ist eine Aufgabe. */
 type Item = [string, number, number, number]
 const ORT: Record<string, string> = { groceries: 'Supermarkt', bakery: 'Bäckerei', icecream: 'Eissalon', bar: 'Hotelbar', heurige: 'Heuriger' }
@@ -44,7 +44,9 @@ export function setupLife(T: Tasks) {
   // ---------- Häuser, Läden und Nachtclub ----------
   owner.has = id => S.hasHome(T.st, id); club.level = () => Math.min(2, Math.max(0, (T.st.biz.find(b => b.id === 'club')?.up?.length ?? 0)))
   /** Türklingel: Wer wohnt in welchem Stock? */
-  A.house = async h => { const k = { ...h, shop: false, unit: 0, kind: 0, w: 0 } as HouseKey, n = units(k), of = lookOf(k.style) === 'buero', ids = Array.from({ length: n }, (_, u) => houseId(k, u)); if (n < 2) { g.enter(ids[0]); return } const i = await ui().ask(of ? 'Bürohaus' : 'Haustor', of ? 'In welchen Stock?' : 'An welcher Tür läutest du?', ids.map((id, u) => ({ t: S.hasHome(T.st, id) ? 'Deine Wohnung' : (of ? 'Büro ' : 'Familie ') + resident({ ...k, unit: u }), s: floorName(u) })), { cols: true }); if (i >= 0) { g.snd.bell(1, .2); g.enter(ids[i]) } }
+  /** Haustor: große Häuser haben eine Eingangshalle, dort geht es mit Lift oder Stiege weiter */
+  A.house = h => { const k = { ...h, shop: false, unit: 0, kind: 0, w: 0 } as HouseKey, id = houseId(k, 0); g.enter(foyerOf(id) ?? id) }
+  A.klingel = async haus => { const h = parseHouse(haus)!, k = { ...h, shop: false, unit: 0, kind: 0, w: 0 } as HouseKey, n = units(k), of = lookOf(k.style) === 'buero', ids = Array.from({ length: n }, (_, u) => houseId(k, u)); if (n < 2) { g.enter(ids[0]); return } const i = await ui().ask(of ? 'Bürohaus' : 'Haustor', of ? 'In welchen Stock?' : 'An welcher Tür läutest du?', ids.map((id, u) => ({ t: S.hasHome(T.st, id) ? 'Deine Wohnung' : (of ? 'Büro ' : 'Familie ') + resident({ ...k, unit: u }), s: floorName(u) })), { cols: true }); if (i >= 0) { g.snd.bell(1, .2); g.enter(ids[i]) } }
   A.resident = async id => { const k = parseHouse(id)!, i = await ui().ask(resident(k), pick(['Kommen Sie nur herein, die Tür ist offen!', 'Grüß Gott! Schauen Sie sich ruhig um.', 'Oh, Besuch! Möchten Sie etwas trinken?', 'Wir wohnen gern hier, die Nachbarn sind nett.']), ['Plaudern', 'Um einen Kaffee bitten', 'Fragen, ob die Wohnung zu haben ist']); if (i === 0) T.say(resident(k), pick(['Früher war hier ein Greißler im Erdgeschoß.', 'Das Haus ist hellhörig, aber gemütlich.', 'Am Wochenende gehen wir immer in den Prater.', 'Die Heizung klopft im Winter, das gehört dazu.'])); if (i === 1) { T.st.energy = Math.min(1, T.st.energy + .1); T.say(resident(k), 'Bitte sehr, frisch gemacht.') } if (i === 2) void A.offer(id, null as any, null) }
   A.offer = async id => { const p = S.prop(id), i = await ui().ask(siteDef(id).name, `${p.text} ${p.m2} m², ${p.slots} Stellplätze.\nWenn du kaufst, ziehen die Bewohner:innen aus und lassen die Möbel da.`, [{ t: 'Kaufen', s: euro(p.price), off: S.money(T.st) < p.price }]); if (i) return; const e = S.buyProp(T.st, id); if (e) { T.ui.toast(e, 'warn'); return } g.snd.done(); g.save(); g.fade(() => { DYN.delete(id); g.rebuild(id); T.ui.place('Gratulation!', 'Die Wohnung gehört jetzt dir') }) }
   A.clerk = () => { T.say('Empfang', pick(['Haben Sie einen Termin? Macht nichts, schauen Sie sich um.', 'Der Chef ist gerade in einer Besprechung.', 'Eine Stelle gibt es im Büro am Schottenring.'])) }

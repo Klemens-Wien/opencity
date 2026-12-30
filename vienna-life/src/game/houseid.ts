@@ -1,5 +1,5 @@
 /** Schlüssel und Eckdaten der frei begehbaren Häuser und Läden. Alles ergibt sich aus der Lage, daher braucht der Spielstand nur den Schlüssel. */
-export interface HouseKey { shop: boolean; x: number; y: number; z: number; nx: number; nz: number; style: number; seed: number; F: number; H: number; unit: number; kind: number; w: number; /** Öffentliches Gebäude: 10 Kirche … 16 Halle */ art?: number }
+export interface HouseKey { shop: boolean; x: number; y: number; z: number; nx: number; nz: number; style: number; seed: number; F: number; H: number; unit: number; kind: number; w: number; /** Öffentliches Gebäude: 10 Kirche … 16 Halle */ art?: number; /** Eingangshalle des Hauses */ foyer?: boolean }
 const D = 1800 / Math.PI
 export const houseId = (k: Omit<HouseKey, 'shop' | 'unit' | 'kind' | 'w'>, unit = 0) => ['h', Math.round(k.x * 10), Math.round(k.y * 10), Math.round(k.z * 10), Math.round(Math.atan2(k.nx, k.nz) * D), k.style, k.seed, k.F, Math.round(k.H * 10), unit].join('_')
 export const shopId = (k: Pick<HouseKey, 'x' | 'y' | 'z' | 'nx' | 'nz' | 'kind' | 'seed' | 'w'>) => ['l', Math.round(k.x * 10), Math.round(k.y * 10), Math.round(k.z * 10), Math.round(Math.atan2(k.nx, k.nz) * D), k.kind, k.seed & 255, Math.round(k.w * 10)].join('_')
@@ -7,9 +7,9 @@ export const oeffId = (k: Pick<HouseKey, 'x' | 'y' | 'z' | 'nx' | 'nz' | 'seed' 
 /** Welche Art öffentliches Gebäude ist das? 0 = Wohnhaus oder Büro */
 export const artOf = (style: number, art = 0) => art >= 10 && art <= 15 ? art : style === 11 ? 16 : 0
 export function parseHouse(id: string): HouseKey | null {
-  if (!/^(h(_-?\d+){9}|[lo](_-?\d+){7})$/.test(id)) return null; const v = id.split('_').slice(1).map(Number), a = v[3] / D, b = { x: v[0] / 10, y: v[1] / 10, z: v[2] / 10, nx: Math.sin(a), nz: Math.cos(a) }
+  if (!/^([hf](_-?\d+){9}|[lo](_-?\d+){7})$/.test(id)) return null; const v = id.split('_').slice(1).map(Number), a = v[3] / D, b = { x: v[0] / 10, y: v[1] / 10, z: v[2] / 10, nx: Math.sin(a), nz: Math.cos(a) }
   if (id[0] === 'o') return { shop: false, ...b, style: 0, art: v[4], seed: v[5], H: v[6] / 10, F: 1, unit: 0, kind: 0, w: 0 }
-  return id[0] === 'h' ? { shop: false, ...b, style: v[4], seed: v[5], F: v[6], H: v[7] / 10, unit: v[8], kind: 0, w: 0 } : { shop: true, ...b, style: 0, kind: v[4], seed: v[5], w: v[6] / 10, F: 1, H: 4, unit: 0 }
+  return id[0] === 'h' || id[0] === 'f' ? { foyer: id[0] === 'f', shop: false, ...b, style: v[4], seed: v[5], F: v[6], H: v[7] / 10, unit: v[8], kind: 0, w: 0 } : { shop: true, ...b, style: 0, kind: v[4], seed: v[5], w: v[6] / 10, F: 1, H: 4, unit: 0 }
 }
 /** Zufallsfolge, für dieselbe Wohnung immer gleich */
 export const rng = (seed: number) => { let s = (Math.abs(Math.round(seed)) * 48271 + 11) % 2147483647 || 7; const f = () => (s = s * 16807 % 2147483647) / 2147483647; f(); f(); return f }

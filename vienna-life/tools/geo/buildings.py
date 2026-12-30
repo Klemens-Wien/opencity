@@ -142,10 +142,12 @@ for i,o in enumerate(out):
     g=shapely.geometry.polygon.orient(g.simplify(.05),1.0)
     lines.append(json.dumps([[[round(x,2),round(y,2)] for x,y in r.coords] for r in [g.exterior,*g.interiors]])); idx.append(i)
 print('roofs', len(lines))
-NP=4; procs=[]
-for k in range(NP):
-    open(f'{GEO}/sk{k}.in','w').write('\n'.join(lines[k::NP])); procs.append(subprocess.Popen(['node','skeleton.mjs',f'{GEO}/sk{k}.in',f'{GEO}/sk{k}.out']))
-for p in procs: p.wait()
+# Viele kleine Pakete: Der Skelettbauer gibt seinen Speicher erst am Ende des Prozesses frei
+NP=max(4,len(lines)//5000)
+from concurrent.futures import ThreadPoolExecutor
+def paket(k):
+    open(f'{GEO}/sk{k}.in','w').write('\n'.join(lines[k::NP])); subprocess.run(['node',os.path.join(os.path.dirname(os.path.abspath(__file__)),'skeleton.mjs'),f'{GEO}/sk{k}.in',f'{GEO}/sk{k}.out'],check=True)
+with ThreadPoolExecutor(4) as ex: list(ex.map(paket,range(NP)))
 res=[None]*len(lines)
 for k in range(NP):
     for j,l in enumerate(open(f'{GEO}/sk{k}.out')): res[k+j*NP]=json.loads(l)

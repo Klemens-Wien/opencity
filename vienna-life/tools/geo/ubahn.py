@@ -13,8 +13,8 @@ LINES = {
    s=['Karlsplatz','Museumsquartier','Volkstheater','Rathaus','Schottentor','Schottenring','Taborstraße','Praterstern','Messe-Prater','Krieau','Stadion','Donaumarina','Donaustadtbrücke']),
  'U3': dict(c='#e2661a', out0=[], out1=['Simmering'],
    s=['Ottakring','Kendlerstraße','Hütteldorfer Straße','Johnstraße','Schweglerstraße','Westbahnhof','Zieglergasse','Neubaugasse','Volkstheater','Herrengasse','Stephansplatz','Stubentor','Landstraße','Rochusgasse','Kardinal-Nagl-Platz','Schlachthausgasse','Erdberg','Gasometer','Zippererstraße','Enkplatz']),
- 'U4': dict(c='#11a050', out0=['Hütteldorf','Ober St. Veit','Unter St. Veit'], out1=[],
-   s=['Braunschweiggasse','Hietzing','Schönbrunn','Meidling Hauptstraße','Längenfeldgasse','Margaretengürtel','Pilgramgasse','Kettenbrückengasse','Karlsplatz','Stadtpark','Landstraße','Schwedenplatz','Schottenring','Roßauer Lände','Friedensbrücke','Spittelau','Heiligenstadt']),
+ 'U4': dict(c='#11a050', out0=[], out1=[],
+   s=['Hütteldorf','Ober St. Veit','Unter St. Veit','Braunschweiggasse','Hietzing','Schönbrunn','Meidling Hauptstraße','Längenfeldgasse','Margaretengürtel','Pilgramgasse','Kettenbrückengasse','Karlsplatz','Stadtpark','Landstraße','Schwedenplatz','Schottenring','Roßauer Lände','Friedensbrücke','Spittelau','Heiligenstadt']),
  'U6': dict(c='#a4703c', out0=['Siebenhirten','Perfektastraße','Erlaaer Straße','Alterlaa','Am Schöpfwerk','Tscherttegasse'], out1=[],
    s=['Bahnhof Meidling','Niederhofstraße','Längenfeldgasse','Gumpendorfer Straße','Westbahnhof','Burggasse-Stadthalle','Thaliastraße','Josefstädter Straße','Alser Straße','Michelbeuern-AKH','Währinger Straße-Volksoper','Nußdorfer Straße','Spittelau','Jägerstraße','Dresdner Straße','Handelskai','Neue Donau','Floridsdorf'])}
 stn = collections.defaultdict(list)
