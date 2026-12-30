@@ -63,3 +63,7 @@ export const cleanName = (t: unknown) => typeof t === 'string' ? t.replace(/[<>&
 export function applyNames(n: Names) { for (const c of CARS) { const o = ORIG.get(c.id)!; c.brand = cleanName(n.b?.[o.b]) || o.b; c.name = cleanName(n.m?.[c.id]) || o.m } }
 export function loadNames(): Names { try { const d = JSON.parse(localStorage.getItem('vl_names') ?? 'null'); return { b: { ...d?.b }, m: { ...d?.m } } } catch { return { b: {}, m: {} } } }
 export function saveNames(n: Names) { try { localStorage.setItem('vl_names', JSON.stringify(n)) } catch { /* Speicher blockiert */ } applyNames(n) }
+
+/** Autohäuser mit Marken aus mehreren Häusern */
+const HAUS: Record<string, string[]> = { kristall: ['hartwell', 'kronberg', 'ashcombe', 'isar5', 'merrow', 'aurione', 'kronbergg', 'isarx', 'stromberg'], arena: ['duchene', 'saetta', 'kestrel', 'rovente', 'stromberg', 'merrow'] }
+export const sortiment = (k: string): CarModel[] => HAUS[k] ? HAUS[k].map(i => byId(i)) : CARS.filter(c => c.dealer === k)

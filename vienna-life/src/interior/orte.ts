@@ -23,3 +23,6 @@ import { autodrom, geisterbahn, irrgarten, planetarium, windkanal } from './prat
 for (const D of ORTE) register(D)
 /** Türen, die nicht am Raum selbst liegen */
 export const DOORS: [string, string][] = [['dt', 'dt_deck'], ['tower', 'tower_top'], ['flugsteig', 'flugsteig']]
+import { LUXUS } from './luxus'
+import { FREI } from './frei'
+for (const D of [...LUXUS, ...FREI]) register(D)

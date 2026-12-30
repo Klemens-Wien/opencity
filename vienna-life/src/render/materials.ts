@@ -11,13 +11,15 @@ export const U = {
   /** Letztes Bild (Farbe, Tiefe) für Spiegelungen auf Wasser und nassem Boden */
   tPrev: { value: null as THREE.Texture | null }, uPVP: { value: new THREE.Matrix4() }, uSSR: { value: 0 }, tFlow: { value: null as THREE.Texture | null },
   /** Ausschnitt für begehbare Innenräume: Lage (x,y,z), Drehung, Quader */
-  uCp: { value: new THREE.Vector4(0, 0, 0, 0) }, uCr: { value: new THREE.Vector2(1, 0) }, uC0: { value: new THREE.Vector3() }, uC1: { value: new THREE.Vector3() }
+  uCp: { value: new THREE.Vector4(0, 0, 0, 0) }, uCr: { value: new THREE.Vector2(1, 0) }, uC0: { value: new THREE.Vector3() }, uC1: { value: new THREE.Vector3() },
+  /** Dasselbe für bis zu zwei Schaufenster, durch die man von der Straße in den Raum sieht */
+  uSp: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uSr: { value: [new THREE.Vector2(1, 0), new THREE.Vector2(1, 0)] }, uS0: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uS1: { value: [new THREE.Vector3(), new THREE.Vector3()] }
 }
 export const NOISE = /* glsl */`
 float h21(vec2 p){p=mod(p,1021.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`
-export const CLIP = 'uniform vec4 uCp; uniform vec2 uCr; uniform vec3 uC0,uC1;', CUT = 'if(uCp.w>.5){ vec3 cd=vWP-uCp.xyz; vec3 cl=vec3(cd.x*uCr.x-cd.z*uCr.y,cd.y,cd.x*uCr.y+cd.z*uCr.x); if(all(greaterThan(cl,uC0))&&all(lessThan(cl,uC1))) discard; }'
+export const CLIP = 'uniform vec4 uCp; uniform vec2 uCr; uniform vec3 uC0,uC1; uniform vec4 uSp[2]; uniform vec2 uSr[2]; uniform vec3 uS0[2],uS1[2]; bool cutBox(vec4 p,vec2 r,vec3 a,vec3 b){ vec3 d=vWP-p.xyz; vec3 l=vec3(d.x*r.x-d.z*r.y,d.y,d.x*r.y+d.z*r.x); return all(greaterThan(l,a))&&all(lessThan(l,b)); }', CUT = 'if(uCp.w>.5&&cutBox(uCp,uCr,uC0,uC1)) discard; if(uSp[0].w>.5&&cutBox(uSp[0],uSr[0],uS0[0],uS1[0])) discard; if(uSp[1].w>.5&&cutBox(uSp[1],uSr[1],uS0[1],uS1[1])) discard;'
 /** Spiegelung im Bild: verfolgt den Strahl im letzten Bild, liefert Farbe und Deckung */
 export const SSR = /* glsl */`
 uniform highp sampler2D tPrev; uniform mat4 uPVP; uniform float uSSR;

@@ -3,7 +3,7 @@ import { lit } from '../render/materials'
 import { LOOK, type Look } from './look'
 import type { Actor } from './people'
 /** Berufskleidung: Farben, Muster und Teile, die dem Körper folgen. Alle Abzeichen sind frei erfunden. */
-export type Beruf = 'heer' | 'heerbarett' | 'feuer' | 'rettung' | 'polizei' | 'cobra' | 'wache' | 'bande' | 'boss'
+export type Beruf = 'heer' | 'heerbarett' | 'feuer' | 'rettung' | 'polizei' | 'cobra' | 'wache' | 'bande' | 'boss' | 'bau'
 const M = ['Male_Adult_03', 'Male_Adult_07', 'Male_Adult_17', 'Male_Adult_20'], F = ['Female_Adult_07', 'Female_Adult_13']
 export function uniform(b: Beruf, r = Math.random): Look {
   const f = r() < .3, av = (f ? F : M)[Math.floor(r() * (f ? F.length : M.length))], L = (top: string, leg: string, shoe: string, uni: number, gear: string[], avatar = av): Look => ({ ...LOOK, avatar, top, leg, shoe, on: [.9, 1, 1, 0], size: .97 + r() * .07, uni, gear })
@@ -15,6 +15,7 @@ export function uniform(b: Beruf, r = Math.random): Look {
     case 'polizei': return { ...LOOK, avatar: 'Police_Male_01', on: [0, 0, 0, 0], size: .97 + r() * .06 }
     case 'cobra': return L('#15181d', '#15181d', '#0b0b0c', 0, ['helm2', 'weste2'])
     case 'wache': return L('#20242b', '#1a1c20', '#0e0e0f', 0, ['kappe', 'gurt'])
+    case 'bau': return L(['#e87a1c', '#d6d322'][Math.floor(r() * 2)], ['#2b3548', '#3a3a36'][Math.floor(r() * 2)], '#4a3420', 3, ['bhelm'])
     case 'bande': return { ...L(['#3a2a24', '#23282e', '#4a4238', '#2d3a34'][Math.floor(r() * 4)], ['#1c1d20', '#2b3548'][Math.floor(r() * 2)], '#141416', 0, []), hat: r() < .6 ? 2 : 1 }
     case 'boss': return { ...LOOK, avatar: 'Business_Male_05', on: [0, 0, 0, 0], glasses: 2 }
   }
@@ -34,6 +35,7 @@ export function gearUp(A: Actor, gear?: string[]) {
   const shell = (c: number) => { const m = new THREE.SkinnedMesh(vestGeo(a, A.mesh.geometry), mat(c, .92)); m.bind(A.mesh.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; A.group.add(m); out.push(m) }
   for (const k of gear) {
     if (k === 'helm' || k === 'helm2') on(5, add => { const c = mat(k === 'helm' ? 0x3a4028 : 0x14171b, .82), d = add(dome(R, 1.72), c, 0, top - .092, cz - .004); d.scale.set(1.02, 1.12, 1.2); const e = add(new THREE.TorusGeometry(R * 1.01, .006, 6, 36), c, 0, top - .108, cz - .004, Math.PI / 2); e.scale.set(1.02, 1.19, 1); for (const s of [-1, 1]) add(box(.012, .075, .05), c, s * R * .98, top - .125, cz); if (k === 'helm2') { const v = add(new THREE.SphereGeometry(R * 1.05, 22, 8, Math.PI * .18, Math.PI * .64, 1.15, .42), mat(0x0b1016, .08, .6), 0, top - .092, cz + .012); v.scale.set(1.02, 1.12, 1.2) } })
+    if (k === 'bhelm') on(5, add => { const c = mat([0xf2c230, 0xf4f4f0, 0xf2c230, 0xe2621a][Math.floor(a.h * 997) % 4], .35), d = add(dome(R * 1.03, 1.6), c, 0, top - .07, cz - .004); d.scale.set(1.04, 1.08, 1.2); add(box(.02, .016, R * 2.1), c, 0, top + .036, cz - .004); const b = add(new THREE.CylinderGeometry(R * 1.12, R * 1.16, .012, 32), c, 0, top - .07, cz + .008); b.scale.z = 1.26 })
     if (k === 'barett') on(5, add => { const c = mat(0x2c4a2a, .95), d = add(dome(R * 1.08, 1.55), c, -.014, top - .058, cz - .008); d.scale.set(1.1, .5, 1.16); d.rotation.z = .2; const r = add(new THREE.TorusGeometry(R * .95, .009, 6, 32), mat(0x15190f), 0, top - .066, cz - .004, Math.PI / 2); r.scale.set(1, 1.15, 1); add(box(.02, .026, .006), mat(0xc9a13b, .3, 1), .05, top - .038, cz + R * 1.02) })
     if (k === 'fhelm') on(5, add => { const c = mat(0xd8dc3a, .38), d = add(dome(R * 1.06, 1.78), c, 0, top - .088, cz - .006); d.scale.set(1.02, 1.12, 1.22); add(box(.022, .03, R * 2), c, 0, top + .024, cz - .01); const v = add(new THREE.SphereGeometry(R * 1.1, 22, 8, Math.PI * .16, Math.PI * .68, 1.12, .4), mat(0x5a4310, .1, .7), 0, top - .08, cz + .006); v.scale.set(1.02, 1.12, 1.2); add(box(R * 1.7, .1, .012), mat(0x1c2026, .9), 0, top - .2, cz - R * 1.05) })
     if (k === 'kappe') on(5, add => { const c = mat(0x14181f, .9), d = add(dome(R * .99, 1.55), c, 0, top - .066, cz); d.scale.set(1, .95, 1.14); const v = add(new THREE.CylinderGeometry(R * .95, R * .95, .008, 24, 1, false, -.95, 1.9), c, 0, top - .062, cz + R * .45, .12); v.scale.z = 1.5 })

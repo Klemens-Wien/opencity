@@ -18,6 +18,7 @@ def road(x,z,mx=5,r=250):
     if not c: return None
     g,e=E[min(c)[1]]; s=min(max(g.project(p),7),g.length-7); a,b,q=g.interpolate(s-1),g.interpolate(s+1),g.interpolate(s); dx,dz=(b.x-a.x)/2,(b.y-a.y)/2; o=(e[4]/2-1.15)
     return [round(q.x-dz*o,2),round(q.y+dx*o,2),round(math.atan2(dx,dz),4)]
+ALT=[(v['x'],v['z']) for v in json.load(open('src/game/places.json')).values()]
 def facade(lon,lat,w,d,r=140,minH=9,flat=None):
     x0,z0=proj([[lon,lat]])[0]; P=shapely.Point(x0,z0); best=None
     for i in tb.query(P.buffer(r)):
@@ -29,6 +30,7 @@ def facade(lon,lat,w,d,r=140,minH=9,flat=None):
             if L<w+.6: continue
             ux,uz=(q[0]-a[0])/L,(q[1]-a[1])/L; nx,nz=uz,-ux; mx,mz=(a[0]+q[0])/2,(a[1]+q[1])/2
             if g.contains(shapely.Point(mx+nx*.4,mz+nz*.4)): nx,nz=-nx,-nz
+            if any(math.dist((mx,mz),q)<15 for q in ALT): continue
             f=shapely.Polygon([(mx+ux*s*w/2+nx*o,mz+uz*s*w/2+nz*o) for s,o in((-1,.6),(1,.6),(1,7),(-1,7))])
             if any(bld[k]['g'].intersects(f) for k in tb.query(f)) or any(l.intersects(f) for l in LM): continue
             ins=shapely.Polygon([(mx+ux*s*w/2-nx*o,mz+uz*s*w/2-nz*o) for s,o in((-1,.05),(1,.05),(1,d),(-1,d))]); cov=ins.intersection(g).area/ins.area
@@ -51,6 +53,7 @@ def plot(lon,lat,w,d,r=500,slope=1.6,mx=6,near=45):
                 f=shapely.Polygon([(cx+dx*u*w/2+nx*v,cz+dz*u*w/2+nz*v) for u,v in((-1,0),(1,0),(1,d),(-1,d))])
                 if not(CX0*CH+190<cx<CX1*CH-190 and CZ0*CH+190<cz<CZ1*CH-190): continue
                 if any(bld[k]['g'].intersects(f) for k in tb.query(f)) or any(E[k][0].distance(f)<E[k][1][4]/2+.6 for k in te.query(f.buffer(8))) or any(W[k].intersects(f) for k in tw.query(f)): continue
+                if any(math.dist((cx,cz),q)<d+30 for q in ALT): continue
                 hs=[hz(cx+dx*u*w/2+nx*v,cz+dz*u*w/2+nz*v) for u in(-1,0,1) for v in(0,d/2,d)]; sl=max(hs)-min(hs)
                 if sl>slope*3: continue
                 sc=math.dist((cx,cz),(x0,z0))*.12+sl*28
@@ -61,8 +64,11 @@ F=dict( # name: lon,lat,Breite,Tiefe
  start=(16.3572,48.1880,6.4,8,140,12), altbau=(16.3497,48.2010,9,12,160,14), graben=(16.3690,48.2090,13,14,120,16), modern=(16.3885,48.2262,9,10,260,14), penthouse=(16.3752,48.2118,17,17,220,18),
  premium=(16.3560,48.2290,21,15,420,8), nero=(16.3790,48.2180,20,15,420,8), rosso=(16.3712,48.2018,18,14,260,12), palais=(16.3752,48.2003,18,15,260,12), markt=(16.3480,48.1765,18,14,500,6),
  cafe=(16.3676,48.2090,11,10,120,12), boutique=(16.3713,48.2052,11,10,120,12), depot=(16.3830,48.2300,14,12,500,5), werkstatt=(16.3270,48.2120,14,11,400,5), buero=(16.3630,48.2142,11,10,160,12), makler=(16.3762,48.2092,9,9,140,12), bank=(16.3640,48.2126,12,10,160,12), restaurant=(16.3745,48.2098,10,10,140,12), galerie=(16.3785,48.2070,10,10,200,12), hotel=(16.3700,48.2030,14,12,260,14),
- club=(16.3778,48.2128,15,14,320,10), supermarkt=(16.3880,48.2175,16,13,300,8), polizei=(16.3668,48.2160,13,11,260,10), spital=(16.3490,48.2185,18,13,350,9), bank2=(16.3535,48.1985,11,10,200,10), bank3=(16.3885,48.2065,11,10,260,9), moebel=(16.3480,48.1972,16,14,220,10), hbf=(16.3765,48.1862,22,18,320,8), westbf=(16.3385,48.1965,20,16,260,8))
-Pl=dict(villa1=(16.3360,48.2560,42,40,1100), villa2=(16.3120,48.2360,42,40,1400), villa3=(16.3010,48.1790,42,40,1300), baustelle=(16.3830,48.1840,30,26,900), tank1=(16.3560,48.1830,26,16,900), tank2=(16.4000,48.2350,26,16,1100), tank3=(16.3300,48.2150,26,16,1200), tank4=(16.3900,48.2010,26,16,1200), heuriger=(16.3420,48.2580,24,20,900), rast=(16.4300,48.2150,40,26,2500), haus1=(16.2990,48.1860,22,24,1500), haus2=(16.4300,48.2500,22,24,1500), naschmarkt=(16.3630,48.1985,12,26,260))
+ club=(16.3778,48.2128,15,14,320,10), supermarkt=(16.3880,48.2175,16,13,300,8), polizei=(16.3668,48.2160,13,11,260,10), spital=(16.3490,48.2185,18,13,350,9), bank2=(16.3535,48.1985,11,10,200,10), bank3=(16.3885,48.2065,11,10,260,9), moebel=(16.3480,48.1972,16,14,220,10), hbf=(16.3765,48.1862,22,18,320,8), westbf=(16.3385,48.1965,20,16,260,8),
+ couture=(16.3686,48.2088,13,11,200,12), lederhaus=(16.3706,48.2066,11,10,200,12), juwel=(16.3697,48.2080,10,9,220,12), duft=(16.3719,48.2045,10,9,240,12), schneider=(16.3668,48.2085,11,10,240,12), grandhotel=(16.3745,48.2017,24,18,330,16),
+ geruest1=(16.3560,48.1990,18,8,300,12), geruest2=(16.3850,48.2110,18,8,300,12), geruest3=(16.3720,48.1900,18,8,300,12))
+Pl=dict(villa1=(16.3360,48.2560,42,40,1100), villa2=(16.3120,48.2360,42,40,1400), villa3=(16.3010,48.1790,42,40,1300), baustelle=(16.3830,48.1840,30,26,900), tank1=(16.3560,48.1830,26,16,900), tank2=(16.4000,48.2350,26,16,1100), tank3=(16.3300,48.2150,26,16,1200), tank4=(16.3900,48.2010,26,16,1200), heuriger=(16.3420,48.2580,24,20,900), rast=(16.4300,48.2150,40,26,2500), haus1=(16.2990,48.1860,22,24,1500), haus2=(16.4300,48.2500,22,24,1500), naschmarkt=(16.3630,48.1985,12,26,260),
+ kristall=(16.3800,48.1850,48,40,1500), arena=(16.3950,48.2050,46,38,1600), heli1=(16.3950,48.2330,46,42,1500), heli2=(16.2900,48.1950,46,42,1800), bau2=(16.3900,48.2270,40,34,1100), bau3=(16.3930,48.1930,40,34,1300), bau4=(16.4400,48.2280,40,34,1600), resort=(16.4130,48.2280,56,62,1700))
 out=json.load(open('src/game/places.json')) if '-a' not in sys.argv else {}   # bestehende Orte bleiben, -a rechnet alle neu
 import multiprocessing as mp
 def job(k): return k,(facade(*F[k]) if k in F else plot(*Pl[k]))
