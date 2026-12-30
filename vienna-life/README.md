@@ -13,10 +13,15 @@ npm run build    # fertige Fassung nach dist/
 
 - **Stadt:** 11 × 13 km Wien und Rand des Wienerwalds. Gebäude, Straßen, Gleise, Grün und Wasser stammen aus Overture Maps/OpenStreetMap, das Gelände aus Höhendaten. Eigens modelliert sind u. a. Stephansdom, Hofburg, Staatsoper, Rathaus, Parlament, Karlskirche, Schönbrunn, Belvedere, Riesenrad und Donauturm.
 - **Begehbar:** Wohnungen, Penthouse, Einfamilienhäuser, Villen mit Garten und Pool, fünf Autohäuser, drei Banken, Supermarkt, Einkaufsgalerie, Möbelhaus, Boutique, Café, Restaurant, Heuriger, Naschmarkt, Hotel, Klinik, Polizei, zwei Bahnhofshallen, Büro, Maklerbüro, Werkstatt, Depot, Baustelle, Tankstellen. Läden haben Öffnungszeiten.
+- **Häuser und Läden:** Fast jedes Wohnhaus und die Geschäfte mit Auslage kann man betreten. Man läutet an, schaut sich die Wohnung an und kann sie kaufen. Die Räume entstehen beim Betreten nach festen Regeln und sehen beim nächsten Besuch gleich aus.
+- **Nachtclub:** Tanzfläche, DJ, Bar und Büro; man kann ihn besuchen, kaufen und in Stufen ausbauen.
+- **Autos stehlen und Fahndung:** Fremde Autos lassen sich nehmen, geparkt oder im Verkehr. Es gibt fünf Fahndungsstufen mit Streifenwagen, Polizist:innen zu Fuß und ab vier Sternen einem Hubschrauber. Man kann sie abhängen, umlackieren oder wird festgenommen und zahlt Strafe.
+- **Karte:** Kategorien wie Autohäuser oder Banken antippen, Ort wählen, dann „Betreten“, „Sofort hin“ oder „Route“. Weit hineingezoomt reagieren auch gewöhnliche Häuser.
+- **Startgeld:** 10 Millionen Euro, in den Einstellungen abschaltbar.
 - **U-Bahn:** alle Linien im Kartengebiet mit begehbaren Stationen, Fahrscheinen und fahrenden Zügen.
-- **Fahrzeuge:** 17 kaufbare Modelle mit Cockpit, Licht, Türen, Fahrmodi, Verbrauch und sichtbarem Unfallschaden; acht Kameras.
+- **Fahrzeuge:** 17 kaufbare Modelle mit Cockpit, Licht, Türen, Fahrmodi, Verbrauch und sichtbarem Unfallschaden; acht Kameras. Grill, Leuchten, Spiegel, Wischer, Zierleisten, Auspuff und Felgen sind ausmodelliert. Marken und Modelle lassen sich im Spiel umbenennen.
 - **Leben:** keine Missionen und keine Pflichtaufgaben. Freiwillig sind zehn Berufe mit eigenen Handgriffen, elf Arten von Betrieben mit Personal, Ausbau und Filialen, Konto, Sparbuch, Kredit und Bankomaten, Kauf und Miete von Wohnungen, Möbel, Wandfarben und Böden, Tuning und Lack. Drei Spielstände.
-- **Bankraub:** freiwillig, frei erfunden und auf ein Geschicklichkeitsspiel reduziert. Danach fahndet die Polizei.
+- **Bankraub:** freiwillig, frei erfunden und auf ein Geschicklichkeitsspiel reduziert. Danach fahndet die Polizei mit hoher Stufe.
 - **Umgebung:** Tageslauf, vier Jahreszeiten, Regen, Schnee, Nebel, nasse Straßen, Ampelverkehr mit Taxis, Bussen, Straßenbahnen, Einsatzfahrzeugen, Fahrrädern, Motorrädern und Rollern, Passant:innen mit eigenen Tätigkeiten.
 
 ## Steuerung
@@ -47,8 +52,9 @@ Keines enthält Wien. Three.js/WebGL2 ist auf jedem Rechner sofort spielbar und 
 
 - `tools/`: baut Weltdaten, Texturen und Figuren (Python/Node). Die Ergebnisse liegen in `public/`.
 - `src/world`: Streaming in 256-m-Feldern im Worker, Boden, Wahrzeichen, Himmel, Straßennetz
+- `src/world/facade.ts`: plastische Fassadenteile nahe der Kamera (Fensterbänke, Verdachungen, Balkone, Markisen, Fallrohre)
 - `src/render`: Materialien, Kaskadenschatten, Umgebungsverdeckung, Bloom, Qualitätsstufen
-- `src/vehicles`: Modelldaten, Karosserien, Fahrphysik, Verkehr
+- `src/vehicles`: Modelldaten, Karosserien, Anbauteile (`detail.ts`), Räder (`wheel.ts`), Fahrphysik, Verkehr
 - `src/interior`: Räume mit Kollision und Interaktionspunkten
 - `src/people`: Figuren, Kleidung, Passant:innen
 - `src/game`: Spielablauf, Berufe, Aktionen in Gebäuden, Spielstand, Oberfläche
@@ -57,9 +63,9 @@ Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Öffnung
 
 ## Bewusste Abweichungen und Grenzen
 
-- **Keine echten Automarken.** Für Namen, Logos und geschützte Formen liegen keine Nutzungsrechte vor. Die Marken im Spiel sind erfunden.
+- **Keine echten Automarken.** Für Namen, Logos und geschützte Formen liegen keine Nutzungsrechte vor. Die Marken im Spiel sind erfunden. Eigene Namen kann man unter „Fahrzeuge“ eintragen, sie bleiben im Browser gespeichert.
 - **Grafik:** Kein Unreal-Niveau. Globale Beleuchtung ist über Himmelslicht und Umgebungsverdeckung angenähert, Spiegelungen über Umgebungskarten statt Raytracing.
-- **Gebäude:** Umriss, Höhe und Lage folgen den Geodaten, die Fassaden sind erzeugt und keine Kopien der echten Häuser. Von den Tausenden Gebäuden sind nur die genannten begehbar.
+- **Gebäude:** Umriss, Höhe und Lage folgen den Geodaten, die Fassaden sind erzeugt und keine Kopien der echten Häuser. Wohnungen und Läden sind frei entworfen; Bürotürme ohne Haustor, Hallen und Kirchen sind nicht begehbar.
 - **Figuren:** Kleidung, Farben und Accessoires sind wählbar, Gesichter nur aus festen Vorlagen. Es gibt keine Sprachausgabe.
 - **Autobahn und Umland** reichen bis zum Kartenrand.
 - **Bildrate:** Bisher nur mit Softwarerendern geprüft. Werte auf echten Grafikkarten fehlen noch. Die Spiellogik braucht dabei etwa 1–3 ms je Bild.
@@ -72,7 +78,7 @@ Noch nicht umgesetzt, in dieser Reihenfolge geplant:
 2. S-Bahn und Fernzüge: Die Bahnhofshallen sind begehbar, Zugfahrten gibt es noch nicht.
 3. Fahrräder, Motorräder und Roller sind nur im Verkehr unterwegs, nicht selbst fahrbar.
 4. U-Bahn: Linien enden am Kartenrand, die U4 liegt auch in den offenen Abschnitten im Tunnel, die U6 nutzt denselben Zugtyp wie die übrigen Linien.
-5. Mehr begehbare Gebäude und Nachbildungen echter Innenräume. Bisher sind alle Räume frei entworfen.
+5. Nachbildungen echter Innenräume. Bisher sind alle Räume frei entworfen.
 6. Messung und Abstimmung der Bildrate auf echten Handys und Grafikkarten.
 
 ## Quellen und Lizenzen

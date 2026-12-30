@@ -70,7 +70,7 @@ const ST: Record<number, [number, number, number, number, number, number]> = {
   8: [L.off_g, L.off_u, L.off_u, L.off_u, L.off_u, 3], 9: [L.cur_u, L.cur_u, L.cur_u, L.cur_u, L.cur_u, 3], 10: [L.house_u, L.house_u, L.house_u, L.house_u, L.house_u, 3.2], 11: [L.ind0, L.ind1, L.ind1, L.ind0, L.ind1, 3], 12: [L.shed, L.shed, L.shed, L.shed, L.shed, 2],
   13: [L.ash, L.ash, L.ash, L.ash, L.ash, 3], 14: [L.blind, L.blind, L.blind, L.blind, L.blind, 3], 15: [L.green, L.green, L.green, L.green, L.green, 3]
 }
-function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: number[], shops: number[]) {
+function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: number[], shops: number[], doors: number[] = [], fac: number[] = []) {
   const pal = PAL[palOf[b.s]], col = pal[Math.floor(hash(b.seed * 7919 + b.F) * pal.length)], old = isOld(b.s), st = ST[b.s]
   const r = hash(b.seed * 31 + 5), [cr, cg, cb] = col.map(v => Math.min(255, v * (.93 + .12 * r))) as RGB
   const lift = Math.min(b.sl * .5, 1.4), yb = b.y0 + b.mn, y1 = b.y0 + lift + b.H, solid = b.mn < 2.2
@@ -95,16 +95,18 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
       const nb = Math.round(w / st[5]), blank = nb < 1 || w < 1.5
       if (blank || b.s === 13 || b.s === 14) { const l = blank ? (b.s === 9 ? L.cur_u : b.s === 11 ? L.ind0 : b.s === 12 ? L.shed : L.blind) : st[0]; quad(ax, az, bx, bz, y, y1, N, M, 0, w / (l === L.shed ? 2 : 3), 0, (y1 - y) / 4, l, 0); continue }
       if (lod > 0) { quad(ax, az, bx, bz, y, y1, N, M, 0, nb, 0, b.F, f === 0 || !old ? st[3] : L.bied_u, 1); continue }
+      const rec = (a: number, c: number, y: number, h: number, cells: number, rows: number, l: number, art = f === 1 ? 1 : 0) => fac.push(ax + (bx - ax) * a + x0, y, az + (bz - az) * a + z0, ax + (bx - ax) * c + x0, az + (bz - az) * c + z0, h, N, M, cells, rows, l, b.seed, art)
+      if (f === 0 && w > 5 && solid && (old || b.s === 5 || b.s === 6 || b.s === 10)) rec(0, 1, base, y1 - base - (old ? .5 : .1), 1, 1, 0, 2)
       const court = f === 1 && old, X = (t: number) => ax + (bx - ax) * t, Z = (t: number) => az + (bz - az) * t
       // Erdgeschoß: Tore und Geschäfte achsweise
       const gY = y + gh, door = f === 0 && w > longest - .5 && b.s !== 9 && b.s !== 11 && b.s !== 12 ? (nb >> 1) : -1
       const shopw = f === 0 && (b.nshop > 0 || (b.s === 8)) && b.s !== 10 && b.F > 1 ? Math.min(nb, 2 + b.nshop * 3) : 0
-      if (door < 0 && !shopw) quad(ax, az, bx, bz, y, gY, N, M, 0, nb, 0, 1, court ? L.bied_u : st[0], 1)
+      if (door < 0 && !shopw) { quad(ax, az, bx, bz, y, gY, N, M, 0, nb, 0, 1, court ? L.bied_u : st[0], 1); if (solid) rec(0, 1, y, gY - y, nb, 1, court ? L.bied_u : st[0], f === 1 ? 1 : 3) }
       else for (let k = 0; k < nb;) {
-        if (k === door) { quad(X(k / nb), Z(k / nb), X((k + 1) / nb), Z((k + 1) / nb), y, gY, N, M, 0, 1, 0, 1, old ? L.door0 : b.s === 10 ? L.door1 : L.door1, 1); k++; continue }
+        if (k === door) { const t = (k + .5) / nb; doors.push(X(t) + x0, base, Z(t) + z0, N, M, b.s, b.seed, b.F, b.H); quad(X(k / nb), Z(k / nb), X((k + 1) / nb), Z((k + 1) / nb), y, gY, N, M, 0, 1, 0, 1, old ? L.door0 : b.s === 10 ? L.door1 : L.door1, 1); k++; continue }
         const side = k < door ? 0 : 1, end = side ? nb : (door < 0 ? nb : door), sh = shopw > 0 && (side ? (k - door - 1) : k) < (door < 0 ? shopw : Math.ceil(shopw / 2)), e = sh ? Math.min(end, k + 3) : end
         const l = sh ? (b.kind === 1 || b.kind === 2 ? L.shop2 : hash(b.seed + k * 13) < (old ? .45 : .1) ? L.shop0 : L.shop1) : court ? L.bied_u : st[0]
-        quad(X(k / nb), Z(k / nb), X(e / nb), Z(e / nb), y, gY, N, M, k, e, 0, 1, l, sh ? 2 : 1)
+        quad(X(k / nb), Z(k / nb), X(e / nb), Z(e / nb), y, gY, N, M, k, e, 0, 1, l, sh ? 2 : 1); if (!sh && solid) rec(k / nb, e / nb, y, gY - y, e - k, 1, l, 3)
         if (sh && e - k >= 2) { const t = (k + e) / 2 / nb; shops.push(X(t) + x0, base, Z(t) + z0, N, M, b.kind, b.seed + k, (e - k) * w / nb) }
         k = e
       }
@@ -114,7 +116,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
         const alt = hash(b.seed + 99) < .5 ? st[1] : st[2]
         for (let k = 0; k < mid;) {
           const top = k === mid - 1 && mid > 1, l = court ? L.bied_u : k === 0 ? alt : top ? st[4] : (b.s === 7 ? st[3] : st[3]), e = k === 0 || top ? k + 1 : mid - 1
-          quad(ax, az, bx, bz, gY + k * uh, gY + e * uh, N, M, 0, nb, k + 1, e + 1, l, 1); k = e
+          quad(ax, az, bx, bz, gY + k * uh, gY + e * uh, N, M, 0, nb, k + 1, e + 1, l, 1); rec(0, 1, gY + k * uh, (e - k) * uh, nb, e - k, l); k = e
         }
       }
       // Hauptgesims
@@ -223,8 +225,8 @@ function ribbon(m: Mesh, xs: number[], zs: number[], off: number, w: number, x0:
   }
 }
 function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Transferable[]] {
-  const t0 = performance.now(), x0 = cx * CH, z0 = cz * CH, r = new Rd(dv, x0, z0), wall = new Mesh(), edges: number[] = [], shops: number[] = []
-  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (lod < 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops) }
+  const t0 = performance.now(), x0 = cx * CH, z0 = cz * CH, r = new Rd(dv, x0, z0), wall = new Mesh(), edges: number[] = [], shops: number[] = [], doors: number[] = [], fac: number[] = []
+  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (lod < 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops, doors, fac) }
   const out: ChunkOut = { cx, cz, lod, ms: 0 }, tr: Transferable[] = []
   const put = (k: 'wall' | 'ground' | 'mark' | 'rail' | 'water', m: Mesh) => { if (m.i.length) { const o = m.out(); out[k] = o; for (const v of Object.values(o)) tr.push(v.buffer as ArrayBuffer) } }
   put('wall', wall)
@@ -256,7 +258,7 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
     for (let j = 0; j < CH; j += 7) for (let i = 0; i < CH; i += 7) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435); const x = Math.min(CH - 1, i + hash(h) * 7), z = Math.min(CH - 1, j + hash(h + 1) * 7), s = surf[Math.floor(z) * CH + Math.floor(x)]; if (s === Surf.Forest && hash(h + 2) < .85) props.push(1, x + x0, hAt(x + x0, z + z0), z + z0, hash(h + 3) * 6.28, 128 + hash(h + 4) * 127) }
     for (let j = 0; j < CH; j += 2.4) for (let i = 0; i < CH; i += 1.6) { if (surf[Math.floor(j) * CH + Math.floor(i)] === Surf.Vine) props.push(19, i + x0, hAt(i + x0, j + z0), j + z0, 0, 0) }
     put('ground', g); put('water', wa); put('mark', mk); put('rail', rl)
-    out.surf = surf; out.props = new Float32Array(props); out.edges = new Float32Array(edges); out.shops = new Float32Array(shops); out.zebra = new Float32Array(zeb); tr.push(out.zebra.buffer as ArrayBuffer, surf.buffer, out.props.buffer as ArrayBuffer, out.edges.buffer as ArrayBuffer, out.shops.buffer as ArrayBuffer); for (const d of out.decks) tr.push(d.p.buffer as ArrayBuffer)
+    out.surf = surf; out.props = new Float32Array(props); out.edges = new Float32Array(edges); out.shops = new Float32Array(shops); out.doors = new Float32Array(doors); tr.push(out.doors.buffer as ArrayBuffer); out.fac = new Float32Array(fac); tr.push(out.fac.buffer as ArrayBuffer); out.zebra = new Float32Array(zeb); tr.push(out.zebra.buffer as ArrayBuffer, surf.buffer, out.props.buffer as ArrayBuffer, out.edges.buffer as ArrayBuffer, out.shops.buffer as ArrayBuffer); for (const d of out.decks) tr.push(d.p.buffer as ArrayBuffer)
   }
   else if (lod === 1) {
     // Ferne Bäume: nur Waldflächen rastern, Rest überlesen

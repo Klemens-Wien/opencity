@@ -52,3 +52,11 @@ export const NPC: CarModel[] = [
 export const byId = (id: string) => (CARS.find(c => c.id === id) ?? NPC.find(c => c.id === id))!
 export const ps = (kw: number) => Math.round(kw * 1.35962)
 export const euro = (n: number) => Math.round(n).toLocaleString('de-AT').replace(/\u00a0/g, ' ') + ' €'
+/** Eigene Namen: Spieler:innen dürfen Marken und Modelle für sich umbenennen. Gespeichert wird nur in ihrem Browser. */
+export interface Names { b: Record<string, string>; m: Record<string, string> }
+const ORIG = new Map(CARS.map(c => [c.id, { b: c.brand, m: c.name }]))
+export const origName = (id: string) => ORIG.get(id)!
+export const cleanName = (t: unknown) => typeof t === 'string' ? t.replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28) : ''
+export function applyNames(n: Names) { for (const c of CARS) { const o = ORIG.get(c.id)!; c.brand = cleanName(n.b?.[o.b]) || o.b; c.name = cleanName(n.m?.[c.id]) || o.m } }
+export function loadNames(): Names { try { const d = JSON.parse(localStorage.getItem('vl_names') ?? 'null'); return { b: { ...d?.b }, m: { ...d?.m } } } catch { return { b: {}, m: {} } } }
+export function saveNames(n: Names) { try { localStorage.setItem('vl_names', JSON.stringify(n)) } catch { /* Speicher blockiert */ } applyNames(n) }

@@ -45,6 +45,7 @@ export class Sound {
   indicator(on: boolean) { this.ind++; this.tone(on ? 1250 : 980, .025, .035, 'square') }
   bell(n = 1, v = .1) { for (let k = 0; k < n; k++) for (const [r, a, d] of [[.5, 1, 5], [1, .8, 3.6], [1.19, .5, 2.6], [1.5, .4, 2], [2, .5, 1.8], [2.67, .25, 1]]) this.tone(174 * r, d, v * a, 'sine', k * 2.2, null, .003) }
   /** Folgetonhorn, zwei Töne */
+  rotor(v: number) { if (v > .02) this.tone(62, .1, .16 * v, 'triangle') }
   siren(v: number) { this.tone(435, .24, .05 * v, 'square'); this.tone(580, .24, .05 * v, 'square', .25) }
   tram() { this.tone(1180, .5, .06, 'triangle'); this.tone(1180, .5, .06, 'triangle', .22) } splash() { this.burst(1200, .7, .3, 'lowpass') } wrench() { this.burst(3200, .06, .2, 'bandpass', 0, 6); this.tone(2400, .08, .05, 'square') } brick() { this.burst(700, .12, .3, 'bandpass', 0, 2) }
   /** Generatives Radio in drei Stilen */

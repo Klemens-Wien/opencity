@@ -3,6 +3,7 @@ import { LOOK, type Look } from './look'
 import { BASE } from '../core/assets'
 import { lit, U } from '../render/materials'
 export const NB = 32
+const tw = new THREE.Quaternion(), td = new THREE.Quaternion(), tx = new THREE.Vector3(), ARM = [7, 16]
 interface Clip { o: number; n: number; dur: number; v: number }
 export interface Avatar { name: string; h: number; female: boolean; child: boolean; rest: Float32Array; parents: number[]; lods: { pos: Float32Array; nor: Int8Array; uv: Uint16Array; j: Uint8Array; w: Uint8Array; idx: Uint16Array; zone: Uint8Array }[]; inv: Float32Array; }
 export const AVATARS = ['Business_Female_01', 'Business_Female_03', 'Business_Male_01', 'Business_Male_03', 'Business_Male_05', 'Construction_Male_02', ...[1, 3, 5, 7, 9, 11, 13, 15].map(i => `Female_Adult_${String(i).padStart(2, '0')}`), ...[1, 3, 5, 7, 9, 11, 13, 15, 17, 20].map(i => `Male_Adult_${String(i).padStart(2, '0')}`), 'Chef_Female_01', 'Delivery_Male_01', 'Police_Male_01', 'Female_Party_01', 'Sports_Female_01', 'Sports_Male_01', 'Female_Child_01', 'Male_Child_01']
@@ -90,8 +91,14 @@ export class Actor {
   private bagM: THREE.Object3D | null = null
   play(k: string, fade = .22) { if (this.cur === k) return; const n = cname(this.a, k); if (!clips[n]) return; this.pq.set(this.q); this.pr.set(this.r); this.f = fade > 0 ? 0 : 1; this.fd = fade || 1; const sync = /walk|run/.test(k) && /walk|run/.test(this.cur) ? (this.t / clips[cname(this.a, this.cur)].dur) % 1 : 0; this.cur = k; this.t = sync * clips[n].dur }
   speed(k: string) { return clips[cname(this.a, k)].v * this.a.rest[1] / pelvis[this.a.female ? 'f' : 'm'] * this.look.size }
+  /** Tanzen: 0 = aus. Schwingt Hüfte, Oberkörper und Arme im Takt über der Grundpose. */
+  groove = 0; gp = 0; private gt = 0
+  private dance(dt: number) {
+    this.gt += dt * 6.6; const t = this.gt + this.gp, k = this.groove, S = Math.sin(t), H = Math.sin(t / 2), B = this.bones, ax = (i: number, x: number, y: number, z: number, a: number) => { const b = B[i]; tw.identity(); for (let p = b.parent as THREE.Object3D | null; p && (p as THREE.Bone).isBone; p = p.parent) tw.premultiply(p.quaternion); td.setFromAxisAngle(tx.set(x, y, z), a); b.quaternion.premultiply(td.premultiply(tq.copy(tw).invert()).multiply(tw)) }
+    B[0].position.x += H * .055 * k; B[0].position.y -= (.5 + .5 * Math.cos(t * 2)) * .022 * k; ax(1, 0, 0, 1, H * .13 * k); ax(2, 0, 1, 0, H * .2 * k); ax(3, 1, 0, 0, (.06 + S * .06) * k); ax(5, 1, 0, 0, S * .13 * k); const arm = (u: number, s: number, p: number) => { ax(u, 1, 0, 0, (-.75 - .4 * Math.sin(t + p)) * k); ax(u, 0, 0, 1, s * (.12 + .1 * H) * k); ax(u + 1, 1, 0, 0, (-1.15 + .35 * Math.sin(t + p + .8)) * Math.min(1, k)) }; arm(ARM[0], 1, 0); arm(ARM[1], -1, Math.PI)
+  }
   update(dt: number) {
-    this.t += dt * this.rate; pose(this.a, cname(this.a, this.cur), this.t, this.q, this.r); if (this.f < 1) this.f = Math.min(1, this.f + dt / this.fd); const s = this.f * this.f * (3 - 2 * this.f); for (let i = 0; i < NB; i++) { const b = this.bones[i]; b.quaternion.set(this.q[i * 4], this.q[i * 4 + 1], this.q[i * 4 + 2], this.q[i * 4 + 3]).normalize(); if (s < 1) b.quaternion.copy(tq.set(this.pq[i * 4], this.pq[i * 4 + 1], this.pq[i * 4 + 2], this.pq[i * 4 + 3]).normalize().slerp(b.quaternion, s)) } const p = this.bones[0].position; p.set(this.r[0], this.r[1], this.r[2]); if (s < 1) p.set(this.pr[0] + (this.r[0] - this.pr[0]) * s, this.pr[1] + (this.r[1] - this.pr[1]) * s, this.pr[2] + (this.r[2] - this.pr[2]) * s)
+    this.t += dt * this.rate; pose(this.a, cname(this.a, this.cur), this.t, this.q, this.r); if (this.f < 1) this.f = Math.min(1, this.f + dt / this.fd); const s = this.f * this.f * (3 - 2 * this.f); for (let i = 0; i < NB; i++) { const b = this.bones[i]; b.quaternion.set(this.q[i * 4], this.q[i * 4 + 1], this.q[i * 4 + 2], this.q[i * 4 + 3]).normalize(); if (s < 1) b.quaternion.copy(tq.set(this.pq[i * 4], this.pq[i * 4 + 1], this.pq[i * 4 + 2], this.pq[i * 4 + 3]).normalize().slerp(b.quaternion, s)) } const p = this.bones[0].position; p.set(this.r[0], this.r[1], this.r[2]); if (s < 1) p.set(this.pr[0] + (this.r[0] - this.pr[0]) * s, this.pr[1] + (this.r[1] - this.pr[1]) * s, this.pr[2] + (this.r[2] - this.pr[2]) * s); if (this.groove > .01) this.dance(dt)
   }
   dispose() { this.group.removeFromParent(); (this.mesh.material as THREE.Material).dispose(); this.mesh.skeleton.dispose() }
 }

@@ -5,10 +5,12 @@ import { Tasks, setupJobs } from './game/jobs'
 import { setupLife } from './game/life'
 import { starterCar } from './game/state'
 import { PLACES } from './interior/sites'
+import { applyNames, loadNames } from './vehicles/data'
 import type { State } from './game/state'
 const root = document.getElementById('app')!, ui = new UI(root), input = new Input(root)
 const fatal = (t: string) => { ui.progress(t, 0) }
 async function main() {
+  applyNames(loadNames())
   if (!document.createElement('canvas').getContext('webgl2')) { fatal('Dieses Gerät unterstützt WebGL 2 nicht. Vienna Life braucht einen aktuellen Browser mit Grafikbeschleunigung.'); return }
   const g = new Game(root, input); ui.g = g; g.ui = ui; for (const k in g.set.keys) KEYS[k as Act] = g.set.keys[k]
   await g.boot((s, f) => ui.progress(s, f)); const T = new Tasks(g), J = setupJobs(T); ui.life = setupLife(T); ui.touch()

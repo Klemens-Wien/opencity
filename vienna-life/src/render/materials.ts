@@ -16,7 +16,7 @@ export const NOISE = /* glsl */`
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`
-const CLIP = 'uniform vec4 uCp; uniform vec2 uCr; uniform vec3 uC0,uC1;', CUT = 'if(uCp.w>.5){ vec3 cd=vWP-uCp.xyz; vec3 cl=vec3(cd.x*uCr.x-cd.z*uCr.y,cd.y,cd.x*uCr.y+cd.z*uCr.x); if(all(greaterThan(cl,uC0))&&all(lessThan(cl,uC1))) discard; }'
+export const CLIP = 'uniform vec4 uCp; uniform vec2 uCr; uniform vec3 uC0,uC1;', CUT = 'if(uCp.w>.5){ vec3 cd=vWP-uCp.xyz; vec3 cl=vec3(cd.x*uCr.x-cd.z*uCr.y,cd.y,cd.x*uCr.y+cd.z*uCr.x); if(all(greaterThan(cl,uC0))&&all(lessThan(cl,uC1))) discard; }'
 /** Spiegelung im Bild: verfolgt den Strahl im letzten Bild, liefert Farbe und Deckung */
 export const SSR = /* glsl */`
 uniform highp sampler2D tPrev; uniform mat4 uPVP; uniform float uSSR;

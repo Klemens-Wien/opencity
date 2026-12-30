@@ -12,5 +12,6 @@ export interface ChunkOut {
   cx: number; cz: number; lod: number
   wall?: Buf; ground?: Buf; mark?: Buf; rail?: Buf; water?: Buf
   surf?: Uint8Array; props?: Float32Array; edges?: Float32Array; decks?: { w: number; c: number; p: Float32Array }[]
-  shops?: Float32Array; /** Schutzwege: x, z, Fahrtrichtung x/z, Breite */ zebra?: Float32Array; trees?: Float32Array; ms: number
+  /** Wandstücke für plastische Fassadenteile, siehe facade.ts */ fac?: Float32Array
+  shops?: Float32Array; /** Haustore: x, y, z, Normale x/z, Stil, Zahl, Geschoße, Höhe */ doors?: Float32Array; /** Schutzwege: x, z, Fahrtrichtung x/z, Breite */ zebra?: Float32Array; trees?: Float32Array; ms: number
 }
