@@ -12,7 +12,7 @@ export interface Ctx { world: World; props: Props; traffic: Traffic; crowd: Crow
 const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62, 1, .98], RO = [0, .35, .1, .05, .8, 1, .7, 1, 1, .8, .5, 1, 1, 0, .06]
 /** Fahrzeug des Spielers: Physik, Darstellung, Schaden und Beleuchtung */
 export class Car {
-  m: CarModel; view: CarView; phys: CarPhysics; dents: number[][] = []; light = 0; ind = 0; warn = false; blink = 0; private bt = 0; impact = 0; impactAt = new THREE.Vector3(); scrape = 0; brake = 0; private o = new THREE.Vector3(); box: Box; inside = false; hot = 0; box0 = { hl: 0, off: 0 }; indTick: boolean | null = null; onHit: (dv: number, what: string) => void = () => {}; private cool = 0; roll = 0; pitch = 0; beams: THREE.SpotLight[] = []; private av = new THREE.Vector3(); private pv = new THREE.Vector3()
+  m: CarModel; view: CarView; phys: CarPhysics; dents: number[][] = []; light = 0; ind = 0; warn = false; blink = 0; private bt = 0; impact = 0; impactAt = new THREE.Vector3(); scrape = 0; brake = 0; private o = new THREE.Vector3(); box: Box; inside = false; hot = 0; box0 = { hl: 0, off: 0 }; indTick: boolean | null = null; /** Reifen: 1 heil, darunter Luftverlust mit weniger Haftung */ reifen = 1; onHit: (dv: number, what: string) => void = () => {}; private cool = 0; roll = 0; pitch = 0; beams: THREE.SpotLight[] = []; private av = new THREE.Vector3(); private pv = new THREE.Vector3()
   constructor(public own: OwnedCar, scene: THREE.Object3D) {
     this.m = carModel(own); this.view = new CarView(byId(own.id), own.color, false); this.phys = new CarPhysics(this.m, this.view); scene.add(this.view.group); this.dents = own.dents.map(d => [...d]); this.view.dents(this.dents); this.phys.health = own.health; this.phys.fuel = own.fuel; this.phys.on = false; this.box = { x: 0, z: 0, yaw: 0, hl: this.view.L / 2, hw: this.view.W / 2 }; this.place(own.x, own.y, own.z, own.yaw)
   }
@@ -21,7 +21,7 @@ export class Car {
   /** Punkt neben der Fahrertür */
   doorPos(side = 1, d = .75): [number, number] { const y = this.yaw, w = this.view.W / 2 + d, l = -.1; return [this.x + Math.cos(y) * w * side + Math.sin(y) * l, this.z - Math.sin(y) * w * side + Math.cos(y) * l] }
   update(dt: number, inp: Input, c: Ctx) {
-    const env: Env = { wet: c.wet, ground: (x, z, y) => { const g = c.ground(x, z, y); return { y: g.y, mu: MU[g.surf] ?? .9, rough: RO[g.surf] ?? .2 } } }; const n = Math.max(1, Math.ceil(dt / .017)); this.impact = 0; this.scrape = 0; for (let i = 0; i < n; i++) { this.phys.step(dt / n, inp, env); this.collide(c) } this.cool -= dt
+    const env: Env = { wet: c.wet, ground: (x, z, y) => { const g = c.ground(x, z, y); const k = this.reifen; return { y: g.y, mu: (MU[g.surf] ?? .9) * (.52 + .48 * k), rough: (RO[g.surf] ?? .2) + (1 - k) * .9 } } }; const n = Math.max(1, Math.ceil(dt / .017)); this.impact = 0; this.scrape = 0; for (let i = 0; i < n; i++) { this.phys.step(dt / n, inp, env); this.collide(c) } this.cool -= dt
     this.av.copy(this.v).sub(this.pv).divideScalar(Math.max(dt, .001)); this.pv.copy(this.v); const y = this.yaw, al = this.av.x * Math.sin(y) + this.av.z * Math.cos(y), at = this.av.x * Math.cos(y) - this.av.z * Math.sin(y); this.pitch += (THREE.MathUtils.clamp(al / 10, -1, 1) - this.pitch) * Math.min(1, dt * 6); this.roll += (THREE.MathUtils.clamp(at / 10, -1, 1) - this.roll) * Math.min(1, dt * 6); this.brake = inp.brake > .05 && this.phys.forward > .4 || inp.brake > .05 && this.phys.gearName !== 'R' ? 1 : 0; this.sync(dt)
   }
   private hit(ct: { nx: number; nz: number; depth: number; x: number; z: number }, vx: number, vz: number, im: number, what: string, back?: (jx: number, jz: number, px: number, pz: number) => void, soft = 0) {
@@ -44,7 +44,7 @@ export class Car {
   attach(b: THREE.SpotLight[]) { this.beams = b; b.forEach((l, i) => { const s = i ? 1 : -1, p = this.m.body; l.position.set(s * p.W * .34, .66, this.view.L / 2 - .1); l.target.position.set(s * p.W * .4, -.9, this.view.L / 2 + 14); this.view.tilt.add(l, l.target) }) }
   detach(to: THREE.Object3D) { for (const l of this.beams) { l.intensity = 0; to.add(l, l.target) } this.beams = [] }
   store() { const o = this.own; o.x = this.x; o.y = this.y; o.z = this.z; o.yaw = this.yaw; o.fuel = this.phys.fuel; o.health = this.phys.health; o.dents = this.dents.map(d => d.map(v => Math.round(v * 1000) / 1000)); o.km += this.phys.distance / 1000; this.phys.distance = 0; return o }
-  repair() { this.dents = []; this.view.dents([]); this.phys.health = 1; this.store() }
+  repair() { this.dents = []; this.view.dents([]); this.phys.health = 1; this.reifen = 1; this.store() }
   dispose() { this.view.dispose() }
 }
 /** Rauch, Staub und Funken als Punktwolke */
