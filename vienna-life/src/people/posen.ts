@@ -57,6 +57,10 @@ export const HALT: Record<string, Haltung> = {
   armR(W, h) { const k = h / 1.75; arm(W, true, V(-.5, 1.2 * k, -.13), V(-.3, -.5, -1)); rot(W, 5, 5, 5, Z, .09) },
   /** Liegt ruhig am Rücken, Kopf nach -z, das Gesicht der anderen Person zugewandt; t in Sekunden für den Atem */
   liegtL(W, h, t) { liegt(W, h, t, 1) }, liegtR(W, h, t) { liegt(W, h, t, -1) },
+  /** Sitzt nah beieinander: ein Arm liegt auf der Lehne hinter der Person zur Linken, die Person selbst lehnt sich an */
+  lehneL(W) { const l = at(W, 7); arm(W, false, V(l.x + .38, l.y - .1, l.z - .17), V(.2, -.5, -1)); rot(W, 5, 5, 5, Z, -.08) },
+  lehneR(W) { const s = at(W, 16); arm(W, true, V(s.x - .38, s.y - .1, s.z - .17), V(-.2, -.5, -1)); rot(W, 5, 5, 5, Z, .08) },
+  anL(W) { rot(W, 2, 23, 2, Z, -.07); rot(W, 5, 5, 5, Z, -.2) }, anR(W) { rot(W, 2, 23, 2, Z, .07); rot(W, 5, 5, 5, Z, .2) },
   /** Hebt das Glas */
   prost(W, h, t) { const k = h / 1.75, s = at(W, 16); arm(W, true, V(-.1, s.y - .02 + Math.sin(t * 2) * .01, s.z + .4 * k), V(-1, -.7, 0)) },
   /** Winkt mit erhobener Hand; t in Sekunden */
