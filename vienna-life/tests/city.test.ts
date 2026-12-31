@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { leinwand } from './leinwand'
 import { siteDef, makeSite, SITES } from '../src/interior/sites'
 import { owner } from '../src/interior/houses'
 import { houseId, housePrice, lookOf, parseHouse, shopId, units } from '../src/game/houseid'
@@ -6,6 +7,7 @@ import { LEVELS, NOTFALL, cool, crime, fine, luft, migrate, stars } from '../src
 import { info, isOpen, hoursText } from '../src/game/places'
 import { CARS, applyNames, cleanName } from '../src/vehicles/data'
 import * as S from '../src/game/state'
+leinwand()
 /** Flutet den Boden ab dem Eingang und meldet jede nicht erreichbare Aktion */
 const reach = (id: string) => { const s = makeSite(siteDef(id)), bad: string[] = [], free = (x: number, z: number) => !s.coll.some(c => c.y1 > .35 && c.y0 < 1.6 && x > c.x0 - .28 && x < c.x1 + .28 && z > c.z0 - .28 && z < c.z1 + .28), m = s.marks.in; if (!free(m.x, m.z)) bad.push(id + ' Eingang'); const G = .2, seen = new Set<string>(), Q: [number, number][] = [[0, 0]], P: [number, number][] = []; while (Q.length) { const [i, j] = Q.pop()!, k = i + ',' + j, x = m.x + i * G, z = m.z + j * G; if (seen.has(k) || Math.abs(x) > 12 || z < -1 || z > 16 || !free(x, z)) continue; seen.add(k); P.push([x, z]); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) Q.push([i + a, j + b]) } for (const u of s.uses) if (!P.some(([x, z]) => Math.hypot(x - u.x, z - u.z) < u.r)) bad.push(`${id}: ${u.label}`); return { bad, s } }
 const key = (style: number, seed: number, F = 4) => ({ x: seed * 3.7 - 800, y: 171.3, z: 412.5 - seed, nx: Math.sin(seed), nz: Math.cos(seed), style, seed, F, H: F * 3.4 })

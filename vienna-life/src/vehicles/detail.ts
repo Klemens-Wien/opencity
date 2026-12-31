@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { CarModel } from './data'
-import { profile, section, type Kinds } from './body'
+import { profile, section, tuerNaht, type Kinds } from './body'
 /** Plastische Anbauteile (Grill, Leuchten, Leisten, Spiegel, Griffe, Wischer, Auspuff …), der Karosserieform folgend.
  *  Alles landet in derselben Geometrie wie die Karosserie: ein Zeichenaufruf, Beulen und Türen wirken mit.
  *  Attribut aD = Farbe (linear) + Art; Art 1 = Blech mit Zeichnung, Nachkomma .5 = gehört zur Tür. */
@@ -40,7 +40,7 @@ export function details(m: CarModel, lite = false) {
   const rows = (v: View, P: P2[], n: number, W: number, H: number, k: number, col: number, up = false, sg = 8, gap = 0) => { if (lite && n > 5) n = Math.ceil(n * .6); const ax = up ? 0 : 1, A = P.map(e => e[ax]), a = Math.min(...A), b = Math.max(...A); for (let i = 1; i <= n; i++) { const t = lerp(a, b, i / (n + 1)), r = span(P, t, ax as 0 | 1); if (!r) continue; if (gap && up && Math.abs(t) < gap) continue; for (const [a, b] of gap && !up ? [[r[0], -gap], [gap, r[1]]] : [r]) if (b - a > .01) strip(line(v, up ? [[t, a], [t, b]] : [[a, t], [b, t]], up ? Math.max(3, sg / 2) : sg), W, H, k, col) } }
   const trim = p.chrome ? K.chrome : K.plastic, tcol = p.chrome ? CHR : BLK
   // --- Seiten ---
-  const bl = (z: number) => q.belt(z) + .035, wt = (z: number) => q.top(z) - lerp(.075, .1, p.box ? 0 : 1) - (p.box ? .06 : 0), zA = p.zc - (p.zc - p.zr0) * .30, zE = van ? p.zr0 - .75 : lerp(p.zr1, p.zd, p.doors === 2 ? .62 : .5), zB = p.doors === 4 ? lerp(q.zf, q.zb, .53) : q.zb + p.R + .28, zD = q.zf - p.R - .16
+  const bl = (z: number) => q.belt(z) + .035, wt = (z: number) => q.top(z) - lerp(.075, .1, p.box ? 0 : 1) - (p.box ? .06 : 0), zA = p.zc - (p.zc - p.zr0) * .30, zE = van ? p.zr0 - .75 : lerp(p.zr1, p.zd, p.doors === 2 ? .62 : .5), zB = tuerNaht(p, q)[0], zD = q.zf - p.R - .16
   for (const s of [1, -1]) {
     for (const z of [q.zf, q.zb]) { const r = p.R * 1.16 + (p.clad ? .03 : .009), L: SP[] = [], lo = Math.max(q.bot(z + r), q.bot(z - r)) + .035; for (let i = 0; i <= 26; i++) { const a = lerp(-.35, Math.PI + .35, i / 26), y = p.R + Math.sin(a) * r; if (y > lo) L.push(sp('side', z + Math.cos(a) * r, y, s)) } strip(L, p.clad ? .062 : .02, p.clad ? .016 : .009, p.clad ? K.plastic : K.paint, p.clad ? 0x141618 : PAINT) }
     if (bus) continue

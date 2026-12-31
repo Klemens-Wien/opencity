@@ -39,6 +39,7 @@ export { X, Y, Z }
 /** Laufend errechnete Haltungen zu zweit und am Steuer. t zählt in Vierteln (Walzer) oder Sekunden. */
 export type Haltung = (W: Ws, h: number, t: number) => void
 const schritt = (W: Ws, t: number) => { const s = Math.sin(Math.PI * t / 3), v = Math.cos(Math.PI * t / 3), b = (t % 3 + 3) % 3, auf = b < 1 ? -.022 : .012 * Math.sin((b - 1) / 2 * Math.PI), L = at(W, 26), R = at(W, 30); shift(W, V(0, auf - .015, 0)); const l = Math.max(0, -v) * .05 * Math.abs(v), r = Math.max(0, v) * .05 * Math.abs(v); leg(W, false, V(L.x * .7, L.y + l, -.17 * s), V(.1, 0, 1)); leg(W, true, V(R.x * .7, R.y + r, .17 * s), V(-.1, 0, 1)); foot(W, false, FOOT); foot(W, true, FOOT) }
+const liegt = (W: Ws, h: number, t: number, s: number) => { const k = h / 1.75, a = Math.sin(t * 1.5) * .006; rot(W, 0, 31, 0, X, -Math.PI / 2); shift(W, V(0, .12 - at(W, 0).y, 0)); const p = at(W, 0), c = at(W, 7), d = at(W, 16); leg(W, false, V(p.x + .1, .1, p.z + .84 * k), V(.3, 1, 0)); leg(W, true, V(p.x - .1, .1, p.z + .84 * k), V(-.3, 1, 0)); arm(W, false, V(c.x + .1, .1, p.z + .06 * k), V(1, .1, .2)); arm(W, true, V(d.x - .1, .1, p.z + .06 * k), V(-1, .1, .2)); rot(W, 5, 5, 5, Z, -.62 * s); rot(W, 3, 23, 3, X, a) }
 /** Abstand der beiden Tanzenden */
 export const PAAR = .47
 export const HALT: Record<string, Haltung> = {
@@ -54,6 +55,10 @@ export const HALT: Record<string, Haltung> = {
   /** Ein Arm um die Person zur Linken bzw. zur Rechten, für Fotos */
   armL(W, h) { const k = h / 1.75; arm(W, false, V(.5, 1.2 * k, -.13), V(.3, -.5, -1)); rot(W, 5, 5, 5, Z, -.09) },
   armR(W, h) { const k = h / 1.75; arm(W, true, V(-.5, 1.2 * k, -.13), V(-.3, -.5, -1)); rot(W, 5, 5, 5, Z, .09) },
+  /** Liegt ruhig am Rücken, Kopf nach -z, das Gesicht der anderen Person zugewandt; t in Sekunden für den Atem */
+  liegtL(W, h, t) { liegt(W, h, t, 1) }, liegtR(W, h, t) { liegt(W, h, t, -1) },
+  /** Hebt das Glas */
+  prost(W, h, t) { const k = h / 1.75, s = at(W, 16); arm(W, true, V(-.1, s.y - .02 + Math.sin(t * 2) * .01, s.z + .4 * k), V(-1, -.7, 0)) },
   /** Winkt mit erhobener Hand; t in Sekunden */
   winkt(W, h, t) { const s = at(W, 16); arm(W, true, V(s.x - .22 + Math.sin(t * 9) * .09, h * 1.03, .16), V(-1, -.5, 0)) },
   lenkt(W, _h, t) { const s = at(W, 16), l = at(W, 7), d = Math.max(-.09, Math.min(.09, t * .12)); arm(W, false, V(.16, l.y - .24 - d, l.z + .43), V(.8, -1, 0)); arm(W, true, V(-.16, s.y - .24 + d, s.z + .43), V(-.8, -1, 0)) }

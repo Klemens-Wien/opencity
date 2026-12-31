@@ -8,9 +8,8 @@ import '../src/interior/houses'
 import '../src/interior/orte'
 import { PROPS, JOBS, BIZ } from '../src/game/state'
 import { CARS } from '../src/vehicles/data'
-// Zeichenfläche für Bilder und Tafeln: hier zählt nur die Begehbarkeit
-const ctx: any = new Proxy({}, { get: (_, k) => k === 'measureText' ? () => ({ width: 10 }) : k === 'getImageData' || k === 'createImageData' ? (_a: number, _b: number, w = 1, h = 1) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'canvas' ? {} : /^create/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
-(globalThis as any).document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => ctx, style: {} }) }
+import { leinwand } from './leinwand'
+leinwand()
 const g = new Graph()
 beforeAll(() => { let b = readFileSync('public/world/roads.bin') as Buffer; if (b[0] === 0x1f) b = gunzipSync(b) as Buffer; g.set(JSON.parse(b.toString())) })
 describe('Straßennetz', () => {

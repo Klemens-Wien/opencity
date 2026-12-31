@@ -12,6 +12,7 @@ export interface Ctx { world: World; props: Props; traffic: Traffic; crowd: Crow
 const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62, 1, .98], RO = [0, .35, .1, .05, .8, 1, .7, 1, 1, .8, .5, 1, 1, 0, .06]
 /** Fahrzeug des Spielers: Physik, Darstellung, Schaden und Beleuchtung */
 export class Car {
+  /** Gehört gerade zu einer Ausfahrt mit Chauffeur: einsteigen heißt hinten mitfahren */ gast: (() => void) | null = null
   m: CarModel; view: CarView; phys: CarPhysics; dents: number[][] = []; light = 0; ind = 0; warn = false; blink = 0; private bt = 0; impact = 0; impactAt = new THREE.Vector3(); impactN: [number, number] = [0, 0]; scrape = 0; brake = 0; private o = new THREE.Vector3(); box: Box; inside = false; hot = 0; box0 = { hl: 0, off: 0 }; indTick: boolean | null = null; /** Reifen: 1 heil, darunter Luftverlust mit weniger Haftung */ reifen = 1; onHit: (dv: number, what: string) => void = () => {}; private cool = 0; roll = 0; pitch = 0; beams: THREE.SpotLight[] = []; private av = new THREE.Vector3(); private pv = new THREE.Vector3()
   constructor(public own: OwnedCar, scene: THREE.Object3D) {
     this.m = carModel(own); this.view = new CarView(byId(own.id), own.color, false); this.phys = new CarPhysics(this.m, this.view); scene.add(this.view.group); this.dents = own.dents.map(d => [...d]); this.view.dents(this.dents); this.phys.health = own.health; this.phys.fuel = own.fuel; this.phys.on = false; this.box = { x: 0, z: 0, yaw: 0, hl: this.view.L / 2, hw: this.view.W / 2 }; this.place(own.x, own.y, own.z, own.yaw)

@@ -17,6 +17,8 @@ export function profile(p: BodyP) {
   const belt = (z: number) => Math.min(top(z) - p.crown, lerp(p.b0, p.b1, sat((p.zc - z) / (p.zc - p.zd))))
   return { top, w, bot, belt, zf, zb, f }
 }
+/** Fuge hinter der Vordertür und, bei gestreckten Wagen, die vor der hinteren Tür */
+export const tuerNaht = (p: BodyP, q: ReturnType<typeof profile>): [number, number?] => p.doors === 2 ? [q.zb + p.R + .28] : p.mitte ? [q.zf - p.R - .16 - 1.02, q.zb + p.R * .55 + 1.12] : [lerp(q.zf, q.zb, .53)]
 /** Arten der Anbauteile, siehe detail.ts */
 export type Kinds = Record<'paint' | 'plastic' | 'chrome' | 'head' | 'tail' | 'blink' | 'gloss', number>
 const NR = 15 // Punkte je Halbquerschnitt
@@ -65,11 +67,12 @@ export function paintKit(m: CarModel, S = 1024, deco: Deco = null): Kit {
   const zA = p.zc - (p.zc - p.zr0) * .30, zE = van ? p.zr0 - .75 : bus ? -p.L / 2 + .5 : lerp(p.zr1, p.zd, p.doors === 2 ? .62 : .5)
   if (!bus) {
     const P: [number, number][] = []; for (let i = 0; i <= 30; i++) { const z = lerp(zA, zE, i / 30), y = Math.max(bl(z) + .004, wt(z)); P.push([z, y]) } for (let i = 30; i >= 0; i--) { const z = lerp(zA, zE, i / 30); P.push([z, bl(z)]) } glass('side', P); trim('side', P, .016)
-    const zB = p.doors === 4 ? lerp(q.zf, q.zb, .53) : q.zb + p.R + .28, zD = q.zf - p.R - .16
+    const zB = tuerNaht(p, q)[0], zD = q.zf - p.R - .16
     if (!van && zB > zE) poly(C, 'side', [[zB - .035, bl(zB)], [zB + .035, bl(zB)], [zB + .02, wt(zB) + .02], [zB - .05, wt(zB) + .02]], BLK), poly(M, 'side', [[zB - .035, bl(zB)], [zB + .035, bl(zB)], [zB + .02, wt(zB) + .02], [zB - .05, wt(zB) + .02]], '#000')
     if (p.doors === 4 && !p.box) { const z = q.zb + .1; if (z > zE + .1) poly(C, 'side', [[z - .016, bl(z)], [z + .016, bl(z)], [z + .016, wt(z)], [z - .016, wt(z)]], BLK) }
     const s0 = q.bot(0) + .1, dl = (a: number, b: number, curve = 0): [number, number][] => [[a, bl(a) + (a > zA ? 0 : 0)], [a + curve * .3, lerp(bl(a), s0, .5)], [a - curve, s0 + .05], [a - curve - .08 * Math.sign(a - b), s0], [b + .06 * Math.sign(a - b), s0], [b, s0 + .1], [b, bl(b)]]
-    groove('side', dl(zD, zB)); if (p.doors === 4) { const z4 = Math.max(q.zb + p.R * .55, zE + .02); groove('side', [[zB, bl(zB)], [zB, s0], [q.zb + p.R + .2, s0], [q.zb + p.R + .06, s0 + .22], [z4, bl(z4) - .18], [z4, bl(z4)]]) } if (van) { groove('side', [[zB, s0], [zB, p.H - .22], [zB - 1.15, p.H - .22], [zB - 1.15, s0], [zB, s0]]); groove('side', [[zB - 1.15, 1.18], [-p.L / 2 + .1, 1.18]], .014) }
+    const zM = tuerNaht(p, q)[1] ?? zB; if (p.mitte) for (const z of [zM, (zM + zB) / 2]) { const d = z === zM ? .035 : .012; poly(C, 'side', [[z - d, bl(z)], [z + d, bl(z)], [z + d, wt(z) + .02], [z - d, wt(z) + .02]], BLK); poly(M, 'side', [[z - d, bl(z)], [z + d, bl(z)], [z + d, wt(z) + .02], [z - d, wt(z) + .02]], '#000') }
+    groove('side', dl(zD, zB)); if (p.doors === 4) { const z4 = Math.max(q.zb + p.R * .55, zE + .02); groove('side', [[zM, bl(zM)], [zM, s0], [q.zb + p.R + .2, s0], [q.zb + p.R + .06, s0 + .22], [z4, bl(z4) - .18], [z4, bl(z4)]]) } if (van) { groove('side', [[zB, s0], [zB, p.H - .22], [zB - 1.15, p.H - .22], [zB - 1.15, s0], [zB, s0]]); groove('side', [[zB - 1.15, 1.18], [-p.L / 2 + .1, 1.18]], .014) }
     for (const z of p.doors === 4 ? [zB + .2, Math.max(q.zb + p.R * .55, zE + .02) + .2] : [zB + .22]) { const y = bl(z) - .13; poly(C, 'side', rr(z, y, .2, .032, .014), p.chrome ? CHR : '#15161a'); poly(M, 'side', rr(z, y - .024, .21, .01, .004), '#0f0'); if (p.chrome) poly(M, 'side', rr(z, y, .2, .03, .014), chrome) }
     // Spiegelfuß, Schweller, Tankklappe
     groove('side', ell('side', q.zb - .05, bl(q.zb) - .14, .075, .075), .006); black('side', [[q.zf - p.R - .02, 0], [q.zf - p.R - .02, p.gc + .085], [q.zb + p.R + .02, p.gc + .085], [q.zb + p.R + .02, 0]]); if (p.clad) for (const z of [q.zf, q.zb]) poly(C, 'side', ell('side', z, p.R, p.R * 1.36, p.R * 1.33), '#16181a'); if (p.clad) black('side', [[q.f, 0], [q.f, p.gc + .17], [-q.f, p.gc + .17], [-q.f, 0]])
@@ -118,7 +121,7 @@ export function paintKit(m: CarModel, S = 1024, deco: Deco = null): Kit {
   if (deco === 'heer') { const r = (n: number) => { const s = Math.sin(n * 91.7) * 4375.5; return s - Math.floor(s) }; for (const v of ['side', 'top', 'front', 'rear'] as V[]) for (let i = 0; i < 26; i++) { const x = (r(i + 3) - .5) * (v === 'side' || v === 'top' ? p.L : w), y = v === 'top' ? (r(i + 77) - .5) * w : .6 + r(i + 77) * 2.3, P: [number, number][] = []; if (v === 'side' && x > p.zr0 - 1 && y > 1.6 || v === 'front' && y > 1.6) continue; for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, q = .3 + r(i * 9 + k) * .55; P.push([x + Math.cos(a) * q, y + Math.sin(a) * q * .7]) } poly(C, v, P, ['#2e3520', '#6a5c3c', '#20241a'][i % 3]) } poly(C, 'side', rr(p.zr0 - 1.5, 2.2, .42, .42, .02), '#e8e8e0'); poly(C, 'side', rr(p.zr0 - 1.5, 2.2, .3, .3, .02), '#a01820') }
   if (deco === 'rettung') { for (let i = 0; i < 22; i++) { const z = -q.f + i * p.L / 22; poly(C, 'side', [[z, .62], [z + .24, .62], [z + .24, .82], [z, .82]], i % 2 ? '#d8f000' : '#d81a1a') } poly(C, 'side', rr(-1, 1.45, .2, .6, .02), '#d81a1a'); poly(C, 'side', rr(-1, 1.45, .6, .2, .02), '#d81a1a') }
   const tx = (g: CanvasRenderingContext2D, srgb: boolean) => { const t = new THREE.CanvasTexture(g.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t }
-  const zD = q.zf - p.R - .16, zB = p.doors === 4 ? lerp(q.zf, q.zb, .53) : q.zb + p.R + .28
+  const zD = q.zf - p.R - .16, zB = tuerNaht(p, q)[0]
   return { ws: new THREE.Vector4(p.zc, q.belt(p.zc) + .02, p.zr0, p.W / 1.8), tC: tx(C, true), tM: tx(M, false), tL: tx(Lc, false), dims: new THREE.Vector4(p.L, Wm, Hm, p.W), wh: new THREE.Vector4(q.zf, q.zb, p.R, p.R * 1.16), door: new THREE.Vector4(zB, zD, q.bot(0) + .1, p.H - .06) }
 }
 export const DENTS = 8
