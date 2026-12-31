@@ -5,7 +5,9 @@ import { uniform, type Beruf } from '../people/uniform'
 import { turn, type Ped } from '../people/crowd'
 import { HEER, type Agent } from '../vehicles/traffic'
 import { PLACES, front, siteDef } from '../interior/sites'
-import { ding, geraete, laden, modell, treffer, verbinden, wirkung, type Ding } from './ausruestung'
+import { DINGE, ding, geraete, laden, modell, treffer, verbinden, weste, wirkung, type Ding } from './ausruestung'
+import { westeAn } from '../people/uniform'
+import { foto } from './vitrine'
 import { stars } from './wanted'
 import type { Police } from './police'
 import * as S from './state'
@@ -19,7 +21,7 @@ export class Kampf {
   constructor(private T: Tasks, private pol: Police) {
     const gm = new THREE.CylinderGeometry(.012, .012, 1, 5).rotateX(Math.PI / 2).translate(0, 0, .5), mt = new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }); for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(gm, mt.clone()); m.visible = false; m.frustumCulled = false; T.g.scene.add(m); this.lines.push({ m, t: 0 }) }
     this.flash = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xbff0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.flash.visible = false; T.g.scene.add(this.flash)
-    const h = document.getElementById('hud')!, mk = (id: string) => { const e = document.createElement('div'); e.id = id; h.append(e); return e }; this.hud = mk('wp'); this.xh = mk('xh'); this.red = mk('rd'); this.xh.innerHTML = '<i></i><i></i><i></i><i></i>'
+    const h = document.getElementById('hud')!, mk = (id: string) => { const e = document.createElement('div'); e.id = id; h.append(e); return e }; this.hud = mk('wp'); this.xh = mk('xh'); this.red = mk('rd'); this.leiste = document.createElement('div'); this.leiste.id = 'gl'; this.leiste.setAttribute('aria-label', 'Ausrüstung'); h.parentElement!.append(this.leiste); this.leiste.onpointerdown = e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); this.waehle(b.dataset.d!) }; this.xh.innerHTML = '<i></i><i></i><i></i><i></i>'
   }
   get v() { return this.T.st.inv }
   get hand(): Ding | null { return this.v.hand ? ding(this.v.hand) ?? null : null }
@@ -30,15 +32,32 @@ export class Kampf {
   }
   drop(f: Foe) { const i = this.foes.indexOf(f); if (i >= 0) { this.foes.splice(i, 1); f.a.dispose() } }
   alert(x: number, z: number, r: number) { for (const f of this.foes) if (f.st === 'wach' && Math.hypot(f.x - x, f.z - z) < r) { f.st = 'kampf'; f.t = 0 } }
+  private leiste: HTMLElement; private lS = ''; private lT = 0; private wAn: Actor | null = null; private traegt: { a: Actor; id: string; o: THREE.Group } | null = null
+  /** Gerät aus Leiste oder Inventar nehmen; das aktive wird weggesteckt */
+  waehle(id: string) { if (id === 'verband') { this.heal(); return } if (id === 'weste') { this.westeUm(); return } if (this.T.g.armed && this.v.hand === id) { this.draw(false); return } this.v.hand = id; this.draw(true) }
+  westeUm(an = !this.v.an) { const ok = weste(this.v, an); this.T.g.snd.click(); this.T.ui.toast(!ok ? 'Du hast keine Schutzweste. Es gibt sie beim Ausrüster Falkner.' : an ? `Schutzweste angelegt, Schutz ${Math.round(this.v.schutz)} %` : 'Schutzweste abgelegt', ok ? 'gut' : 'warn'); this.lT = 4 }
+  /** Weste und eingestecktes Gerät sichtbar am Körper */
+  private tragen(d: Ding | null) {
+    const g = this.T.g, me = g.me, an = !!this.v.an && this.v.schutz > 0; if (an !== !!this.wAn || this.wAn && this.wAn !== me) { if (this.wAn) westeAn(this.wAn, false); if (an) westeAn(me, true); this.wAn = an ? me : null }
+    const drin = !!g.site && !g.site.outdoor && !this.stand, id = !d && !drin && !g.busy && this.v.hand && this.v.n[this.v.hand] ? this.v.hand : ''; if ((this.traegt?.id ?? '') === id && (!this.traegt || this.traegt.a === me)) return; this.traegt?.o.removeFromParent(); this.traegt = null; if (!id) return
+    const o = modell(id), G = new THREE.Group(), a = me.a, lang = ding(id).art === 'lang', l = a.lods[0]; let bk = 9, hx = 0; const y = a.h * (lang ? .72 : .52); for (let i = 0; i < l.pos.length / 3; i++) if (Math.abs(l.pos[i * 3 + 1] - y) < .04 && Math.abs(l.pos[i * 3]) < .2) { bk = Math.min(bk, l.pos[i * 3 + 2]); hx = Math.max(hx, Math.abs(l.pos[i * 3])) }
+    if (lang) { o.rotation.set(0, Math.PI / 2, .0); o.position.set(-.1, 0, 0); const q = new THREE.Group(); q.add(o); q.rotation.z = -.82; q.position.set(.02, y, bk - .075); G.add(q) } else { o.rotation.x = Math.PI / 2 - .06; o.position.set(-hx - .022, y + (id === 'stab' ? .1 : .06), .01); G.add(o) }
+    G.applyMatrix4(new THREE.Matrix4().fromArray(a.inv, (lang ? 3 : 0) * 16)); me.bones[lang ? 3 : 0].add(G); this.traegt = { a: me, id, o: G }
+  }
+  /** Schnellleiste mit Bildern: sichtbar, solange etwas gezogen ist oder sich gerade etwas geändert hat */
+  private leisteZeigen(dt: number) {
+    const g = this.T.g, v = this.v, L = DINGE.filter(d => v.n[d.id] && (d.art !== 'hilfe' || d.id === 'verband')); this.lT = Math.max(0, this.lT - dt); const on = L.some(d => d.id !== 'verband') && g.playing && !this.T.ui.modal && !g.busy && (g.armed || this.lT > 0); const s = on ? L.map(d => d.id + v.n[d.id] + (d.mag ? v.mag[d.id] ?? 0 : '')).join() + v.hand + g.armed + v.an + Math.ceil(v.schutz) : ''; if (s === this.lS) return; this.lS = s; this.leiste.classList.toggle('on', on); if (!on) return
+    this.leiste.innerHTML = L.map(d => { const an = d.id === 'weste' ? !!v.an : g.armed && v.hand === d.id, u = foto(g.r, d.id); return `<button data-d="${d.id}" aria-pressed="${an}" aria-label="${d.name}">${u ? `<img src="${u}" alt="">` : ''}<span>${d.id === 'weste' ? v.an ? Math.ceil(v.schutz) + ' %' : 'abgelegt' : d.mag ? v.mag[d.id] ?? 0 : d.id === 'verband' ? '× ' + v.n[d.id] : ''}</span></button>` }).join('')
+  }
   /** Wegstecken oder ziehen */
-  draw(on: boolean) { const g = this.T.g, I = g.input; if (on && !this.hand) { const L = geraete(this.v); if (!L.length) { this.T.ui.toast('Du hast keine Ausrüstung. Händler: „Ausrüster Falkner“ auf der Karte.', 'warn'); return } this.v.hand = L[0].id } if (on && g.site && !g.site.outdoor && !this.stand) { this.T.ui.toast('Hier drinnen bleibt die Ausrüstung eingesteckt.', 'warn'); return } if (on && (g.ride || g.tr.ride)) return; if (on && g.car && !this.imAuto(this.hand)) { const d = geraete(this.v).find(q => this.imAuto(q)); if (!d) { this.T.ui.toast('Am Steuer geht nur ein handliches Gerät.', 'warn'); return } this.v.hand = d.id } g.armed = I.armed = on; I.mb = [false, false]; this.item = '-'; if (!on) { this.aim = false; g.me.take(null); g.me.hold.kind = 0; g.me.hold.aim = 0 } }
+  draw(on: boolean) { const g = this.T.g, I = g.input; if (on && !this.hand) { const L = geraete(this.v); if (!L.length) { this.T.ui.toast('Du hast keine Ausrüstung. Händler: „Ausrüster Falkner“ auf der Karte.', 'warn'); return } this.v.hand = L[0].id } if (on && g.site && !g.site.outdoor && !this.stand) { this.T.ui.toast('Hier drinnen bleibt die Ausrüstung eingesteckt.', 'warn'); return } if (on && (g.ride || g.tr.ride)) return; if (on && g.car && !this.imAuto(this.hand)) { const d = geraete(this.v).find(q => this.imAuto(q)); if (!d) { this.T.ui.toast('Am Steuer geht nur ein handliches Gerät.', 'warn'); return } this.v.hand = d.id } if (on !== !!g.armed) this.lT = 3; if (on && !I.touch) I.lock(); g.armed = I.armed = on; I.mb = [false, false]; this.item = '-'; if (!on) { this.aim = false; g.me.take(null); g.me.hold.kind = 0; g.me.hold.aim = 0 } }
   /** Am Steuer: alles außer Stab und Fernmodell */
   private imAuto(d: Ding | null) { return !!d && d.art !== 'hand' && d.id !== 'fern' }
   next() { const L = geraete(this.v).filter(d => !this.T.g.car || this.imAuto(d)); if (!L.length) { this.draw(true); return } const i = L.findIndex(d => d.id === this.v.hand); this.v.hand = L[(i + 1) % L.length].id; this.draw(true) }
   heal() { if (verbinden(this.v)) { this.T.g.snd.ok(); this.T.ui.toast('Verbandstasche benutzt: +50 Gesundheit', 'gut') } else this.T.ui.toast(this.v.hp >= 100 ? 'Du bist völlig gesund.' : 'Keine Verbandstasche dabei.', 'warn') }
   reload() { const d = this.hand; if (!d?.mag || this.rl > 0 || (this.v.mag[d.id] ?? 0) >= d.mag) return; if (this.v.zellen < 1) { this.T.ui.toast('Keine Ladungen mehr. Energiezellen gibt es beim Ausrüster.', 'warn'); this.rl = -1; return } this.rl = 1.3; this.T.g.snd.wrench() }
   /** Treffer auf die Spielfigur */
-  hurt(n: number) { const g = this.T.g; if (g.busy || !g.playing) return; this.safe = 0; this.hurtT = .5; g.rig.shake = Math.min(.8, g.rig.shake + .25); g.snd.burst(300, .12, .3); if (treffer(this.v, n) <= 0) this.ko() }
+  hurt(n: number) { const g = this.T.g; if (g.busy || !g.playing) return; this.safe = 0; this.hurtT = .5; g.rig.shake = Math.min(.8, g.rig.shake + .25); g.snd.burst(300, .12, .3); const w = !!this.v.an; if (treffer(this.v, n) <= 0) this.ko(); else if (w && !this.v.an) { this.T.ui.toast(this.v.n.weste ? 'Weste verbraucht. Im Inventar hast du noch eine.' : 'Deine Schutzweste ist verbraucht.', 'warn'); g.snd.hiss() } }
   private ko() { const g = this.T.g, s = this.T.st; this.draw(false); g.fade(async () => { for (const f of [...this.onKo]) f(); if (g.car) { const c = g.car; g.getOut(true); if (c.own.stolen) g.dropCar(c) } if (g.ride) { g.ride.stop(); g.ride = null } const c = Math.min(S.money(s), 420); S.pay(s, c, 'Notaufnahme', true); this.v.hp = 100; for (const f of [...this.foes]) this.drop(f); this.pol.clear(); g.sky.hour += 4; g.leaveSite(); const [x, z] = front(siteDef('spital'), 3); await g.fill(x, z, () => {}); g.p.x = x; g.p.z = z; g.p.y = g.gy(x, z, PLACES.spital.y + 1).y; g.traffic.agents.length = 0; g.crowd.peds.length = 0; g.rig.snap(); g.warm = true; g.save(); this.T.ui.place('Wieder auf den Beinen', `Die Rettung hat dich ins Spital gebracht. Kosten ${euro(c)}`) }) }
   private *targets(): Generator<Ziel> { for (const f of this.foes) if (f.st === 'kampf' || f.st === 'wach') yield { x: f.x, y: f.y, z: f.z, foe: f }; for (const c of this.pol.cops) yield { x: c.x, y: c.y, z: c.z, cop: c }; if (stars(this.T.st.wanted)) for (const a of this.T.g.traffic.agents) if (a.t === 10 && a.siren && a.hurt < .85) yield { x: a.x, y: a.y - .35, z: a.z, auto: a }; const h = this.pol.heli; if (h) yield { x: h.x, y: h.y + .4, z: h.z, heli: true }; const C = this.T.g.crowd; for (const p of C.peds) if (p.st !== 'down' && !C.child(p)) yield { x: p.x, y: p.y, z: p.z, ped: p } }
   private los(x: number, z: number, X: number, Z: number, y: number) { return this.T.g.world.ground.ray(x, z, X, Z, y + 1.3) > .97 }
@@ -80,7 +99,7 @@ export class Kampf {
     if (this.aim !== this.was) { if (this.aim) { this.rigWas = g.rig.walk; if (g.rig.walk === 0 && !g.car) g.rig.walk = 1 } else g.rig.walk = this.rigWas; this.was = this.aim } const zf = this.aim ? (d?.id === 'fern' ? .3 : .78) : 1; if (Math.abs(zf - this.zoom) > .003) { this.zoom += (zf - this.zoom) * Math.min(1, dt * 9); g.rig.base = g.set.fov * this.zoom } else if (this.zoom !== zf) { this.zoom = zf; g.rig.base = g.set.fov * zf }
     for (const l of this.lines) if (l.m.visible && (l.t -= dt) < 0) l.m.visible = false; this.flash.visible = this.flash.visible && this.cd > (this.hand?.cd ?? 0) - .04
     for (const f of [...this.foes]) this.think(f, dt); this.police(dt); for (let i = this.liegt.length - 1; i >= 0; i--) { const l = this.liegt[i]; l.a.update(dt); if ((l.t -= dt) < 0) { l.a.dispose(); this.liegt.splice(i, 1) } }
-    this.view(d, dt)
+    this.view(d, dt); this.tragen(d); this.leisteZeigen(dt)
   }
   private view(d: Ding | null, dt: number) { this.hurtT = Math.max(0, this.hurtT - dt); this.red.style.opacity = String(this.hurtT * 1.3 + (this.v.hp < 30 ? .22 : 0)); this.xh.classList.toggle('on', !!d && (this.aim || !!this.T.g.car && d.art !== 'hand')); const s = d ? `<b>${d.name}</b>${d.mag ? `<span class="num">${this.rl > 0 ? 'lädt' : this.v.mag[d.id] ?? 0}<small> / ${this.v.zellen}</small></span>` : ''}` : ''; if (s !== this.hudS) { this.hudS = s; this.hud.innerHTML = s; this.hud.classList.toggle('on', !!s) } }
   private think(f: Foe, dt: number) {

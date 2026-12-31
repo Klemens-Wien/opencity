@@ -6,7 +6,7 @@ import { CRIMES } from '../src/game/wanted'
 import { SITES } from '../src/interior/sites'
 import '../src/interior/orte'
 describe('Ausrüstung', () => {
-  it('Schutz fängt zwei Drittel ab und ist danach verbraucht', () => { const v = leer(); v.schutz = 20; treffer(v, 30); expect(v.schutz).toBeCloseTo(.2); expect(v.hp).toBeCloseTo(89.8); treffer(v, 500); expect(v.hp).toBe(0) })
+  it('Schutz fängt zwei Drittel ab und ist danach verbraucht', () => { const v = leer(); v.n.weste = 1; v.an = true; v.schutz = 20; treffer(v, 30); expect(v.schutz).toBeCloseTo(.2); expect(v.hp).toBeCloseTo(89.8); treffer(v, 500); expect(v.hp).toBe(0) })
   it('Laden nimmt höchstens den Vorrat', () => { const v = leer(); v.zellen = 5; const d = ding('impuls'); expect(laden(v, d)).toBe(5); expect(v.zellen).toBe(0); expect(v.mag.impuls).toBe(5); expect(laden(v, d)).toBe(0) })
   it('Verbandstasche heilt nur Verletzte', () => { const v = leer(); expect(verbinden(v)).toBe(false); v.hp = 30; expect(verbinden(v)).toBe(true); expect(v.hp).toBe(80); expect(verbinden(v)).toBe(false) })
   it('Wirkung nimmt mit der Entfernung ab', () => { for (const d of DINGE.filter(d => d.range > 5)) expect(wirkung(d, d.range)).toBeLessThan(wirkung(d, 1)) })

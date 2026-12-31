@@ -13,15 +13,19 @@ export const DINGE: Ding[] = [
   D('ladung', 'Energiezelle', 'hilfe', 60, 'Füllt alle Geräte wieder auf (60 Ladungen).'),
   D('verband', 'Verbandstasche', 'hilfe', 45, 'Stellt 50 Punkte Gesundheit her. Auch für Erste Hilfe an anderen.'),
   D('loescher', 'Feuerlöscher', 'hilfe', 70, 'Hilft bei kleinen Bränden in der Stadt.'),
-  D('weste', 'Schutzweste', 'schutz', 900, 'Fängt bis zu 100 Punkte ab, danach ist sie verbraucht.')
+  D('weste', 'Schutzweste', 'schutz', 900, 'Fängt zwei Drittel jedes Treffers ab, insgesamt 100 Punkte. Man sieht sie an deiner Figur.')
 ]
 export const ding = (id: string) => DINGE.find(d => d.id === id)!
-export interface Inventar { /** Stückzahl je Gegenstand */ n: Record<string, number>; /** Vorrat an Ladungen und eingelegte Ladungen */ zellen: number; mag: Record<string, number>; hand: string | null; hp: number; schutz: number }
+export interface Inventar { /** Stückzahl je Gegenstand */ n: Record<string, number>; /** Vorrat an Ladungen und eingelegte Ladungen */ zellen: number; mag: Record<string, number>; hand: string | null; hp: number; /** Restwert der getragenen Weste und ob sie angelegt ist */ schutz: number; an?: boolean }
 export const leer = (): Inventar => ({ n: { verband: 1 }, zellen: 40, mag: {}, hand: null, hp: 100, schutz: 0 })
 export const geraete = (v: Inventar) => DINGE.filter(d => (d.art === 'hand' || d.art === 'kurz' || d.art === 'lang') && v.n[d.id])
 /** Abstrakter Treffer: Entfernung mindert, Schutz fängt zwei Drittel ab */
 export const wirkung = (d: Ding, dist: number) => d.dmg * (d.art === 'hand' ? 1 : Math.max(.35, 1 - Math.max(0, dist / d.range - .4)))
-export function treffer(v: Inventar, a: number) { const s = Math.min(v.schutz, a * .66); v.schutz -= s; v.hp = Math.max(0, v.hp - (a - s)); return v.hp }
+export function treffer(v: Inventar, a: number) { const s = v.an ? Math.min(v.schutz, a * .66) : 0; v.schutz -= s; v.hp = Math.max(0, v.hp - (a - s)); if (v.an && v.schutz <= .01) { v.schutz = 0; v.n.weste = Math.max(0, (v.n.weste ?? 1) - 1); if (!v.n.weste) delete v.n.weste; v.an = false } return v.hp }
+/** Schutzweste an- oder ablegen; eine neue hat vollen Schutz */
+export function weste(v: Inventar, an: boolean) { if (!v.n.weste) { v.an = false; return false } if (an && v.schutz <= 0) v.schutz = 100; v.an = an; return true }
+/** Ältere Spielstände kannten nur den Schutzwert, nicht die Weste selbst */
+export function ordnen(v: Inventar) { if (v.schutz > 0 && !v.n.weste) { v.n.weste = 1; v.an = true } if (v.hand && !v.n[v.hand]) v.hand = null; v.hand ??= geraete(v)[0]?.id ?? null; return v }
 /** Nachladen: füllt aus dem Vorrat, liefert Zahl der neuen Ladungen */
 export function laden(v: Inventar, d: Ding) { const k = Math.min(d.mag - (v.mag[d.id] ?? 0), v.zellen); v.mag[d.id] = (v.mag[d.id] ?? 0) + k; v.zellen -= k; return k }
 export function verbinden(v: Inventar) { if (!v.n.verband || v.hp >= 100) return false; v.n.verband--; v.hp = Math.min(100, v.hp + 50); return true }
@@ -32,6 +36,9 @@ export function modell(id: string): THREE.Group {
   let nose = .3
   if (id === 'stab') { c(.014, .016, .46, dk, 0, .2); c(.02, .02, .15, md, 0, -.02); c(.0165, .0165, .02, gl, 0, .4); nose = .44 }
   else if (id === 'impuls') { b(.03, .105, .044, dk, 0, -.03, -.005, .22); b(.034, .046, .19, md, 0, .046, .055); b(.022, .02, .16, dk, 0, .017, .07); b(.036, .008, .11, gl, 0, .046, .06); c(.012, .015, .03, dk, .046, .16); nose = .18 }
+  else if (id === 'weste') { const w = std({ color: 0x1d2229, roughness: .85 }), p = std({ color: 0x2b323b, roughness: .9 }), t = (r0: number, r1: number, h: number, y: number) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 28, 1), w); o.scale.z = .62; o.position.y = y; G.add(o) }; t(.2, .19, .3, 0); t(.15, .2, .12, .2); for (const s of [-1, 1]) { b(.055, .16, .22, w, s * .12, .27, 0); b(.05, .02, .012, or, s * .12, .2, .125) } for (const x of [-.105, -.035, .035, .105]) b(.06, .11, .035, p, x, -.06, .125 - Math.abs(x) * .28); b(.2, .06, .02, p, 0, .09, .125); b(.09, .03, .01, gl, 0, .09, .137) }
+  else if (id === 'verband') { const r = std({ color: 0xc4231c, roughness: .7 }), w = std({ color: 0xf2f0ea, roughness: .7 }); b(.3, .2, .13, r, 0, 0, 0); b(.12, .036, .01, w, 0, 0, .068); b(.036, .12, .01, w, 0, 0, .068); b(.31, .012, .135, dk, 0, .06, 0); const h = new THREE.Mesh(new THREE.TorusGeometry(.05, .009, 8, 20, Math.PI), dk); h.position.y = .1; G.add(h) }
+  else if (id === 'ladung') for (const x of [-.06, 0, .06]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, .13, 20), md); o.position.set(x, 0, 0); G.add(o); const q = new THREE.Mesh(new THREE.CylinderGeometry(.0245, .0245, .05, 20), gl); q.position.set(x, .01, 0); G.add(q); const k = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .016, 14), dk); k.position.set(x, .073, 0); G.add(k) }
   else if (id === 'loescher') { const o = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .3, 6, 18), std({ color: 0xc01418, roughness: .35 })); o.position.set(0, -.2, .05); G.add(o); b(.03, .05, .14, dk, 0, .02, .04); c(.012, .02, .16, dk, 0, .2) }
   else {
     const m = id === 'horizont' ? ol : id === 'fern' ? ol : md, L = ({ kompakt: .3, breit: .5, horizont: .46, fern: .78 } as Record<string, number>)[id]; b(.03, .11, .045, dk, 0, -.035, 0, .25); b(.05, .075, .3, m, 0, .05, .06); b(.042, .05, id === 'kompakt' ? .14 : .2, m, 0, .035, id === 'kompakt' ? -.15 : -.19); b(.038, .11, .035, dk, 0, .015, id === 'kompakt' ? -.225 : -.29); b(.046, .055, L * .5, dk, 0, .045, .2 + L * .25); c(.013, .013, L, dk, .055, .2 + L / 2); c(.021, .021, .06, md, .055, .2 + L); b(.053, .007, .16, id === 'breit' ? or : gl, 0, .062, .08)

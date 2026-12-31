@@ -8,15 +8,25 @@ export function gesicht(b: ArrayBuffer, o: number, h: { eye: number[][]; v: numb
 }
 /** f = Lidschluss, Kiefer, Lächeln, Brauen; b = Blick seitlich, Blick nach oben (rad) */
 export const GESICHT_V = /* glsl */`
-uniform highp sampler2D tG; uniform vec4 uE[2]; varying vec2 vG;
-vec3 gesicht(vec3 p,vec4 f,vec2 b){ ivec2 i=ivec2((gl_VertexID%256)*4,gl_VertexID/256); vec4 a=texelFetch(tG,i,0),j=texelFetch(tG,i+ivec2(1,0),0); vG=vec2(step(.5,a.w),j.w);
+uniform highp sampler2D tG; uniform vec4 uE[2]; uniform float uSch; varying vec2 vG; varying vec3 vFp,vEp;
+/** Gepflegtes Gesicht: größere Augen, schmalere Nase und Kinnlinie, vollere Lippen. Alles weich auslaufend, uSch = Stärke */
+vec3 schoen(vec3 p,float lip){ vec3 M=(uE[0].xyz+uE[1].xyz)*.5,q=p-M; vFp=q; vEp=p-(q.x*(uE[0].x-M.x)>0.?uE[0].xyz:uE[1].xyz); if(uSch<.01||q.z<-.09) return p; vec3 o=p; for(int i=0;i<2;i++){ vec3 d=p-uE[i].xyz; o+=d*vec3(.1,.13,.05)*exp(-dot(d,d)/.00042)*uSch; }
+ float n=exp(-(q.x*q.x/.0003+(q.y+.03)*(q.y+.03)/.0005))*smoothstep(-.01,.012,q.z),k=smoothstep(-.03,-.095,q.y)*smoothstep(-.17,-.115,q.y); o.x-=q.x*(n*.17+k*.085)*uSch; o.y+=k*.003*uSch; o.z+=lip*.0022*uSch; o.y+=(q.y+.069)*lip*.16*uSch; return o; }
+vec3 gesicht(vec3 p0,vec4 f,vec2 b){ ivec2 i=ivec2((gl_VertexID%256)*4,gl_VertexID/256); vec4 a=texelFetch(tG,i,0),j=texelFetch(tG,i+ivec2(1,0),0); vG=vec2(step(.5,a.w),j.w); vec3 p=schoen(p0,j.w);
  if(a.w>.5){ vec3 c=a.w>1.5?uE[1].xyz:uE[0].xyz,d=p-c; float cx=cos(b.x),sx=sin(b.x),cy=cos(-b.y),sy=sin(-b.y); d=vec3(d.x,d.y*cy-d.z*sy,d.y*sy+d.z*cy); d=vec3(d.x*cx+d.z*sx,d.y,d.z*cx-d.x*sx); return c+d; }
  return p+a.xyz*clamp(f.x-b.y*.5*step(f.x,.6),-.12,1.)+j.xyz*f.y+texelFetch(tG,i+ivec2(2,0),0).xyz*f.z+texelFetch(tG,i+ivec2(3,0),0).xyz*f.w; }`
-const VARY = 'varying vec2 vG; float hK=0.,hS=0.;\n'
-const MASKE = /* glsl */`{ vec3 q=diffuseColor.rgb; float w=smoothstep(1.,1.5,q.r/max(q.b,.004)); hK=(ZONE>2.5?smoothstep(.015,.11,q.r)*mix(.35,1.,w):smoothstep(.1,.24,q.r)*smoothstep(1.35,1.9,q.r/max(q.b,.004))*smoothstep(1.12,1.35,q.r/max(q.g,.004)))*(1.-vG.x); if(vG.x>.5) diffuseColor.rgb*=.92; diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.95,.95),vG.y*hK*.5); }`
+const VARY = 'varying vec2 vG; varying vec3 vFp,vEp; uniform float uSch; uniform vec3 uLip; float hK=0.,hS=0.,hF=0.;\n'
+const MASKE = /* glsl */`{ vec3 q=diffuseColor.rgb; float w=smoothstep(1.,1.5,q.r/max(q.b,.004)); hK=(ZONE>2.5?smoothstep(.015,.11,q.r)*mix(.35,1.,w):smoothstep(.1,.24,q.r)*smoothstep(1.35,1.9,q.r/max(q.b,.004))*smoothstep(1.12,1.35,q.r/max(q.g,.004)))*(1.-vG.x); if(vG.x>.5) diffuseColor.rgb*=mix(.92,1.1,uSch); diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.95,.95),vG.y*hK*.5);
+ hF=uSch*step(vFp.x,5.)*step(-.02,vFp.z);
+#ifdef USE_MAP
+ if(uSch>.01&&hK>.01){ float ae=dot(vEp.xy*vec2(.62,1.),vEp.xy*vec2(.62,1.)),nah=exp(-ae/.00007)*hF,gl=hK*(1.-nah)*(1.-vG.y)*uSch; vec3 w1=texture2D(map,vMapUv,2.2).rgb,w2=texture2D(map,vMapUv,4.4).rgb; float sch=exp(-(vEp.x*vEp.x/.00035+(vEp.y+.0135)*(vEp.y+.0135)/.00005))*hF; diffuseColor.rgb=mix(diffuseColor.rgb,w1,gl*.72); diffuseColor.rgb=mix(diffuseColor.rgb,w2*1.06,max(sch*.6,gl*.18)*hK); diffuseColor.rgb*=mix(vec3(1.),vec3(1.09,1.045,1.03),hK*uSch);
+  float ro=exp(-(pow(abs(vFp.x)-.043,2.)/.00022+pow(vFp.y+.04,2.)/.00018))*hF; diffuseColor.rgb*=mix(vec3(1.),vec3(1.05,.8,.8),ro*.55*hK); }
+ if(hF>.01){ float l=dot(diffuseColor.rgb,vec3(.3,.59,.11)),lp=smoothstep(.35,.8,vG.y)*(1.-vG.x)*smoothstep(-.05,-.056,vFp.y); diffuseColor.rgb=mix(diffuseColor.rgb,uLip*(l*2.1+.06),lp*.62*hF); float li=length(vEp.xy*vec2(.5,1.)),st=smoothstep(.0035,.0058,li)*(1.-smoothstep(.0068,.0098,li))*smoothstep(-.001,.004,vEp.y)*(1.-vG.x); diffuseColor.rgb*=1.-st*.5*hF; }
+#endif
+ }`
 const RAUH = /* glsl */`
 #ifdef USE_NORMALMAP
-{ hS=max(0.,texture2D(normalMap,vNormalMapUv).a-.09); float rS=clamp(.95-hS*.75,.36,.95),rH=clamp(.66-hS*.42,.34,.7); roughnessFactor=mix(rS,rH,hK); roughnessFactor=mix(roughnessFactor,.36,vG.y*.7); roughnessFactor=mix(roughnessFactor,.09,step(.5,vG.x)); }
+{ hS=max(0.,texture2D(normalMap,vNormalMapUv).a-.09); float rS=clamp(.95-hS*.75,.36,.95),rH=clamp(.66-hS*.42,.34,.7); roughnessFactor=mix(rS,rH,hK); roughnessFactor=mix(roughnessFactor,.36,vG.y*.7); if(ZONE>2.5) roughnessFactor=mix(roughnessFactor,.56,uSch*(1.-hK)*.6); roughnessFactor=mix(roughnessFactor,.09,step(.5,vG.x)); }
 #endif`
 /** Feinstruktur nur dort, wo ein Bildpunkt kleiner als etwa ein Millimeter ist */
 const FEIN = /* glsl */`{ vec3 q=vRp; float w=length(fwidth(q)),k=(1.-smoothstep(.0005,.0016,w))*(1.-vG.x); if(k>.01){ float hp=(un(q*1100.)*.6+un(q*2300.)*.4)*.00009,hw=(sin(q.x*2600.+q.z*2600.)*sin(q.y*2600.)*.5+un(q*420.)*.9)*.00016; vec3 P=-vViewPosition,sx=dFdx(P),sy=dFdy(P),r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec2 d=mix(ZONE>2.5?vec2(0.):vec2(dFdx(hw),dFdy(hw)),vec2(dFdx(hp),dFdy(hp)),hK)*k; normal=normalize(abs(dt)*normal-sign(dt)*(d.x*r1+d.y*r2)); } }`
@@ -25,8 +35,10 @@ const LICHT = /* glsl */`{ float nv=saturate(dot(normal,normalize(vViewPosition)
  float nl=dot(normal,directionalLights[0].direction); reflectedLight.directDiffuse*=mix(vec3(1.),vec3(1.2,.97,.9),hK*(1.-smoothstep(.0,.6,nl)));
 #endif
  reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.07,.985,.95),hK)*(1.+r*mix(.45,.3,hK)); if(vG.x>.5) reflectedLight.indirectDiffuse*=.88; }`
+/** Bei gepflegter Haut wirkt die grobe Struktur der Normalenkarte schwächer */
+const NORM = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*(1.-.55*uSch*hK);')
 /** In den Fragmentshader einsetzen; zone ist der Ausdruck für die Körperzone */
-export const haut = (f: string, zone: string, fein: boolean, faerben: string) => { const Z = (t: string) => t.replace(/ZONE/g, zone); return f.replace('#include <common>', '#include <common>\n' + VARY).replace('#include <map_fragment>', '#include <map_fragment>\n' + Z(MASKE) + faerben).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + RAUH).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (fein ? Z(FEIN) : '')).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LICHT) }
+export const haut = (f: string, zone: string, fein: boolean, faerben: string) => { const Z = (t: string) => t.replace(/ZONE/g, zone); return f.replace('#include <common>', '#include <common>\n' + VARY).replace('#include <map_fragment>', '#include <map_fragment>\n' + Z(MASKE) + faerben).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + Z(RAUH)).replace('#include <normal_fragment_maps>', NORM + '\n' + (fein ? Z(FEIN) : '')).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LICHT) }
 /** Mimik einer Einzelfigur: blinzelt, schaut, spricht und lächelt von selbst */
 export class Mimik {
   f = new THREE.Vector4(); b = new THREE.Vector2(); /** Dauerhaftes Lächeln 0..1 */ laune = .12; /** Wie lange noch gesprochen wird */ rede = 0; /** Überraschung */ staunen = 0; /** Sekunden ohne Blinzeln, etwa fürs Foto */ wach = 0; /** Blickziel in Weltkoordinaten */ ziel: THREE.Vector3 | null = null; kopf = new THREE.Vector2()
@@ -39,3 +51,6 @@ export class Mimik {
   }
 }
 const V = new THREE.Vector3()
+/** Lippenfarbe und Stärke des Gesichtsschliffs je Modell */
+const LIPPE = ['#b8434a', '#c25a5e', '#a83248', '#c06a62', '#b04a58']
+export const pflege = (name: string, w: boolean, kind: boolean) => { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 997; return { uSch: { value: w && !kind ? 1 : 0 }, uLip: { value: new THREE.Color(LIPPE[h % LIPPE.length]) } } }

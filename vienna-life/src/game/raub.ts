@@ -42,7 +42,7 @@ export function setupRaub(T: Tasks) {
     if (vorsprung > 0 && (vorsprung -= dt) <= 0 && melde) { pol().report(melde); melde = null }
     if (T.st.wanted > 0) war = true; else if (war) { war = false; if (T.loot > 0) { ui.place('Entkommen', `${euro(T.loot)} Beute gehören jetzt dir`); g.snd.done(); T.loot = 0 } }
     if (lauf) { const L = lauf; if (!g.site || g.site.id !== L.D.id) { ende('raus'); return } const d = Math.hypot(g.p.x - L.x, g.p.z - L.z), da = d < 4.6; if (da) L.t += dt; L.alarm -= dt; ui.setObjective('Überfall: ' + L.D.name, da ? 'Beute einsammeln oder rechtzeitig hinaus' : 'Hinaus, bevor der Alarm losgeht'); ui.extra(`Beute ${euro(ertrag(L.b, L.t, L.glueck))} · Alarm in ${Math.max(0, Math.ceil(L.alarm))} s`); if (L.alarm < 6 && Math.floor(L.alarm * 2) !== Math.floor((L.alarm + dt) * 2)) g.snd.tone(880, .07, .07, 'square'); if (L.alarm <= 0) ende('alarm'); return }
-    if ((tick -= dt) < 0) { tick = .15; g.near2 = darf() && wer() ? { label: 'Überfallen', cb: () => void los() } : null; if (clips.length && !g.site) ducken(false) }
+    if ((tick -= dt) < 0) { tick = .15; g.near2 = darf() && wer() ? { label: 'Überfallen', cb: () => void los() } : g.nah2.reduce((a, f) => a ?? f(), null as typeof g.near2); if (clips.length && !g.site) ducken(false) }
   } }); void SITES; void front
   return { los, get lauf() { return lauf }, wagen }
 }

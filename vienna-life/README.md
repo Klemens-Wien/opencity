@@ -15,7 +15,11 @@ npm run build    # fertige Fassung nach dist/
 - **Häuser nach amtlichen Daten:** Für jedes Haus in Wien gelten der echte Grundriss, die vermessene Traufenhöhe (getrennt nach Trakten), die gezählten Geschoße, Bauzeit und Haustyp der Stadt Wien sowie die Dachfarbe aus dem Luftbild. Daraus ergibt sich der Fassadenstil. Farbe und Schmuck der einzelnen Fassade sind frei gestaltet, weil es dafür keine offenen Daten gibt.
 - **Stadtführer:** Wer zu Fuß vor einem Haus steht, sieht Adresse, Baujahr, Geschoße, Hausnamen und Architekt.
 - **Menschen:** Gesichter mit Mimik, Blinzeln und Blickkontakt; beim Reden bewegt sich der Mund. Die Spielfigur sitzt sichtbar am Steuer.
-- **Dating:** Profile entdecken, schreiben, elf Orte für Verabredungen, Geschenke, Fotoalbum, Hand in Hand durch die Stadt, Antrag, Hochzeit und gemeinsames Wohnen. Alle 18 Personen sind erfunden und erwachsen.
+- **Dating:** Profile entdecken, schreiben, sechzehn Orte für Verabredungen, Geschenke, Fotoalbum, Hand in Hand durch die Stadt, Antrag, Hochzeit und gemeinsames Wohnen. Alle 18 Personen sind erfunden und erwachsen.
+- **Immobilien-Imperium:** jedes Haus der Stadt mit echter Adresse kaufen, Miete und Nutzung festlegen, renovieren lassen oder selbst mithelfen, verkaufen. Eigener Bauträger mit Trupps, Aufträgen und Neubauten, dazu Beteiligungen. Baustellen stehen mit Gerüst, Schild und Arbeitern in der Stadt.
+- **Weitere Geschäfte:** Veranstaltungen, Auktionshaus mit Bietgefecht, Weingut mit Heurigem.
+- **Stadtleben:** Fiakerfahrt durch die Innenstadt, Christkindlmarkt und Eisbahn oder Filmfest am Rathausplatz, Würstelstände, Straßenmusik, Tauben, Litfaßsäulen.
+- **Radio und Stimmen:** fünf Sender mit eigener Musik, Moderation und Nachrichten, die zum Spielstand passen; rund 1.650 eingesprochene Sätze. Auf der eigenen Claude-Seite lassen sich zusätzlich Spotify und eine Claude-Stimme nutzen.
 - **Walzerabend:** Tanzspiel im Festsaal des Rathauses zum Donauwalzer, allein oder zu zweit.
 - **Begehbar:** Wohnungen, Penthouse, Einfamilienhäuser, Villen mit Garten und Pool, sieben Autohäuser, drei Banken, Supermarkt, Einkaufsgalerie, Möbelhaus, Boutique, Café, Restaurant, Heuriger, Naschmarkt, Hotel, Klinik, Polizei, zwei Bahnhofshallen, Büro, Maklerbüro, Werkstatt, Depot, Baustelle, Tankstellen. Läden haben Öffnungszeiten.
 - **Häuser und Läden:** Fast jedes Wohnhaus und die Geschäfte mit Auslage kann man betreten. Man läutet an, schaut sich die Wohnung an und kann sie kaufen. Die Räume entstehen beim Betreten nach festen Regeln und sehen beim nächsten Besuch gleich aus.
@@ -97,6 +101,8 @@ Keines enthält Wien. Three.js/WebGL2 ist auf jedem Rechner sofort spielbar und 
 - `src/air`: Flugmechanik, Flugzeugmodelle, Linienverkehr, Flughafenplan, Fallschirm, Stadtlichter
 - `src/fun`: Fahrgeschäfte, Achterbahnen, Bungee, Motorboote, Baukran
 - `src/people`: Figuren, Kleidung, Uniformen, Posen, Passant:innen
+- `src/game/stadtleben.ts`, `src/world/tiere.ts`: Fiaker, Märkte, Musik und Tiere; `src/game/imperium.ts`, `gewerbe.ts`: Wirtschaftslogik ohne Oberfläche
+- `src/game/funk.ts`, `stimme.ts`, `konnektor.ts`: Radio, Sprachausgabe, Verbindungen der Claude-Seite; Aufnahmen in `public/ton1`
 - `src/story`: Aufträge, Szenen, Entscheidungen
 - `src/game`: Spielablauf, Berufe, Ausrüstung (`ausruestung.ts`, `kampf.ts`), Einsatzkräfte (`einsatz.ts`), Aktionen in Gebäuden, Spielstand, Oberfläche
 
@@ -107,7 +113,7 @@ Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Öffnung
 - **Keine echten Automarken.** Für Namen, Logos und geschützte Formen liegen keine Nutzungsrechte vor. Die Marken im Spiel sind erfunden. Eigene Namen kann man unter „Fahrzeuge“ eintragen, sie bleiben im Browser gespeichert.
 - **Grafik:** Kein Unreal-Niveau. Globale Beleuchtung ist über Himmelslicht und Umgebungsverdeckung angenähert, Spiegelungen über Umgebungskarten statt Raytracing.
 - **Gebäude:** Umriss, Höhe und Lage folgen den Geodaten, die Fassaden sind erzeugt und keine Kopien der echten Häuser. Innenräume sind frei entworfen, auch die der Sehenswürdigkeiten und des Flughafens. Etwa 99 % der Gebäude über 50 m² haben eine benutzbare Tür (Stichprobe). Viele Räume entstehen nach denselben Regeln und ähneln sich.
-- **Figuren:** Kleidung, Farben und Accessoires sind wählbar, Gesichter nur aus festen Vorlagen. Es gibt keine Sprachausgabe.
+- **Figuren:** Kleidung, Farben und Accessoires sind wählbar, Gesichter nur aus festen Vorlagen. Gesprochen werden feste Sätze; Texte mit Namen und Zahlen liest die Stimme des Geräts.
 - **Umland:** Jenseits des Kartenrands ist die Landschaft erfunden. Reisen als Fluggast überspringen den Aufenthalt am Ziel.
 - **Prater:** Die Fahrgeschäfte stehen auf Flächen des echten Praters, sind aber eigene Entwürfe und keine Nachbauten.
 - **Bildrate:** Bisher nur mit Softwarerendern geprüft. Werte auf echten Grafikkarten fehlen noch. Die Spiellogik braucht dabei etwa 1–3 ms je Bild.
@@ -133,5 +139,7 @@ Der Code steht unter MIT. Für Daten und Modelle gelten eigene Bedingungen:
 - Figuren: Microsoft Rocketbox, MIT
 - Vorführwagen: „Car Concept“, Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, **CC BY 4.0**, nach einem CC0-Modell von Unity Fan; Logos und Kennzeichen entfernt
 - Schriften: Federo, Instrument Sans, OFL 1.1
+- Musik: eigene Stücke und eigene Einspielungen gemeinfreier Werke (Strauss, Beethoven, „O du lieber Augustin“), gerendert mit FluidSynth und Fluid (R3) General MIDI von Frank Wen (**MIT**), siehe `tools/ton/musik.py`
+- Stimmen: computererzeugt mit Piper (das Programm steht unter GPL 3 und wird nicht mitgeliefert), Modelle nach den Aufnahmen „Thorsten“ und „Kerstin“ (**CC0**), siehe `tools/stimmen.mjs` und `tools/ton/sprecher.py`
 - Bibliotheken: three (MIT), postprocessing (Zlib), n8ao (CC0), earcut (ISC)
 - Klänge und Texturen werden im Projekt selbst erzeugt.
