@@ -36,6 +36,28 @@ export const POSES: Record<string, (W: Ws, h: number) => void> = {
   regeln(W) { const s = at(W, 16), t = at(W, 7); arm(W, true, V(s.x - .62, s.y - .02, .06), V(0, -1, -.4)); arm(W, false, V(t.x + .1, t.y + .05, .56), V(1, -.6, 0)) }
 }
 export { X, Y, Z }
+/** Laufend errechnete Haltungen zu zweit und am Steuer. t zählt in Vierteln (Walzer) oder Sekunden. */
+export type Haltung = (W: Ws, h: number, t: number) => void
+const schritt = (W: Ws, t: number) => { const s = Math.sin(Math.PI * t / 3), v = Math.cos(Math.PI * t / 3), b = (t % 3 + 3) % 3, auf = b < 1 ? -.022 : .012 * Math.sin((b - 1) / 2 * Math.PI), L = at(W, 26), R = at(W, 30); shift(W, V(0, auf - .015, 0)); const l = Math.max(0, -v) * .05 * Math.abs(v), r = Math.max(0, v) * .05 * Math.abs(v); leg(W, false, V(L.x * .7, L.y + l, -.17 * s), V(.1, 0, 1)); leg(W, true, V(R.x * .7, R.y + r, .17 * s), V(-.1, 0, 1)); foot(W, false, FOOT); foot(W, true, FOOT) }
+/** Abstand der beiden Tanzenden */
+export const PAAR = .47
+export const HALT: Record<string, Haltung> = {
+  fuehrt(W, h, t) { const k = h / 1.8; schritt(W, t); rot(W, 1, 23, 1, X, -.03); arm(W, false, V(.6, 1.42 * k, PAAR / 2), V(.2, -1, -.2)); arm(W, true, V(-.17, 1.22 * k, PAAR + .1), V(-1, -.15, .1)) },
+  folgt(W, h, t) { const k = h / 1.7; schritt(W, t); rot(W, 1, 23, 1, X, -.09); rot(W, 5, 5, 5, Y, .22); arm(W, true, V(-.6, 1.38 * k, PAAR / 2), V(-.2, -1, -.2)); arm(W, false, V(.21, 1.36 * k, PAAR - .13), V(1, -.3, 0)) },
+  umarmt(W, h, t) { const k = h / 1.75, a = Math.sin(t * 1.3) * .012; rot(W, 1, 23, 1, X, .07 + a * .4); rot(W, 5, 5, 5, X, .12); rot(W, 5, 5, 5, Z, -.14); arm(W, false, V(-.04, 1.36 * k, .43), V(1, -.2, .2)); arm(W, true, V(.05, 1.14 * k, .42), V(-1, -.2, .2)) },
+  handL(W, h) { const k = h / 1.75; arm(W, false, V(.34, .84 * k, .06), V(.4, 0, -1)) },
+  handR(W, h) { const k = h / 1.75; arm(W, true, V(-.34, .84 * k, .06), V(-.4, 0, -1)) },
+  /** Kniet mit dem Ring in der Hand */
+  antrag(W, h) { const k = h / 1.75, L = at(W, 26); shift(W, V(0, .5 * k - at(W, 0).y, 0)); leg(W, false, V(L.x + .05, L.y, .34), V(.15, .3, 1)); leg(W, true, V(-.12, .09, -.4), V(-.1, -.6, 1)); foot(W, false, FOOT); foot(W, true, V(0, -.75, .5)); rot(W, 5, 5, 5, X, -.3); arm(W, true, V(-.05, .98 * k, .46), V(-1, -.7, 0)); arm(W, false, V(.09, .93 * k, .43), V(1, -.7, 0)) },
+  /** Hände vor dem Körper, einander gehalten */
+  haelt(W, h) { const k = h / 1.75; arm(W, false, V(.13, 1.02 * k, .37), V(1, -.6, -.3)); arm(W, true, V(-.13, 1.02 * k, .37), V(-1, -.6, -.3)) },
+  /** Ein Arm um die Person zur Linken bzw. zur Rechten, für Fotos */
+  armL(W, h) { const k = h / 1.75; arm(W, false, V(.5, 1.2 * k, -.13), V(.3, -.5, -1)); rot(W, 5, 5, 5, Z, -.09) },
+  armR(W, h) { const k = h / 1.75; arm(W, true, V(-.5, 1.2 * k, -.13), V(-.3, -.5, -1)); rot(W, 5, 5, 5, Z, .09) },
+  /** Winkt mit erhobener Hand; t in Sekunden */
+  winkt(W, h, t) { const s = at(W, 16); arm(W, true, V(s.x - .22 + Math.sin(t * 9) * .09, h * 1.03, .16), V(-1, -.5, 0)) },
+  lenkt(W, _h, t) { const s = at(W, 16), l = at(W, 7), d = Math.max(-.09, Math.min(.09, t * .12)); arm(W, false, V(.16, l.y - .24 - d, l.z + .43), V(.8, -1, 0)); arm(W, true, V(-.16, s.y - .24 + d, s.z + .43), V(-.8, -1, 0)) }
+}
 /** Zielhaltung als Überlagerung: Hände an die Ausrüstung, Oberkörper leicht eingedreht. pitch > 0 zeigt nach oben. Liefert die Lage der rechten Hand. */
 export function aimPose(W: Ws, kind: 1 | 2, pitch: number, low: number) {
   const P = -Math.max(-1.1, Math.min(1.1, pitch)) * (1 - low) + low * .72, Q = new THREE.Quaternion().setFromAxisAngle(X, P); if (kind === 2) { rot(W, 2, 23, 2, Y, -.42); rot(W, 4, 5, 4, Y, .4) } rot(W, 3, 23, 3, X, P * .22); const s = at(W, 16), t = at(W, 7), o = V((s.x + t.x) / 2, (s.y + t.y) / 2, (s.z + t.z) / 2)

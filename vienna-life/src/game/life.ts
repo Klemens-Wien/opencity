@@ -19,7 +19,7 @@ const MENU: Record<string, Item[]> = {
 }
 const STALL: Item[] = [['Ein Kilo Marillen', 5.9, .25, .04], ['Bergkäse im Papier', 7.4, .3, .01], ['Paprika und Safran', 8.5, 0, 0], ['Falafel im Fladenbrot', 6.5, .5, .03], ['Lachsbrötchen', 7.9, .42, .03], ['Bauernbrot', 4.8, .3, .01], ['Oliven und Schafkäse', 6.2, .28, .01], ['Strauß Pfingstrosen', 12, 0, .02]]
 export function setupLife(T: Tasks) {
-  const g = T.g, A = g.acts, ui = () => T.ui, take = (i: Item) => { if (!S.pay(T.st, i[1], i[0], true)) { T.ui.toast('Dafür reicht dein Geld nicht.', 'warn'); return false } T.st.food = Math.min(1, T.st.food + i[2]); T.st.energy = Math.min(1, T.st.energy + i[3]); g.snd.cash(); T.ui.toast(i[0], 'gut'); return true }
+  const g = T.g, A = g.acts, ui = () => T.ui, take = (i: Item) => { if (!S.pay(T.st, i[1], i[0], true)) { T.ui.toast('Dafür reicht dein Geld nicht.', 'warn'); return false } T.st.food = Math.min(1, T.st.food + i[2]); T.st.energy = Math.min(1, T.st.energy + i[3]); g.snd.cash(); T.ui.toast(i[0], 'gut'); T.ui.dating?.gekauft(i[0]); return true }
   const buy = async (k: string) => { const L = MENU[k], i = await ui().ask(ORT[k], 'Was darf es sein?', L.map(q => ({ t: q[0], s: euro(q[1]), off: S.money(T.st) < q[1] }))); if (i >= 0) take(L[i]) }
   for (const k in MENU) A[k] = () => void buy(k)
   A.market = async n => { const L = [STALL[n], STALL[(n + 3) % 8]], i = await ui().ask('Marktstand', pick(['Kosten Sie ruhig!', 'Heute ganz frisch gekommen.', 'Für Sie einen guten Preis.']), L.map(q => ({ t: q[0], s: euro(q[1]) }))); if (i >= 0) take(L[i]) }

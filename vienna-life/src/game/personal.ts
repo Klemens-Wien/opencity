@@ -62,6 +62,6 @@ export function setupPersonal(T: Tasks, F: FahrtApi) {
   } }); void siteDef
   // Kochen lassen statt selbst bezahlen
   const eat = A.eat; A.eat = (a, u, s) => { const k = S.pers(T.st, 'koch'); if (!k || !s || !S.hasHome(T.st, s.id)) return eat(a, u, s); g.fade(() => { g.sky.hour += .5; rest(.08, .6); T.say(k.n, pick(['Bitte sehr, frisch vom Herd!', 'Heute gibt es Tafelspitz. Mahlzeit!', 'Ich habe Ihnen etwas Gutes gekocht.'])) }) }
-  void F; return { seite, einstellen, weg, get figuren() { return FG }, get wache() { return wache } }
+  void F; return { seite, einstellen, weg, platz, get figuren() { return FG }, get wache() { return wache } }
 }
 export type HausApi = ReturnType<typeof setupPersonal>
