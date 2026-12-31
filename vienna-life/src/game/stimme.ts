@@ -7,7 +7,7 @@ export type StimmArt = 'studio' | 'claude' | 'geraet' | 'aus'
 export class Stimme {
   art: StimmArt = 'studio'; private I: Record<string, [number, number]> | null = null; private B: ArrayBuffer | null = null; private lauf: Promise<void> | null = null; private nr = 0; private src: AudioBufferSourceNode[] = []
   constructor(private s: Sound) {}
-  lade() { return this.lauf ??= roh('ton1/stimmen2.bin').then(b => { const n = new DataView(b).getUint32(0, true); this.I = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); this.B = b.slice(4 + n) }).catch(() => { this.I = {} }) }
+  lade() { return this.lauf ??= roh('ton1/stimmen3.bin').then(b => { const n = new DataView(b).getUint32(0, true); this.I = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); this.B = b.slice(4 + n) }).catch(() => { this.I = {} }) }
   hat(t: string, g: Lage) { return !!this.I?.[g + kennung(t)] }
   /** Ein Satz als Klang */
   async satz(t: string, g: Lage): Promise<AudioBuffer | null> { await this.lade(); const q = this.I?.[g + kennung(t)]; if (!q || !this.B || !this.s.c) return null; try { return await this.s.c.decodeAudioData(this.B.slice(q[0], q[0] + q[1])) } catch { return null } }

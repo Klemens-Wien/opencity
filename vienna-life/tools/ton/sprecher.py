@@ -26,12 +26,13 @@ def teil(L):
         z = f'{ZW}/{k}.mp3'
         if os.path.exists(z): continue
         best = (-1, None); txt = norm(t)
-        for n, (st, sp) in enumerate(((8, 1.04), (14, .98), (12, 1.0), (16, .94))):
-            c = so.GenerationConfig(); c.sid = AUS[g]; c.num_steps = st; c.speed = sp; c.extra = {'lang': 'de'}; w = v.generate(txt, c); a = np.array(w.samples, 'f4'); sr = w.sample_rate
+        for n, (st, sp) in enumerate(((8, .74), (12, .68), (14, .72), (16, .64))):
+            c = so.GenerationConfig(); c.sid = AUS[g]; c.num_steps = st; c.speed = 1.04 if g == 'a' else sp; c.extra = {'lang': 'de'}; w = v.generate(txt, c); a = np.array(w.samples, 'f4'); sr = w.sample_rate
             if r is None: best = (1, a); break
             q = r.create_stream(); q.accept_waveform(sr, np.concatenate([np.zeros(sr // 4, 'f4'), a, np.zeros(sr // 2, 'f4')])); r.decode_stream(q); m = difflib.SequenceMatcher(None, glatt(txt), glatt(q.result.text)).ratio()
+            e = np.flatnonzero(np.abs(a) > .012); hast = len(txt) > 14 and len(e) and len(txt) * sr / (e[-1] - e[0] + 1) > 20; m -= .1 * bool(hast)  # gehetzt klingt nicht nach Mensch
             if m > best[0]: best = (m, a)
-            if m > .86 or re.search(r'\d', txt) and m > .7 or len(txt) < 14 and n: break
+            if m > .86 and not hast or re.search(r'\d', txt) and m > .7 or len(txt) < 14 and n or n == 2 and m > .84: break
         m, a = best
         if m < .75: schlecht.append((round(m, 2), t))
         e = np.flatnonzero(np.abs(a) > .012); a = a[max(0, e[0] - 900):e[-1] + 2600] if len(e) else a[:800]; a = a / max(.05, np.abs(a).max()) * .82; p = np.sqrt((a * a).mean()); a = np.tanh(a * min(2.2, .15 / max(p, .01))) * .9; n = min(700, len(a) // 4); a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n)

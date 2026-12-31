@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { kennung, klang, lage, saetze, stumm } from '../src/game/satz'
 import { NACHRICHT, SENDER, VERKEHR, WERBUNG, WETTER } from '../src/game/radiotexte'
 import { STATIONS } from '../src/game/audio'
-const b = readFileSync('public/ton1/stimmen2.bin'), n = b.readUInt32LE(0), I = JSON.parse(b.subarray(4, 4 + n).toString()) as Record<string, [number, number]>
+const b = readFileSync('public/ton1/stimmen3.bin'), n = b.readUInt32LE(0), I = JSON.parse(b.subarray(4, 4 + n).toString()) as Record<string, [number, number]>
 const fehlt = (g: string, t: string) => saetze(t).filter(s => !I[g + kennung(s)])
 describe('Stimmen und Radio', () => {
   it('zerlegt Texte in Sätze', () => { expect(saetze('Nächste Station: Karlsplatz. Umsteigen zu U2 und U4.')).toEqual(['Nächste Station:', 'Karlsplatz.', 'Umsteigen zu U2 und U4.']); expect(saetze('Er kostet 2.600 Euro. Na gut!')).toHaveLength(2) })
