@@ -12,6 +12,11 @@ npm run build    # fertige Fassung nach dist/
 ## Was es gibt
 
 - **Stadt:** 32 × 23 km im Maßstab 1:1, vom Lainzer Tiergarten und ganz Hietzing über den Wienerwald, die Innenstadt, Simmering, Schwechat und die Lobau bis hinter den Flughafen Wien-Schwechat. Gebäude, Straßen, Gleise, Grün und Wasser stammen aus Overture Maps/OpenStreetMap, das Gelände aus Höhendaten. Eigens modelliert sind u. a. Stephansdom, Hofburg, Staatsoper, Rathaus, Parlament, Karlskirche, Schönbrunn, Belvedere, Riesenrad und Donauturm.
+- **Häuser nach amtlichen Daten:** Für jedes Haus in Wien gelten der echte Grundriss, die vermessene Traufenhöhe (getrennt nach Trakten), die gezählten Geschoße, Bauzeit und Haustyp der Stadt Wien sowie die Dachfarbe aus dem Luftbild. Daraus ergibt sich der Fassadenstil. Farbe und Schmuck der einzelnen Fassade sind frei gestaltet, weil es dafür keine offenen Daten gibt.
+- **Stadtführer:** Wer zu Fuß vor einem Haus steht, sieht Adresse, Baujahr, Geschoße, Hausnamen und Architekt.
+- **Menschen:** Gesichter mit Mimik, Blinzeln und Blickkontakt; beim Reden bewegt sich der Mund. Die Spielfigur sitzt sichtbar am Steuer.
+- **Dating:** Profile entdecken, schreiben, elf Orte für Verabredungen, Geschenke, Fotoalbum, Hand in Hand durch die Stadt, Antrag, Hochzeit und gemeinsames Wohnen. Alle 18 Personen sind erfunden und erwachsen.
+- **Walzerabend:** Tanzspiel im Festsaal des Rathauses zum Donauwalzer, allein oder zu zweit.
 - **Begehbar:** Wohnungen, Penthouse, Einfamilienhäuser, Villen mit Garten und Pool, sieben Autohäuser, drei Banken, Supermarkt, Einkaufsgalerie, Möbelhaus, Boutique, Café, Restaurant, Heuriger, Naschmarkt, Hotel, Klinik, Polizei, zwei Bahnhofshallen, Büro, Maklerbüro, Werkstatt, Depot, Baustelle, Tankstellen. Läden haben Öffnungszeiten.
 - **Häuser und Läden:** Fast jedes Wohnhaus und die Geschäfte mit Auslage kann man betreten. Man läutet an, schaut sich die Wohnung an und kann sie kaufen. Die Räume entstehen beim Betreten nach festen Regeln und sehen beim nächsten Besuch gleich aus.
 - **Luxus:** Kristallhaus und Arena Supersport sind freistehende Autohäuser aus Glas; durch die Auslagen aller Autohäuser und Luxusgeschäfte sieht man in den echten Raum und geht ohne Überblendung hinein. Dazu kommen Couture, Lederwaren, Juwelier, Parfümerie und Herrenschneider, das Grand Hotel Kaiserstern mit Dachsuite und das Skyline Resort mit Wassershow und Dachpool. Käufe erhöhen den Stil. Alle Marken und Häuser sind erfunden.
@@ -123,6 +128,7 @@ Noch nicht umgesetzt, in dieser Reihenfolge geplant:
 Der Code steht unter MIT. Für Daten und Modelle gelten eigene Bedingungen:
 
 - Karten: © OpenStreetMap contributors, Overture Maps Foundation, **ODbL 1.0** (gilt auch für `public/world`)
+- Häuser: Gebäudeinformation, Gebäudetypen und Baukörpermodell der **Stadt Wien – data.wien.gv.at, CC BY 4.0**; Dachfarben aus dem Orthofoto von **basemap.at, CC BY 4.0** (bearbeitet: je Haus zu einem Farbwert gemittelt)
 - Gelände: Terrain Tiles (Mapzen, AWS Open Data) mit den dort genannten Quellen
 - Figuren: Microsoft Rocketbox, MIT
 - Vorführwagen: „Car Concept“, Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, **CC BY 4.0**, nach einem CC0-Modell von Unity Fan; Logos und Kennzeichen entfernt

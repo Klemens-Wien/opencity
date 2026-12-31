@@ -14,6 +14,7 @@ for g in pickle.load(open(f'{GEO}/cov.pkl','rb')):
 bld,lms=pickle.load(open(f'{GEO}/buildings.pkl','rb'))
 for b in bld:
     c=(128,70,54) if b['old'] and b['seed']&3 else (104,92,88) if b['old'] else (140,92,72) if b['s']==10 else (150,148,144); k=.85+b['seed']/255*.3
+    if isinstance(b.get('rc'),list): c,k=b['rc'],.98      # echte Dachfarbe
     d.polygon(t(b['g'].exterior),fill=tuple(int(v*k) for v in c))
     for r in b['g'].interiors: d.polygon(t(r),fill=(112,112,104))
 # höchstens 4096 px je Seite

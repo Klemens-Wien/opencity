@@ -45,7 +45,7 @@ const palOf = ['old', 'old', 'old', 'old', 'old', 'new', 'gem', 'new', 'new', 'm
 const isOld = (s: number) => s <= 4 || s === 13
 const hash = (n: number) => { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); return ((n ^ (n >>> 15)) >>> 0) / 4294967296 }
 interface Ring { x: number[]; z: number[]; f: number[] }
-interface Bld { s: number; seed: number; F: number; kind: number; /** Art des Hauses ohne Geschäft, 10 bis 15 */ art: number; nshop: number; H: number; y0: number; mn: number; rc: number; sl: number; rings: Ring[]; roof: number[][] }
+interface Bld { s: number; seed: number; F: number; kind: number; /** Art des Hauses ohne Geschäft, 10 bis 15 */ art: number; nshop: number; H: number; y0: number; mn: number; /** Wandfarbe und Dachfarbe aus der Karte (565, 0 = unbekannt) */ wc: number; rc: number; /** Wandstoff | Dachdeckung << 4 */ mat: number; sl: number; rings: Ring[]; roof: number[][] }
 class Rd {
   o = 0
   constructor(public d: DataView, public x0: number, public z0: number) {}
@@ -54,11 +54,17 @@ class Rd {
   px() { this.o += 2; return this.d.getInt16(this.o - 2, true) / Q }
   ring(): Ring { const n = this.u16(), x = [], z = []; for (let i = 0; i < n; i++) { x.push(this.px()); z.push(this.px()) } return { x, z, f: [] } }
 }
+const rgb565 = (v: number): RGB => [(v >> 11) * 255 / 31, (v >> 5 & 63) * 255 / 63, (v & 31) * 255 / 31]
+/** Dach aus echter Farbe und Deckung: [Layer, Tönung]; die Textur gibt im Shader nur noch die Struktur vor */
+function dach(c: RGB, stoff: number, flach: boolean): [number, RGB] {
+  const [R, G, B] = c, l = stoff === 1 ? 0 : stoff === 3 ? 2 : stoff === 2 || stoff === 6 ? 3 : stoff === 7 ? 4 : stoff === 8 ? 1 : flach ? (Math.max(R, G, B) < 90 ? 4 : 3) : G > R + 12 ? 2 : R > B + 22 ? 0 : R + G + B < 330 ? 1 : 3
+  return [ROOF0 + l, c.map(v => 255 * (v / 255) ** 1.1) as RGB]
+}
 function readBld(r: Rd): Bld {
-  const s = r.u8(), seed = r.u8(), F = r.u8(), k = r.u8(), H = r.u16() / 20, y0 = r.u16() / 50 + 100, mn = r.u16() / 20, rc = r.u8(), sl = r.u8() / 10, nr = r.u8(), rings: Ring[] = [], roof: number[][] = []
+  const s = r.u8(), seed = r.u8(), F = r.u8(), k = r.u8(), H = r.u16() / 20, y0 = r.u16() / 50 + 100, mn = r.u16() / 20, wc = r.u16(), rc = r.u16(), mat = r.u8(), sl = r.u8() / 10, nr = r.u8(), rings: Ring[] = [], roof: number[][] = []
   for (let i = 0; i < nr; i++) { const g = r.ring(); for (let j = 0; j < g.x.length; j++) g.f.push(r.u8()); rings.push(g) }
-  for (let n = r.u8(); n > 0; n--) { const m = r.u8(), f = []; for (let j = 0; j < m; j++) f.push(r.px(), r.px(), r.u8() / 20); roof.push(f) }
-  return { s, seed, F, kind: k >> 4 ? k & 15 : 0, art: k >> 4 ? 0 : k & 15, nshop: k >> 4, H, y0, mn, rc, sl, rings, roof }
+  for (let n = r.u8(); n > 0; n--) { const k = r.u8(), m = k & 127, f = [], hs = k & 128 ? 2.5 : 20; /* Bit 7: hoher Turmhelm, grober Maßstab */ for (let j = 0; j < m; j++) f.push(r.px(), r.px(), r.u8() / hs); roof.push(f) }
+  return { s, seed, F, kind: k >> 4 ? k & 15 : 0, art: k >> 4 ? 0 : k & 15, nshop: k >> 4, H, y0, mn, wc, rc, mat, sl, rings, roof }
 }
 /** Zuordnung Stil -> [EG, 1.OG(a/b), Regelgeschoß, Dachgeschoß, Achsbreite] */
 const ST: Record<number, [number, number, number, number, number, number]> = {
@@ -72,7 +78,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
   const ax0 = b.rings[0].x[0] + x0, az0 = b.rings[0].z[0] + z0; let flug = false
   if (ax0 > 13250 && ax0 < 15300 && az0 > 9000 && az0 < 10700) { let A = 0; const R = b.rings[0], n = R.x.length; for (let i = 0, j = n - 1; i < n; j = i++) A += (R.x[j] - R.x[i]) * (R.z[j] + R.z[i]) / 2; A = Math.abs(A); flug = b.s === 9 || b.s === 12 || b.s === 11 && A > 1400; if ((b.s === 10 || b.s === 5) && A < 1400 && b.H < 8) { b.s = 11; b.roof = [] } if (flug && n === 4 && b.H < 9.5 && A < 190) { if (b.mn > 2) b.H = 6.4; else if (A < 60) { b.H = 3.2; const cx = (R.x[0] + R.x[1] + R.x[2] + R.x[3]) / 4, cz = (R.z[0] + R.z[1] + R.z[2] + R.z[3]) / 4; for (let i = 0; i < 4; i++) { const l = Math.hypot(R.x[i] - cx, R.z[i] - cz) || 1; R.x[i] = cx + (R.x[i] - cx) / l * .7; R.z[i] = cz + (R.z[i] - cz) / l * .7 } } } }
   const pal = PAL[palOf[b.s]], col = pal[Math.floor(hash(b.seed * 7919 + b.F) * pal.length)], old = isOld(b.s), st = ST[b.s]
-  const r = hash(b.seed * 31 + 5), [cr, cg, cb] = col.map(v => Math.min(255, v * (.93 + .12 * r))) as RGB
+  const stoff = b.mat & 15, r = hash(b.seed * 31 + 5), [cr, cg, cb] = b.wc ? rgb565(b.wc) : stoff === 1 ? [186 + 20 * r, 122 + 14 * r, 96 + 10 * r] as RGB : stoff === 5 ? [176 + 20 * r, 136 + 16 * r, 100 + 12 * r] as RGB : col.map(v => Math.min(255, v * (.93 + .12 * r))) as RGB
   const lift = Math.min(b.sl * .5, 1.4), yb = b.y0 + b.mn, y1 = b.y0 + lift + b.H, solid = b.mn < 2.2
   const gh = b.F > 1 || old ? Math.min(old ? 4.6 : b.s === 8 ? 4.4 : (b.H / b.F), b.H) : b.H
   const base = b.mn > .5 ? yb : b.y0 + lift
@@ -142,16 +148,15 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
   }
   // Dach
   const rs = hash(b.seed * 17 + 3); let rl = ROOF0 + (b.s === 2 && rs < .12 ? 2 : old ? (rs < .52 ? 0 : rs < .8 ? 1 : 3) : b.s === 10 || b.s === 6 || b.s === 5 ? (rs < .62 ? 0 : 1) : b.s === 12 ? 1 : 3)
-  let tint: RGB = [255, 255, 255]
-  if (b.rc) { const v = b.rc - 1, R = Math.floor(v / 36) * 43 + 21, G = Math.floor(v / 6) % 6 * 43 + 21, B = v % 6 * 43 + 21; rl = ROOF0 + (G > R + 15 ? 2 : R > G + 45 ? 0 : R + G + B < 260 ? 1 : 3); tint = [255, 255, 255] }
-  const sh = 200 + 55 * hash(b.seed + 41); tint = [sh, sh, sh]
+  const sh = 200 + 55 * hash(b.seed + 41), echt = b.rc ? rgb565(b.rc) : null; let tint: RGB = [sh, sh, sh], rk = 0
+  if (echt) { [rl, tint] = dach(echt, b.mat >> 4, !b.roof.length); rk = 3 } else if (b.mat >> 4) rl = ROOF0 + ([0, 0, 3, 2, 3, 3, 3, 4, 1][b.mat >> 4] ?? 3)
   if (b.roof.length) {
     const R0 = b.rings
     for (const f of b.roof) {
       const n = f.length / 3; let ax = 0, ay = 0, az = 0
       for (let i = 0; i < n; i++) { const j = (i + 1) % n, x1 = f[i * 3], z1 = f[i * 3 + 1], h1 = f[i * 3 + 2], x2 = f[j * 3], z2 = f[j * 3 + 1], h2 = f[j * 3 + 2]; ax += (h1 - h2) * (z1 + z2); ay += (z1 - z2) * (x1 + x2); az += (x1 - x2) * (h1 + h2) }
       const q = Math.hypot(ax, ay, az) || 1; ax /= q; ay /= q; az /= q; if (ay < 0) { ax = -ax; ay = -ay; az = -az }
-      const flat = ay > .985, hl = Math.hypot(ax, az) || 1, ux = flat ? 1 : -az / hl, uz = flat ? 0 : ax / hl, l = flat && (old || b.s <= 8) ? ROOF0 + 3 : rl, d = D(l), v0 = m.v, fl: number[] = []
+      const flat = ay > .985, hl = Math.hypot(ax, az) || 1, ux = flat ? 1 : -az / hl, uz = flat ? 0 : ax / hl, l = flat && (old || b.s <= 8) ? ROOF0 + 3 : rl, d = D(l, l === rl ? rk : 0), v0 = m.v, fl: number[] = []
       for (let i = 0; i < n; i++) { const x = f[i * 3], z = f[i * 3 + 1], h = f[i * 3 + 2]; fl.push(x, z); m.vert(x, y1 + h + .1, z, ax, ay, az, (x * ux + z * uz) / 2.5, flat ? z / 2.5 : h / Math.max(.2, Math.sqrt(1 - ay * ay)) / 2.5, ...d, ...tint) }
       const t = earcut(fl); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; if (tops) topTri(f[A * 3], f[A * 3 + 1], y1 + f[A * 3 + 2], f[B * 3], f[B * 3 + 1], y1 + f[B * 3 + 2], f[C * 3], f[C * 3 + 1], y1 + f[C * 3 + 2]); const s = (fl[B * 2] - fl[A * 2]) * (fl[C * 2 + 1] - fl[A * 2 + 1]) - (fl[B * 2 + 1] - fl[A * 2 + 1]) * (fl[C * 2] - fl[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
       // Giebelwände
@@ -169,7 +174,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
     }
   } else {
     const P: number[] = [], ho: number[] = []; b.rings.forEach((g, i) => { if (i) ho.push(P.length / 2); g.x.forEach((x, k) => P.push(x, g.z[k])) })
-    const lip = b.s === 12 || b.s === 15 ? 0 : .35, v0 = m.v, d = D(b.s === 15 ? L.green : b.s === 12 ? ROOF0 + 3 : ROOF0 + 4); for (let i = 0; i < P.length; i += 2) m.vert(P[i], y1 - lip, P[i + 1], 0, 1, 0, P[i] / 4, P[i + 1] / 4, ...d, ...tint)
+    const lip = b.s === 12 || b.s === 15 ? 0 : .35, v0 = m.v, d = D(b.s === 15 ? L.green : b.s === 12 ? ROOF0 + 3 : echt ? rl : ROOF0 + 4, b.s === 15 ? 0 : rk); for (let i = 0; i < P.length; i += 2) m.vert(P[i], y1 - lip, P[i + 1], 0, 1, 0, P[i] / 4, P[i + 1] / 4, ...d, ...tint)
     const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; if (tops && b.mn < 2.6) topTri(P[A * 2], P[A * 2 + 1], y1 - lip, P[B * 2], P[B * 2 + 1], y1 - lip, P[C * 2], P[C * 2 + 1], y1 - lip); const s = (P[B * 2] - P[A * 2]) * (P[C * 2 + 1] - P[A * 2 + 1]) - (P[B * 2 + 1] - P[A * 2 + 1]) * (P[C * 2] - P[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
     if (lip && lod === 0) for (const g of b.rings) for (let i = 0; i < g.x.length; i++) { const j = (i + 1) % g.x.length, w = Math.hypot(g.x[j] - g.x[i], g.z[j] - g.z[i]) || 1; quad(g.x[j], g.z[j], g.x[i], g.z[i], y1 - lip, y1, -(g.z[j] - g.z[i]) / w, (g.x[j] - g.x[i]) / w, 0, w / 3, 0, .1, L.blind, 0) }
     // Frei schwebende Dachteile (Kolonnaden, Flugdächer) bekommen Säulen

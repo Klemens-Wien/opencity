@@ -91,7 +91,7 @@ precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNig
 vec4 tx=texture(tA,vec3(vF,vD.x)); fN=texture(tN,vec3(vF,vD.x)); fNg=normalize(vWN); float fl=step(.985,abs(fNg.y));
 fT=fl>.5?vec3(1,0,0):normalize(vec3(-fNg.z,0.,fNg.x)); fB=cross(fT,fNg); fGlass=vD.x>33.5?0.:smoothstep(.35,.65,fN.b); fEm=vec3(0.);
 vec3 alb=mix(tx.rgb,tx.rgb*vCol,tx.a);
-float dirt=fbm(vWP.xz*.35+vWP.y*.22+vD.y); alb*=mix(1.,.80+.30*dirt,step(vD.x,33.5)*.8); if(vD.x>20.5&&vD.x<23.5) alb=max(alb,vec3(.035,.03,.028));
+if(vD.x>33.5&&vD.z>2.5){ int dl=int(vD.x+.5)-34; vec3 dm=dl==0?vec3(.169,.029,.012):dl==1?vec3(.027,.021,.019):dl==2?vec3(.09,.243,.175):dl==3?vec3(.151,.157,.166):vec3(.184,.179,.16); vec3 rt=tx.rgb/dm; alb=vCol*.8*clamp(mix(vec3(dot(rt,vec3(.4,.4,.2))),rt,.35),.25,2.2); } float dirt=fbm(vWP.xz*.35+vWP.y*.22+vD.y); alb*=mix(1.,.80+.30*dirt,step(vD.x,33.5)*.8); if(vD.x>20.5&&vD.x<23.5) alb=max(alb,vec3(.035,.03,.028));
 vec3 V=normalize(vWP-cameraPosition); float dist=length(vWP-cameraPosition);
 if(fGlass>.02 && vD.x<33.5){
   vec2 cell=floor(vF); float sd=h21(cell+vD.y*3.7+floor(vWP.xz*.02)); float shop=vD.z>1.5?1.:0.;

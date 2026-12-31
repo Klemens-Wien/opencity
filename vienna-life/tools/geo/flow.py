@@ -13,10 +13,10 @@ for k,L in M['regions'].items():
         o=o0; o0+=n; u8=lambda o:b[o]; u16=lambda o:struct.unpack_from('<H',b,o)[0]
         nb=u16(o); o+=2
         for _ in range(nb):
-            o+=12; nr=b[o]; o+=1
+            o+=16; nr=b[o]; o+=1
             for _ in range(nr): c=u16(o); o+=2+c*5
             nf=b[o]; o+=1
-            for _ in range(nf): c=b[o]; o+=1+c*5
+            for _ in range(nf): c=b[o]&127; o+=1+c*5
         ng=u16(o); o+=2
         for _ in range(ng):
             l,nr=b[o],b[o+1]; o+=2

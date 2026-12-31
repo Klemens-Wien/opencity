@@ -1,5 +1,6 @@
 """Schritt 2: Bodenpartition, Straßen, Brücken, Straßenmöbel, Verkehrsgraph -> Regionsdateien."""
 from common import *
+import colorsys, re
 import json, pickle, struct, gzip, sys, multiprocessing as mp, collections
 from shapely import STRtree
 from shapely.ops import substring
@@ -270,6 +271,15 @@ for a,b in zip(ip,ib): shop[int(b)][KIND[pts[a]['basic_category']]]+=1
 print('shops',len(shop), flush=True)
 # Häuser, durch die die oberirdische U-Bahn-Trasse führt (Stationsgebäude): dort steht das eigene Modell aus ubahn.py
 SKIP=set()
+WMAT={'brick':1,'glass':2,'metal':3,'concrete':4,'wood':5,'stone':6,'plaster':7}; DMAT={'roof_tiles':1,'metal':2,'copper':3,'grass':4,'glass':5,'gravel':6,'concrete':6,'tar_paper':7,'slate':8,'eternit':8}
+def rgb565(c,sat,lo,hi):
+    # Farbe aus der Karte als 16 Bit; grelle Platzhalterfarben werden auf Putz- und Dachtöne gezähmt. 0 = unbekannt
+    if c is None: return 0
+    if isinstance(c,str):
+        if not re.fullmatch('#[0-9a-fA-F]{6}',c): return 0
+        c=[int(c[j:j+2],16) for j in (1,3,5)]
+    h,s,v=colorsys.rgb_to_hsv(*[x/255 for x in c]); r,g,b=colorsys.hsv_to_rgb(h,min(s,sat),min(hi,max(lo,v))); return max(1,round(r*31)<<11|round(g*63)<<5|round(b*31))
+def farben(b): return rgb565(b.get('fc') if b.get('fc')!='#000000' else None,.55,.3,.97),rgb565(b.get('rc'),.62,.16,.92),WMAT.get(b.get('fm'),0)|DMAT.get(b.get('rm'),0)<<4
 if os.path.exists('public/world/ubahn.json'):
     for L_,l in json.load(open('public/world/ubahn.json')).items():
         n=len(l['x']); z=[shapely.LineString([(l['x'][i],l['z'][i]),(l['x'][i+1],l['z'][i+1])]).buffer(5) for i,c in enumerate(l['k']) if c!='u']
@@ -290,16 +300,17 @@ def chunk(k):
     L=[i for i in bb.get(k,[]) if i not in SKIP]; o+=struct.pack('<H',len(L))
     for i in L:
         b=bld[i]; g=b['g']; c=np.asarray(g.exterior.coords)[:-1]; hs=dem(c[:,0],c[:,1]); sh=shop.get(i); kd=sh.most_common(1)[0][0] if sh else ART.get(b['cls'],0)
-        R=[g.exterior,*g.interiors]; rc=b['rc']; rci=0
-        if rc and rc.startswith('#') and len(rc)==7:
-            r_,g_,b_=[int(rc[j:j+2],16) for j in(1,3,5)]; rci=1+(r_//43)*36+(g_//43)*6+b_//43 if r_//43<6 else 215
-        o+=struct.pack('<BBBBHHHBBB',b['s'],b['seed'],min(b['F'],255),min(255,kd|((min(sh.total(),15) if sh else 0)<<4)),round(b['H']*20),max(0,round((hs.min()-100)*50)),round(min(b['mn'],300)*20),min(255,rci),min(255,int((hs.max()-hs.min())*10)),len(R))
+        R=[g.exterior,*g.interiors]; wf,df,mt=farben(b)
+        o+=struct.pack('<BBBBHHHHHBBB',b['s'],b['seed'],min(b['F'],255),min(255,kd|((min(sh.total(),15) if sh else 0)<<4)),round(b['H']*20),max(0,round((hs.min()-100)*50)),round(min(b['mn'],300)*20),wf,df,mt,min(255,int((hs.max()-hs.min())*10)),len(R))
         for r,(cv,st) in zip(R,b['edges']):
             o+=ring(list(r.coords)[:-1]); o+=bytes([0 if (s and v<=0) else 1 if v<=0 else min(255,2+round(v)) for v,s in zip(cv,st)])
         rf=b['roof'] or []; o+=struct.pack('<B',min(255,len(rf)))
         for f in rf[:255]:
-            f=f[:255]; o+=struct.pack('<B',len(f))
-            for p in f: o+=q(p[0],p[1])+struct.pack('<B',min(255,round(p[2]*20)))
+            f=np.asarray(f)
+            if len(f)>127: f=f[np.linspace(0,len(f)-1,127).astype(int)]
+            ho=max(p[2] for p in f)>12.7; hs=2.5 if ho else 20      # Turmhelme über 12,7 m in grobem Maßstab, Bit 7 zeigt es an
+            o+=struct.pack('<B',len(f)|(128 if ho else 0))
+            for p in f: o+=q(p[0],p[1])+struct.pack('<B',min(255,round(p[2]*hs)))
     try: gr,rd=ground(box)
     except Exception as e: print('ground',k,e); gr=[(4,box)]; rd=shapely.Polygon()
     gp=[]
@@ -337,6 +348,9 @@ if __name__=='__main__':
     json.dump(dict(q=Q,chunk=CH,region=RG,cx0=CX0,cz0=CZ0,cx1=CX1,cz1=CZ1,grid=G,hw=HG.shape[1],hh=HG.shape[0],lon0=LON0,lat0=LAT0,kx=KX,ky=KY,regions=idx),open(f'{OUT}/meta.json','w'),separators=(',',':'))
     h=np.clip((HG-100)*100,0,65535).astype(int); open(f'{OUT}/height.bin','wb').write(gzip.compress(np.diff(np.diff(h,axis=1,prepend=0),axis=0,prepend=0).astype('<i2').tobytes(),9))   # zweifache Differenz: Zeile und Spalte
     json.dump(AJS,open(f'{OUT}/airport.json','w'),separators=(',',':'))
+    if os.path.exists(f'{GEO}/haus.json'):                   # Stadtführer: Adressen, Bauzeit, Architekten
+        H=json.load(open(f'{GEO}/haus.json')); S=sorted({h[6] for h in H}); I={s:i for i,s in enumerate(S)}; q=lambda t:re.sub(r'\s+',' ',t.replace('"','')).strip(' ,;-')
+        open(f'{OUT}/haus.bin','wb').write(gzip.compress(json.dumps(dict(s=S,h=[[h[0],h[1],h[2],h[3],q(h[4]),q(h[5]),I[h[6]],h[7]] for h in H]),ensure_ascii=False,separators=(',',':')).encode(),9))
     open(f'{OUT}/roads.bin','wb').write(gzip.compress(open(f'{GEO}/roads.json','rb').read(),9))
     json.dump(lms,open(f'{OUT}/landmarks.json','w'),separators=(',',':'))
     pickle.dump(cov,open(f'{GEO}/cov.pkl','wb'))

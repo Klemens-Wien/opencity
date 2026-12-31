@@ -20,7 +20,7 @@ def add(g, src, h, fl_, mn=0, part=None):
         for q in polys(p):
             if q.area < 6: continue
             q = shapely.geometry.polygon.orient(q, 1.0)
-            out.append(dict(g=q, id=src['id'], cls=src.get('class'), h=h, f=fl_, mn=mn, rs=(part or src).get('roof_shape'), rh=(part or src).get('roof_height'), rc=(part or src).get('roof_color'), name=nm(src), part=part is not None))
+            out.append(dict(g=q, id=src['id'], cls=src.get('class'), h=h, f=fl_, mn=mn, rs=(part or src).get('roof_shape'), rh=(part or src).get('roof_height'), rc=(part or src).get('roof_color'), fc=(part or src).get('facade_color') or src.get('facade_color'), fm=(part or src).get('facade_material') or src.get('facade_material'), rm=(part or src).get('roof_material') or src.get('roof_material'), name=nm(src), part=part is not None))
 for b in B:
     n = nm(b); ps = pidx.get(b['id'], []) if b['has_parts'] else []
     if n in LM and (ps or n in ('Schloss Schönbrunn',)):
@@ -35,6 +35,13 @@ for b in B:
             add(p['g'], b, p['height'], p['num_floors'] or (b['num_floors'] if not p['height'] else None), p['min_height'] or (p['min_floor'] or 0)*3.2, p)
     else: add(b['g'], b, b['height'], b['num_floors'], b['min_height'] or 0)
 print('buildings', len(out), 'landmarks', [ (l['key'],len(l['parts'])) for l in lms])
+ADR = []
+if os.environ.get('OGD'):
+    import amtlich
+    zw = f'{GEO}/amtlich.pkl'                                # Zwischenstand, spart beim nächsten Lauf Minuten
+    if '-z' in sys.argv: out, ADR = pickle.load(open(zw,'rb'))
+    else: out = amtlich.zerlegen(out); ADR = amtlich.steckbrief(out); amtlich.dachfarben(out); pickle.dump((out,ADR), open(zw,'wb'))
+    json.dump(ADR, open(f'{GEO}/haus.json','w'), ensure_ascii=False, separators=(',',':'))
 C = np.array([[o['g'].centroid.x, o['g'].centroid.y] for o in out]); A = np.array([o['g'].area for o in out])
 R = np.hypot(C[:,0], C[:,1])
 SMALL = {'shed','garage','garages','carport','hut','allotment_house','roof','shelter','toilets','kiosk','greenhouse','service','bungalow'}
@@ -46,9 +53,38 @@ kn = np.where(big & ~np.isnan(F))[0]; tree = cKDTree(C[kn])
 d, ii = tree.query(C, k=6); w = 1/(d+15); nb = (F[kn][ii]*w).sum(1)/w.sum(1)
 dens = np.array([len(x) for x in cKDTree(C[big]).query_ball_point(C, 90)])
 inner = np.array([(-2900 < x < 2300 and -2700 < z < 2500 and not (x>1200 and z<-900)) for x,z in C])
+def stil(o, f, a, u, core):
+    """Fassadenstil aus amtlicher Bauzeit und Haustyp; None, wenn beides fehlt"""
+    j, t = o.get('jahr'), o.get('typ') or ''; W = t[:2]
+    if not j and not t: return None
+    alt = j and j < 1919
+    if t == '2': return 'stone'
+    if t in ('12','13','9'): return 'indus' if f <= 3 else ('plain' if alt else 'office')
+    if t in ('10','11','6','14') and not alt: return 'office'
+    if t in ('W5.1','W5.2','W4.4') and f <= 2 or W == 'W1' and f <= 1: return 'house'
+    if f <= 2 and a < 260 and (not j or j > 1918): return 'house'
+    if not j: return None
+    if t in ('3','4','5','15','W6.2','W6.3','W6.1','7') and not alt: return 'post' if j < 1970 else 'office' if u < .5 else 'modern'
+    if j < 1781: return 'baroque' if f >= 3 or a > 500 else 'bieder'
+    if j < 1849: return 'bieder' if t != 'W2.5' else 'baroque'
+    if j < 1919:
+        if t in ('3','4','W2.5'): return 'rich'
+        if t in ('5','15','W6.2','W6.3','6','14'): return 'plain'
+        if f <= 2 and t in ('W5.1','W5.2'): return 'house'
+        if j >= 1898 and (o.get('genau') and u < .55 or u < .22): return 'jugend'
+        return 'rich' if o.get('fassade') or u < (.72 if core else .5) else 'plain'
+    if j < 1946: return 'gemeinde' if t.startswith('W4') or not t else 'post' if f >= 3 else 'house'
+    if f >= 9: return 'modern'
+    if o.get('genau') or j > 1980: return 'post' if j < 1972 else 'modern'
+    return 'gemeinde' if t in ('W4.2','W4.3') and u < .2 else 'post' if u < .62 else 'modern'
 STY = dict(rich=0,plain=1,baroque=2,bieder=3,jugend=4,post=5,gemeinde=6,modern=7,office=8,glass=9,house=10,indus=11,shed=12,stone=13,blind=14,green=15)
 for i,o in enumerate(out):
-    r = np.random.default_rng(hsh(o['id'])); c = o['cls']; a = A[i]; u = r.random(); f = F[i]; h = fl(o['h'])
+    r = np.random.default_rng(hsh(o['id'])); c = o['cls']; a = A[i]; u = r.random(); f = F[i]; h = fl(o['h']); ha = o.get('ha'); ga = o.get('ga')
+    if ha and not (o['part'] and h): h = None
+    if ha:                                                   # vermessene Traufe: Geschoße aus der Zählung, sonst aus Höhe und Bauzeit
+        alt = (o.get('jahr') or 1960) < 1919; gh = 4.0 if alt and ha > 7 else 3.1 if ha > 6 else 2.9; f = max(1, round((ha - .6) / gh))
+        if ga and 2.5 <= ha / ga <= 5.4 and not o.get('trakt'): f = ga
+    elif ga: f = ga
     if np.isnan(f):
         if c in SMALL: f = 1
         elif c in ('detached','house','semidetached_house','terrace'): f = 2
@@ -70,6 +106,8 @@ for i,o in enumerate(out):
         else: s = 'rich' if u<.38 else 'plain' if u<.66 else 'bieder' if u<.72 else 'jugend' if u<.79 else 'post' if u<.93 else 'modern'
     elif f >= 3: s = 'gemeinde' if u<.34 else 'modern' if u<.66 else 'post' if u<.88 else 'plain'
     else: s = 'post' if a<900 else 'office'
+    amt = None if c in SMALL and a < 90 or s == 'glass' and f >= 13 or c in ('church','chapel','cathedral','greenhouse') else stil(o, f, a, u, core)
+    if amt: s = amt
     if f == 1 and a > 900 and s not in ('stone',): s='indus' if u<.6 else 'office'
     air = C[i][0] > 11500 and C[i][1] > 8200                       # Flughafen: Glas für Terminals und Piers, hohe Hangars
     if air and (c == 'transportation' or re.search('Terminal|Pier|Office Park|General Aviation', o['name'])): s = 'glass'
@@ -78,8 +116,11 @@ for i,o in enumerate(out):
     est = 4.7+4.0*(f-1)+.5 if old else {'glass':3.7*f+1,'office':3.6*f+.8,'indus':max(5.5,4.2*f),'shed':2.8,'green':4}.get(s, 3.05*f+.6)
     hh = h if (h and (o['part'] or not o['f'])) else est
     if air and h: hh = h
+    if h and hh == h and o.get('rh') and o.get('rs') not in (None,'flat') and h > float(o['rh']) + 2: hh = h - float(o['rh'])   # Kartenhöhe zählt bis zum First
     if s == 'stone' and h is None and not o['part']: hh = 14
     if old and not o['part'] and s!='stone': hh = est
+    if ha and not (o['part'] and fl(o['h'])): hh = ha
+    if not o.get('rc') and o.get('luft'): o['rc'] = o['luft']
     o.update(s=STY[s], F=f, H=max(2.4, min(hh, 260)), old=old, seed=int(r.integers(256)))
 # Feuermauern
 T = STRtree([o['g'] for o in out]); gs=[o['g'] for o in out]
@@ -123,11 +164,12 @@ def expand(o):
         rings.append(np.array(q))
     g=shapely.Polygon(rings[0], rings[1:])
     return g if g.is_valid and g.area>=o['g'].area*.99 else None
+SPITZ=('pyramidal','onion','dome','cone','conical','round')   # laufen auf einen Punkt oder First zu, Höhe laut Karte
 FLAT={9,8,11,15}
 lines=[];idx=[]
 for i,o in enumerate(out):
     rs=o['rs']; o['roof']=None
-    want = rs in ('gabled','hipped','mansard','half_hipped','gambrel','saltbox') or (rs is None and not o['part'] and (o['old'] or o['s'] in (6,10,5) or (o['s']==12 and o['g'].area<60 and o['seed']<128)) and o['F']<=8)
+    want = rs in ('gabled','hipped','mansard','half_hipped','gambrel','saltbox',*SPITZ) or (rs is None and not o['part'] and (o['old'] or o['s'] in (6,10,5) or (o['s']==12 and o['g'].area<60 and o['seed']<128)) and o['F']<=8)
     if o['s']==5 and rs is None and o['seed']<90: want=False
     if not want or len(o['g'].exterior.coords)>90: continue
     g=expand(o) or o['g']
@@ -143,10 +185,11 @@ for i,o in enumerate(out):
     lines.append(json.dumps([[[round(x,2),round(y,2)] for x,y in r.coords] for r in [g.exterior,*g.interiors]])); idx.append(i)
 print('roofs', len(lines))
 # Viele kleine Pakete: Der Skelettbauer gibt seinen Speicher erst am Ende des Prozesses frei
-NP=max(4,len(lines)//5000)
+NP=max(4,len(lines)//2500)
 from concurrent.futures import ThreadPoolExecutor
 def paket(k):
-    open(f'{GEO}/sk{k}.in','w').write('\n'.join(lines[k::NP])); subprocess.run(['node',os.path.join(os.path.dirname(os.path.abspath(__file__)),'skeleton.mjs'),f'{GEO}/sk{k}.in',f'{GEO}/sk{k}.out'],check=True)
+    open(f'{GEO}/sk{k}.in','w').write('\n'.join(lines[k::NP])); a=f'{GEO}/sk{k}.out'; open(a,'w').close()
+    while subprocess.run(['node',os.path.join(os.path.dirname(os.path.abspath(__file__)),'skeleton.mjs'),f'{GEO}/sk{k}.in',a,str(sum(1 for _ in open(a)))],stderr=subprocess.DEVNULL).returncode: pass
 with ThreadPoolExecutor(4) as ex: list(ex.map(paket,range(NP)))
 res=[None]*len(lines)
 for k in range(NP):
@@ -158,6 +201,11 @@ def clip(a):
     slope={10:.72,5:.5,6:.5,12:.45,13:1.1}.get(s,.78+.22*rng); cap={10:4.2,5:3.2,6:3.4,12:1.6,13:9}.get(s,4.2+2.2*rng)
     if o['rs']=='mansard': slope=1.4; cap=4
     if o['rh']: cap=float(o['rh'])
+    if o['rs'] in SPITZ:
+        t=max((p[2] for f in faces for p in f),default=0)
+        if t<.3: return i,None
+        if not o['rh']: cap=min(30,t*(2.6 if o['rs']=='pyramidal' and o['H']>18 and o['g'].area<160 else 1.0))
+        slope=cap/t*.999
     rec=[]; tm=cap/slope; top=0
     for f in faces:
         p=np.array(f); 
