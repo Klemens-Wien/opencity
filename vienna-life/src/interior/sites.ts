@@ -127,9 +127,10 @@ const BY = new Map(SITES.map(s => [s.id, s]))
 /** Eingangshallen: begehbar, aber kein eigener Eintrag auf der Karte */
 export const foyerOf = (id: string): string | null => BY.has('lob_' + id) ? 'lob_' + id : /^h_/.test(id) && siteDef(id)?.foyer ? 'f' + id.slice(1).replace(/_\d+$/, '_0') : null
 export const halle = (D: SiteDef) => { BY.set(D.id, D) }
-const FOY: [string, Foyer, string, number, number, number][] = [['start', 'neubau', 'Favoritner Hof', 6.4, 9.5, 3.4], ['altbau', 'altbau', 'Haus Neubau', 7, 11, 4], ['modern', 'modern', 'Nordlicht', 11.5, 13, 3.9], ['graben', 'palais', 'Palais am Graben', 12.4, 14, 5.2], ['penthouse', 'palais', 'Residenz Innere Stadt', 13, 15, 5.4]]
+const FOY: [string, Foyer, string, number, number, number][] = [['start', 'neubau', 'Favoritner Hof', 6.4, 9.5, 3.4], ['altbau', 'altbau', 'Haus Neubau', 7, 11, 4], ['modern', 'modern', 'Nordlicht', 11.5, 13, 3.9]]
 /** Legt die Eingangshalle einer Wohnadresse an */
-export const mitFoyer = (id: string, art: Foyer, name: string, w: number, d: number, h: number) => { const D = BY.get(id)!; halle({ id: 'lob_' + id, place: D.place, tor: D.place, name, kind: 'laden', cat: 'halle0', w, d, h, build: foyer(art, name, id, id.length + w), adr: D.adr, zu: id }) }
+export const mitFoyer = (id: string, art: Foyer, name: string, w: number, d: number, h: number) => mitHalle(id, foyer(art, name, id, id.length + w), name, w, d, h)
+export const mitHalle = (id: string, build: SiteDef['build'], name: string, w: number, d: number, h: number) => { const D = BY.get(id)!; halle({ id: 'lob_' + id, place: D.place, tor: D.place, name, kind: 'laden', cat: 'halle0', w, d, h, build, adr: D.adr, zu: id }) }
 export const register = (D: SiteDef) => { if (!BY.has(D.id)) { SITES.push(D); BY.set(D.id, D) } }
 export const siteDef = (id: string): SiteDef => { let D = BY.get(id) ?? DYN.get(id); if (!D && typeof id === 'string' && (id[1] === '_')) { D = dyn.make(id) ?? undefined; if (D) { if (DYN.size > 600) for (const k of DYN.keys()) if (k[1] === '_') { DYN.delete(k); delete PLACES[k]; if (DYN.size < 400) break } PLACES[id] ??= PLACES[D.place]; DYN.set(id, D) } } return D! }
 for (const f of FOY) mitFoyer(...f)
