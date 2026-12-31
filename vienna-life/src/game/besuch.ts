@@ -83,7 +83,7 @@ export function setupBesuch(T: Tasks, F: FahrtApi, P: HausApi) {
   const ende = (l: Liefer): [number, number] => { const [x, z] = l.A!.lage(l.A!.w.s1); return [x, z] }
   const raus = (l: Liefer) => { const i = L.indexOf(l); if (i >= 0) L.splice(i, 1); if (l.mark) g.unmark(l.mark); l.fracht?.dispose(); l.fracht = null; if (l.truck) { l.A?.ende(); if (g.cars.has(l.truck.own.uid)) g.dropCar(l.truck) } }
   // ---------- Führung durch die Räume ----------
-  const zeig = () => { const s = g.site; if (!s || g.viewing !== s.id || S.hasHome(T.st, s.id) || !s.raeume.length) { if (!s) { raum = '' } return } if (tour !== s.id) { tour = s.id; raum = ''; } if (g.busy) return; const [x, z] = s.toLocal(g.p.x, g.p.z), r = s.raeume.find(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1); if (r && r.name !== raum) { raum = r.name; ui.bubble(MAKLER, `${r.name}: ${r.text}`, 6) } }
+  const zeig = () => { const s = g.site; if (!s || g.viewing !== s.id || S.hasHome(T.st, s.id) || !s.raeume.length) { if (!s) { raum = '' } return } if (tour !== s.id) { tour = s.id; raum = ''; } if (g.busy) return; const [x, z] = s.toLocal(g.p.x, g.p.z), r = s.raeume.find(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && (q.y === undefined || Math.abs(g.p.y - s.y - q.y) < 1.8)); if (r && r.name !== raum) { raum = r.name; ui.bubble(MAKLER, `${r.name}: ${r.text}`, 6) } }
   g.onReset.push(() => { L.length = 0; halle?.a?.dispose(); halle = null; raum = tour = ''; ruf = false })
   g.parts.push({ update: dt => {
     lauf(dt); halle?.a?.update(dt); if ((tick -= dt) > 0) return; tick = .5; zeig(); if (gelobt !== (g.site?.id ?? '')) gelobt = g.site?.id ?? ''
