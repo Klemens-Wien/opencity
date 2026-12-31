@@ -1,6 +1,6 @@
-// Sammelt alle fest geschriebenen Sprechsätze: node tools/stimmen.mjs > saetze.json  →  [[Stimme f|m, Satz], …]
+// Sammelt alle fest geschriebenen Sprechsätze: node tools/stimmen.mjs > saetze.json  →  [[Kennung, Stimme f|m|a, Satz], …]
 import { parseAst } from 'rolldown/parseAst'; import fs from 'node:fs'; import path from 'node:path'; import { saetze, lage, stumm, kennung } from '../src/game/satz.ts'; import * as R from '../src/game/radiotexte.ts'
-const out = new Map(), rein = (g, t) => { for (const s of saetze(t)) if (/[a-zäöüß]{2}/.test(s) && !/^[a-zäöü]\S*$/.test(s) && !/[{}<>=|]/.test(s)) for (const k of g) out.set(k + kennung(s), [k, s]) }
+const out = new Map(); let ansage = false; const rein = (g, t) => { for (const s of saetze(t)) if (/[a-zäöüß]{2}/.test(s) && !/^[a-zäöü]\S*$/.test(s) && !/[{}<>=|]/.test(s)) for (const k of g) out.set(k + kennung(s), [ansage && k === 'f' ? 'a' : k, s]) }
 // Vorlagen: nur ganze Sätze zwischen den Platzhaltern
 const vorlage = (g, n) => { const t = n.quasis.map(q => q.value.cooked).join('\u0001'); for (const s of saetze(t)) if (!s.includes('\u0001') && s.length > 5) rein(g, s) }
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.ts') ? [path.join(d, e.name)] : [])
@@ -16,6 +16,7 @@ for (const f of walk('src')) {
 // Radio
 for (const s of Object.values(R.SENDER)) { rein([s.g], s.motto + '.'); for (const t of s.T) rein([s.g], t[2]); for (const t of s.plausch) rein([s.g], t); for (const [, t] of R.GRUSS) rein([s.g], t) }
 for (const L of Object.values(R.WETTER)) for (const t of L) rein(['f'], t); for (const t of [...R.VERKEHR, ...R.NACH, ...R.NACHRICHT.map(q => q[1])]) rein(['f'], t); for (const t of R.WERBUNG) rein(['m'], t)
-// U-Bahn
+// U-Bahn: ruhigere Ansagestimme
+ansage = true
 const U = JSON.parse(fs.readFileSync('public/world/ubahn.json', 'utf8')), L = Object.keys(U), wo = new Map(); for (const l of L) for (const s of U[l].st) wo.set(s.n, [...(wo.get(s.n) ?? []), l]); rein(['f'], 'Nächste Station: Endstation dieser Strecke im Spiel.'); for (const [n, ls] of wo) { rein(['f'], `${n}.`); for (const l of ls) { const x = ls.filter(q => q !== l); if (x.length) rein(['f'], `Umsteigen zu ${x.join(' und ')}.`) } }
 process.stdout.write(JSON.stringify([...out.entries()].map(([k, [g, s]]) => [k, g, s])))

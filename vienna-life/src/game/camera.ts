@@ -7,7 +7,7 @@ type Ray = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: numb
 const clamp = THREE.MathUtils.clamp
 /** Kamera mit weichen Übergängen, Kollisionsprüfung und Tempo-Reaktion */
 export class Rig {
-  car = 0; walk = 0; yaw = 0; pitch = .16; dist = 1; private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private blend = 1; private from = new THREE.Vector3(); private fq = new THREE.Quaternion(); private idle = 9; shake = 0; private fov = 60; base = 60; useShake = true; /** Vergrößerung eines Fernrohrs */ tele = 1; private cy = 0; private t = 0; private cine = { t: 0, p: new THREE.Vector3(), k: 0 }; private tmp = new THREE.Vector3(); private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private m = new THREE.Matrix4(); private hy = 0; private clipD = 1
+  car = 0; walk = 0; yaw = 0; pitch = .16; dist = 1; private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private blend = 1; private from = new THREE.Vector3(); private fq = new THREE.Quaternion(); private idle = 9; /** Sekunden seit der letzten Blickbewegung */ get ruhig() { return this.idle } shake = 0; private fov = 60; base = 60; useShake = true; /** Vergrößerung eines Fernrohrs */ tele = 1; private cy = 0; private t = 0; private cine = { t: 0, p: new THREE.Vector3(), k: 0 }; private tmp = new THREE.Vector3(); private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private m = new THREE.Matrix4(); private hy = 0; private clipD = 1
   constructor(public cam: THREE.PerspectiveCamera) {}
   /** Startet einen weichen Übergang von der aktuellen Lage */
   cut() { this.from.copy(this.cam.position); this.fq.copy(this.cam.quaternion); this.blend = 0 }

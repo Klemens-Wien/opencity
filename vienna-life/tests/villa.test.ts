@@ -10,8 +10,8 @@ import { SITES, siteDef } from '../src/interior/sites'
 const neu = (o: Partial<S.State> = {}) => Object.assign(S.newState('Test'), o)
 describe('Startgeld', () => {
   afterEach(() => { S.besitz.on = false })
-  it('gibt Gästen zehn Millionen', () => { const s = neu(); S.fund(s); expect(S.money(s)).toBe(10_000_000); expect(s.chef).toBeUndefined(); const t = neu({ cash: 0, bank: 3e6 }); expect(S.fund(t)).toBe(0) })
-  it('gibt der Besitzerin oder dem Besitzer einmalig hundert Millionen', () => { S.besitz.on = true; const s = neu({ bank: 4e6 }); S.fund(s); expect(S.money(s)).toBe(100_000_000); s.bank = 2e7; expect(S.fund(s)).toBe(0); s.bank = 1e6; s.cash = 0; S.fund(s); expect(S.money(s)).toBe(100_000_000) })
+  it('gibt Gästen hundert Millionen, auch in alten Spielständen, aber nur einmal', () => { const s = neu(); S.fund(s); expect(S.money(s)).toBe(100_000_000); expect(s.chef).toBeUndefined(); const t = neu({ cash: 0, bank: 3e6 }); expect(S.fund(t)).toBe(97e6); t.bank = 2e7; expect(S.fund(t)).toBe(0); t.bank = 5e6; S.fund(t); expect(S.money(t)).toBe(100_000_000) })
+  it('gibt der Besitzerin oder dem Besitzer einmalig hundertfünfzig Millionen', () => { S.besitz.on = true; const s = neu({ bank: 9e7, chef: true }); S.fund(s); expect(S.money(s)).toBe(150_000_000); s.bank = 2e7; expect(S.fund(s)).toBe(0); s.bank = 1e6; s.cash = 0; S.fund(s); expect(S.money(s)).toBe(150_000_000) })
   it('nimmt niemandem etwas weg, der schon mehr hat', () => { S.besitz.on = true; const s = neu({ bank: 5e8 }); expect(S.fund(s)).toBe(0); expect(s.bank).toBe(5e8) })
   it('verrät im Quelltext nur die Prüfsumme des Codes', () => { const t = readFileSync('src/game/besitz.ts', 'utf8'); expect(t).toMatch(/SUMME = '[0-9a-f]{64}'/); expect(t).not.toMatch(/WIEN-[A-Z0-9]{4}-/); expect(readFileSync('index.html', 'utf8')).not.toContain('vl-besitz') })
 })

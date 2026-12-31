@@ -1,6 +1,7 @@
 import type { UI } from './ui'
 import type { Tasks } from './jobs'
 import { pBiz } from './panels'
+import * as F from './firmenbuero'
 import * as S from './state'
 import * as W from './gewerbe'
 import { euro } from '../vehicles/data'
@@ -17,7 +18,7 @@ export function setupGewerbe(T: Tasks) {
   const seite = (u: UI, B: HTMLElement) => {
     const s = T.st, w = W.gew(s), geld = S.money(s), re = () => { const y = B.scrollTop; seite(u, B); B.scrollTop = y }, ok = (e: string | null, t: string) => { if (e) { ui.toast(e, 'warn'); g.snd.no(); return false } ui.toast(t, 'gut'); g.snd.done(); g.save(); return true }; if (W.losTag(s)) g.save()
     const kopf = `<div class="seg" role="group" style="margin-bottom:18px">${([['biz', 'Betriebe'], ['event', 'Veranstaltungen'], ['kunst', 'Auktionshaus'], ['wein', 'Weingut']] as [Teil, string][]).map(([k, n]) => `<button data-gt="${k}" aria-pressed="${k === teil}">${n}</button>`).join('')}</div>`
-    if (teil === 'biz') { const C = document.createElement('div'); B.oninput = B.onchange = null; B.innerHTML = kopf; B.append(C); pBiz(u, C); B.onclick = e => { const b = (e.target as HTMLElement).closest('[data-gt]') as HTMLElement; if (b) { teil = b.dataset.gt as Teil; seite(u, B); B.scrollTop = 0 } }; return }
+    if (teil === 'biz') { const C = document.createElement('div'); B.oninput = B.onchange = null; B.innerHTML = kopf; B.append(C); pBiz(u, C); if (F.firma(s)) { const b = F.buero(s), D = document.createElement('div'); D.className = 'it'; D.style.marginBottom = '18px'; D.innerHTML = `<b class="t">${b ? 'Dein Firmenbüro' : 'Ein Büro für deine Firma'}</b><span>${b ? `${F.kopf(b)} Leute, ${F.betreut(s).length} Objekte, Budget ${gross(b.kasse)}.` : 'Kauf ein Büro mit Angestellten. Gib ihnen ein Budget, und sie kaufen und renovieren Wohnungen für dich.'}</span><div class="dn"><button class="btn pri sm" data-buero="1">${b ? 'Büro leiten' : 'Büros ansehen'}</button></div>`; C.before(D) } B.onclick = e => { if ((e.target as HTMLElement).closest('[data-buero]')) { u.immo.oeffne('buero'); return } const b = (e.target as HTMLElement).closest('[data-gt]') as HTMLElement; if (b) { teil = b.dataset.gt as Teil; seite(u, B); B.scrollTop = 0 } }; return }
     let h = kopf
     if (teil === 'event') {
       const P = W.programm(f.prog), O = W.ort(f.ort), n = W.gaeste(f.ort, f.prog, f.preis, f.werb, w.ruf, sommer()), K = W.eventKosten(f.ort, f.prog, f.werb), G = n * (f.preis * .9 + 6.5) - K
