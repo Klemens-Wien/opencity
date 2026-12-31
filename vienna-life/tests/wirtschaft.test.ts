@@ -46,5 +46,5 @@ describe('Wahrzeichen', () => {
 describe('Orte und Start', () => {
   afterEach(() => { S.besitz.on = false })
   it('kennt Börsensaal und Gründerhaus', () => { for (const id of ['boerse', 'gruenderhaus']) expect(SITES.find(s => s.id === id)).toBeTruthy() })
-  it('beginnt mit Besitzkennzeichen immer bei genau hundertfünfzig Millionen', () => { S.besitz.on = true; const s = S.newState('Neu'); S.fund(s); expect(S.money(s)).toBe(150_000_000) })
+  it('beginnt mit Besitzkennzeichen immer bei genau fünfhundert Millionen', () => { S.besitz.on = true; const s = S.newState('Neu'); S.fund(s); expect(S.money(s)).toBe(500_000_000) })
 })

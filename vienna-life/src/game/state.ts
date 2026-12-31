@@ -78,7 +78,7 @@ export function starterCar(s: State, x: number, y: number, z: number, yaw: numbe
 const tuned = new Map<string, CarModel>()
 export function carModel(c: { id: string; mods?: OwnedCar['mods'] }): CarModel { const m = byId(c.id), q = c.mods; if (!q || !q.motor && !q.fahrwerk) return m; const k = c.id + q.motor + q.fahrwerk; let r = tuned.get(k); if (!r) tuned.set(k, r = { ...m, kw: Math.round(m.kw * (1 + q.motor * .09)), nm: (m as any).nm ? Math.round((m as any).nm * (1 + q.motor * .09)) : undefined, vmax: Math.round(m.vmax * (1 + q.motor * .02)), grip: m.grip * (1 + q.fahrwerk * .035) } as CarModel); return r }
 /** Startkapital: Wer wenig hat, beginnt jede Sitzung wieder mit vollem Konto. Wem das Spiel gehört, der bekommt mehr. */
-export const START = 100_000_000, START_CHEF = 150_000_000
+export const START = 250_000_000, START_CHEF = 500_000_000
 /** Gehört dieses Spiel der Person am Gerät? Wird beim Laden gesetzt (eigene Seite oder Besitzercode). */
 export const besitz = { on: false }
 export const startgeld = () => besitz.on ? START_CHEF : START
