@@ -5,7 +5,9 @@ from collections import defaultdict
 from shapely import STRtree
 B = load('building'); PT = load('building_part')
 bbox = shapely.box(CX0*CH+20, CZ0*CH+20, CX1*CH-20, CZ1*CH-20)
-B = [b for b in B if b['g'].geom_type in ('Polygon','MultiPolygon') and bbox.contains(b['g'].centroid) and not b['is_underground'] and b['g'].area > 8]
+WEG = [(shapely.Point(x,z), r) for x,z,r in W.get('weg',[])]     # Wahrzeichen mit eigenem Modell: das Kartenhaus entfällt
+def weg(g): return any(g.centroid.distance(p) < r and (r > 45 or g.distance(p) < 1) and g.area < 30000 for p,r in WEG)
+B = [b for b in B if b['g'].geom_type in ('Polygon','MultiPolygon') and bbox.contains(b['g'].centroid) and not b['is_underground'] and b['g'].area > (8 if W.get('stil')!='dubai' else 30) and not weg(b['g'])]
 pidx = defaultdict(list)
 for p in PT: pidx[p['building_id']].append(p)
 nm = lambda b: ((b['names'] or {}).get('primary') or '')
@@ -124,7 +126,7 @@ for i,o in enumerate(out):
     if ha and not (o['part'] and fl(o['h'])): hh = ha
     if ZIEL: ziele.farbe(W['stil'], o, s, f, a, r)
     if not o.get('rc') and o.get('luft'): o['rc'] = o['luft']
-    o.update(s=STY[s], F=f, H=max(2.4, min(hh, 260)), old=old, seed=int(r.integers(256)))
+    o.update(s=STY[s], F=f, H=max(2.4, min(hh, W.get('hmax', 260))), old=old, seed=int(r.integers(256)))
 # Feuermauern
 T = STRtree([o['g'] for o in out]); gs=[o['g'] for o in out]
 road = [s['g'] for s in load('segment', ['geometry','subtype','class']) if s['subtype']=='road' and s['class'] not in ('footway','path','steps','cycleway','track','bridleway')]

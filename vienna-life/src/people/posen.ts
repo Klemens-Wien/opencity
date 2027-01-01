@@ -75,6 +75,19 @@ export const HALT: Record<string, Haltung> = {
   winkt(W, h, t) { const s = at(W, 16); arm(W, true, V(s.x - .22 + Math.sin(t * 9) * .09, h * 1.03, .16), V(-1, -.5, 0)) },
   lenkt(W, _h, t) { const s = at(W, 16), l = at(W, 7), d = Math.max(-.09, Math.min(.09, t * .12)); arm(W, false, V(.16, l.y - .24 - d, l.z + .43), V(.8, -1, 0)); arm(W, true, V(-.16, s.y - .24 + d, s.z + .43), V(-.8, -1, 0)) }
 }
+/** Skifahren. Alle Werte 0..1, kante und quer mit Vorzeichen; die Fahrt regelt sie laufend nach */
+export interface SkiHaltung { f: Haltung; /** in den Knien */ tief: number; /** Abfahrtshocke */ hocke: number; pflug: number; /** Ski quer zum Oberkörper, Radiant */ quer: number; /** Kurvenlage, + nach links */ kante: number; /** Doppelstockschub, 0 = aus, sonst Phase 0..1 */ schub: number; /** Arme seitlich in der Luft */ luft: number; /** Schleppbügel: lehnt sich zurück */ zug: number }
+export function skihaltung(): SkiHaltung {
+  const P: SkiHaltung = { tief: .3, hocke: 0, pflug: 0, quer: 0, kante: 0, schub: 0, luft: 0, zug: 0, f: () => {} }
+  P.f = (W, h, t) => {
+    const k = h / 1.75, L = at(W, 26), y = L.y + .035, s = P.schub, zu = s > 0 ? Math.sin(Math.min(1, s * 1.7) * Math.PI) : 0, tief = (.06 + .17 * P.tief + .2 * P.hocke + .12 * zu) * k * (1 - P.zug * .7), w = .11 + .13 * P.pflug
+    shift(W, V(0, -tief, (-.05 - .16 * P.hocke - .05 * P.tief) * k)); const cs = Math.cos(P.quer), sn = Math.sin(P.quer), F = (x: number, z: number) => V(x * cs + z * sn, y, -x * sn + z * cs); const vor = P.kante * .07
+    leg(W, false, F(w, vor - .05), V(.12 - P.kante * .25 + P.quer, .1, 1)); leg(W, true, F(-w, -vor - .05), V(-.12 - P.kante * .25 + P.quer, .1, 1)); for (const r of [false, true]) { const a = P.quer + (r ? 1 : -1) * .26 * P.pflug; foot(W, r, V(Math.sin(a) * .78, -.5, Math.cos(a) * .78)) }
+    const bug = .22 + .2 * P.tief + .66 * P.hocke + .55 * zu - .3 * P.zug; rot(W, 1, 23, 1, X, bug * .6); rot(W, 3, 23, 3, X, bug * .4); rot(W, 1, 23, 1, Z, P.kante * .2); rot(W, 4, 5, 4, X, -bug * .35); rot(W, 5, 5, 5, X, -bug * .38)
+    const c = at(W, 3), a = Math.sin(t * 2.2) * .008, H = P.hocke, l = P.luft, z = P.zug; for (const r of [false, true]) { const q = r ? -1 : 1; const ziel = V(q * (.33 * (1 - H) + .1 * H + .34 * l - .17 * z), c.y - (.22 + .1 * H) * k + a + .1 * l - .06 * z + (r ? 1 : -1) * P.kante * .05, c.z + (.38 + .06 * H - .2 * l + .02 * z) * k); if (s > 0) { ziel.y += (.2 - .62 * Math.min(1, s * 1.7)) * k; ziel.z += (.14 - .72 * Math.min(1, s * 1.7)) * k } arm(W, r, ziel, V(q, -.75, -.5)) }
+  }
+  return P
+}
 /** Stellgrößen einer zärtlichen Haltung; die Szene regelt sie laufend nach, bis sich die Lippen wirklich treffen */
 export interface Zartheit { /** Nach vorne beugen */ bug: number; /** Kopf nicken, neigen, drehen */ nick: number; neig: number; dreh: number; /** Auf die Zehenspitzen, in Metern */ zeh: number; /** In die Knie, in Metern */ tief: number; /** Schulterhöhe und Abstand der anderen Person */ schulter: number; weit: number; /** Ziel der rechten Hand in eigenen Koordinaten */ hand: THREE.Vector3 | null; /** Arme heben, 0..1 */ arm: number; arme: 'taille' | 'nacken' | 'offen' }
 export const zart = (arme: Zartheit['arme']): Zartheit => ({ bug: .08, nick: .05, neig: 0, dreh: 0, zeh: 0, tief: 0, schulter: 1.4, weit: .4, hand: null, arm: 1, arme })

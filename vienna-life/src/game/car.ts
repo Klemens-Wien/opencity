@@ -9,7 +9,7 @@ import type { Traffic } from '../vehicles/traffic'
 import type { Crowd } from '../people/crowd'
 import type { Site } from '../interior/build'
 export interface Ctx { world: World; props: Props; traffic: Traffic; crowd: Crowd; sites: Site[]; wet: number; ground(x: number, z: number, y: number): { y: number; surf: number } }
-const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62, 1, .98], RO = [0, .35, .1, .05, .8, 1, .7, 1, 1, .8, .5, 1, 1, 0, .06]
+const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62, 1, .98, .6, .2, .34], RO = [0, .35, .1, .05, .8, 1, .7, 1, 1, .8, .5, 1, 1, 0, .06, 1, .05, .15]
 /** Fahrzeug des Spielers: Physik, Darstellung, Schaden und Beleuchtung */
 export class Car {
   /** Gehört gerade zu einer Ausfahrt mit Chauffeur: einsteigen heißt hinten mitfahren */ gast: (() => void) | null = null

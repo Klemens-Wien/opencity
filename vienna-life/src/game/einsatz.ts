@@ -16,6 +16,7 @@ interface Kraft { a: Actor; x: number; z: number; y: number; yaw: number; tx: nu
 export interface Fall { id: number; art: Art; x: number; z: number; y: number; name: string; t: number; lvl: number; fire: Feuer[]; car: Agent | null; crew: Kraft[]; wrecks: Car[]; pat: Kraft | null; prop: THREE.Object3D[]; done: boolean; end: number; helped: boolean; dienst: boolean; ask: { x: number; z: number; r: number; label: string; cb: () => void } | null; called: number; seit: number; aus?: boolean }
 const R = Math.random, TITEL: Record<Art, string> = { brand: 'Brand', unfall: 'Verkehrsunfall', medizin: 'Medizinischer Notfall' }
 let fireM: THREE.ShaderMaterial | null = null, fireG: THREE.BufferGeometry | null = null
+export const feuerZeit = (t: number) => { if (fireM) fireM.uniforms.t.value = t }
 /** Flammen: gekreuzte Flächen mit bewegtem Rauschen */
 export class Feuer {
   m: THREE.Mesh; on = 1

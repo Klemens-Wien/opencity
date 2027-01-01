@@ -34,6 +34,12 @@ G = 8                                        # Höhenraster 8 m
 gx = np.arange(CX0 * CH, CX1 * CH + 1, G); gz = np.arange(CZ0 * CH, CZ1 * CH + 1, G)
 _X, _Z = np.meshgrid(gx, gz)
 HG = gaussian_filter(dem(_X.ravel(), _Z.ravel()).reshape(_X.shape), 1.0)
+SKI = f'public/{ZIEL}/ski.json' if ZIEL else ''
+if SKI and os.path.exists(SKI):              # Pisten sind planiert: Quergefälle und Rauschen des Höhenmodells dort glätten
+    from PIL import Image, ImageDraw
+    _im = Image.new('L', HG.shape[::-1]); _dr = ImageDraw.Draw(_im)
+    for _p in _json.load(open(SKI))['pisten']: _dr.line([((x-gx[0])/G, (z-gz[0])/G) for x, z in _p['p']], fill=255, width=max(3, round(_p['b']/G)))
+    _m = np.clip(gaussian_filter(np.array(_im)/255., 1.6)*1.5, 0, 1); HG = HG*(1-_m) + gaussian_filter(HG, 2.6)*_m
 def polys(g):
     if g is None or g.is_empty: return []
     if g.geom_type == 'Polygon': return [g]

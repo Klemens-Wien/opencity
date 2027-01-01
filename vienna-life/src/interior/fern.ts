@@ -71,6 +71,6 @@ export const yachthaus = (s: Site, D: SiteDef) => {
   s.rug(b - 5.2, 2.9, 4.6, 3, 'teppichB').sofa(b - 5.2, 4, PI, 2.8, 'lederW').sofa(b - 7.2, 2.6, PI / 2, 1.8, 'lederW').round(b - 5.2, 2.5, .5, 'marmor', .42, 'gold'); strauss(s, b - 5.2, .42, 2.5, .4); s.use(b - 5.2, 3.1, 'Platz nehmen', 'sit', { x: b - 5.2, z: 3.95, yaw: PI }, 1.1); s.npc.push({ x: a + 7.4, z: 5.4, yaw: -PI / 2, role: 'gast' }, { x: 2.6, z: zm, yaw: -PI / 2, role: 'gast' }); for (const u of [-3.6, 3.6]) buchs(s, u, 1.1, 'kugel', 0, 'nero'); gemaelde(s, a + .34, 2, 17.6, PI / 2, 2.6, 1.7, 77)
   for (const z of [4, 11, 18]) s.lamp(0, 4.3, z, 22, 0xffe6c8, 12); s.raeume.push({ x0: a, x1: b, z0: 0, z1: d, name: 'Maison Nautique Azur', text: 'Holzrippen wie in einem Schiffsbauch, ein Mahagoniboot in Originalgröße und draußen die echten Yachten am Kai.', y: 0 })
 }
-register({ id: 'yachthaus', place: 'yachthaus', name: 'Maison Nautique Azur', kind: 'laden', w: 30, d: 22, h: 6.8, build: yachthaus, adr: 'Port Hercule, Monaco, am Kai' })
+register({ id: 'yachthaus', place: 'yachthaus', name: 'Maison Nautique Azur', kind: 'laden', w: 30, d: 22, h: 6.8, build: yachthaus, adr: WELT.id === 'dubai' ? 'Dubai Harbour, am Kai' : 'Port Hercule, Monaco, am Kai' })
 /** Umbauten für die geladene Welt */
 export function ausstatten() { if (WELT.id === 'riviera') { Object.assign(siteDef('casino'), { w: 20, d: 20, h: 6.4, build: spielsaal, kind: 'laden' }) } }

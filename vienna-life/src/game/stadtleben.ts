@@ -55,7 +55,8 @@ interface Leben { G: THREE.Group; leute: { a: Actor; f?: (dt: number, t: number)
 /** Straßenleben außerhalb Wiens */
 const AUSSEN: Partial<Record<WeltId, (s: any) => [string, number, number, number, () => Promise<Leben> | Leben][]>> = {
   riviera: s => [['musik1', 108, -46, 90, () => s.musik(108, -46, 0)], ['taub1', 128, -8, 110, () => s.tauben(128, -8, 6, 26)], ['musik2', -12558, 4630, 90, () => s.musik(-12558, 4630, 1)], ['taub2', -12540, 4650, 110, () => s.tauben(-12540, 4650, 7, 30)], ['musik3', -13520, 4905, 90, () => s.musik(-13520, 4905, 2)]],
-  engadin: s => [['musik1', 60, 30, 90, () => s.musik(60, 30, 0)]]
+  engadin: s => [['musik1', 60, 30, 90, () => s.musik(60, 30, 0)]],
+  dubai: s => [['musik1', -150, 330, 90, () => s.musik(-150, 330, 0)], ['musik2', -13300, 12960, 90, () => s.musik(-13300, 12960, 1)], ['taub1', 4560, -7380, 110, () => s.tauben(4560, -7380, 6, 26)]]
 }
 export class Stadtleben {
   hindernis: Obst[] = []; O: Ort0[] = []; t = 0; private pr = 0; private L0: THREE.PointLight[] = []

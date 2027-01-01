@@ -39,4 +39,23 @@ if ZIEL and 'see' not in d:
         rand=binary_dilation(m,iterations=1)&~m; H[rand]=np.maximum(H[rand],np.median(H[m])+.3)
     if 'meer' in W:
         H[:]=np.where(meer,0,np.maximum(H,.9)); H[meer]=0
+    if W.get('glatt'):                                   # Das Höhenmodell sieht Dächer statt Straßen: Stadt kräftig glätten, Dünen dort formen, wo wirklich Wüste ist
+        from scipy.ndimage import percentile_filter, distance_transform_edt, zoom
+        k=4; hh=np.maximum(H,.9)[:H.shape[0]//k*k,:H.shape[1]//k*k].reshape(H.shape[0]//k,k,H.shape[1]//k,k).min((1,3)); hh=percentile_filter(hh,35,13); hh=gaussian_filter(hh,W['glatt']/k); S0=np.pad(zoom(hh,k,order=1),((0,H.shape[0]-hh.shape[0]*k),(0,H.shape[1]-hh.shape[1]*k)),mode='edge'); S0=np.clip(S0,1.6,None)
+        ufer=distance_transform_edt(~meer)*mpp; S0=1.1+(S0-1.1)*np.clip((ufer-10)/160,0,1)
+        im=Image.new('L',H.shape[::-1]); dr=ImageDraw.Draw(im)
+        for na in('segment','building','land_use','water'):
+            for x in pq.read_table(f'{G}/{na}.parquet',columns=['geometry','class']).to_pylist():
+                if na=='land_use' and x['class'] in('construction','brownfield','greenfield','industrial','protected','military') or x['class'] in('track','path','ocean','unknown'): continue
+                g=shapely.from_wkb(x['geometry'])
+                for p in getattr(g,'geoms',[g]):
+                    if p.geom_type=='Polygon': dr.polygon(f(p.exterior.coords),fill=1)
+                    elif p.geom_type=='LineString': dr.line(f(p.coords),fill=1,width=2)
+        pi=[shapely.from_wkb(x['geometry']) for x in pq.read_table(f'{G}/infrastructure.parquet',columns=['class','geometry']).to_pylist() if x['class'] in('runway','taxiway','apron')]
+        if pi:                                           # Flughafengelände bleibt eben
+            for p in (lambda q:getattr(q,'geoms',[q]))(shapely.union_all([g.buffer(.0035) for g in pi])): dr.polygon(f(p.exterior.coords),fill=1)
+        frei=distance_transform_edt((np.array(im)==0)&~meer)*mpp; a=np.clip((frei-45)/260,0,1)**1.15
+        yy,xx=np.mgrid[:H.shape[0],:H.shape[1]]*mpp; rs=np.random.default_rng(5); n_=lambda s: gaussian_filter(rs.standard_normal(H.shape),s/mpp); N=lambda s:(lambda q:q/q.std())(n_(s))
+        w1=N(190); w2=N(75); u=(xx*.82+yy*.57)/165+w1*.42+w2*.10; r=u-np.floor(u); k1=np.where(r<.72,(r/.72)**1.35,((1-r)/.28)**.9); u2=(xx*.95-yy*.3)/62+w2*.3; r2=u2-np.floor(u2); k2=np.where(r2<.68,(r2/.68)**1.3,(1-r2)/.32)
+        D=(k1*(.55+.45*np.clip(N(260)*.5+.6,0,1.4))*W['duenen']+k2*2.4+N(150)*1.2+1)*a; D=gaussian_filter(D,.6); H[:]=np.where(meer,0,S0+np.maximum(D,0)); np.save(f'{G}/wueste.npy',a.astype(np.float32)); print('Wüste',round((a>.5).sum()*mpp**2/1e6,1),'km2, höchste Düne',round(float(D.max()),1))
     d['H']=H; d['see']=1; np.savez(f'{G}/dem.npz',**d); print('Meer',round(meer.sum()*mpp**2/1e6,1),'km2, Seen',nS)

@@ -4,7 +4,8 @@ import sys,os,json,math,numpy as np
 from scipy import ndimage as nd
 S=os.environ['SCAN']; welt=sys.argv[1]; out={}
 KL=[('giga',74,15),('mega',46,10.5),('sport',20,6.2),('klein',11,4.2)]
-MAX=dict(hercule=dict(giga=4,mega=16,sport=44,klein=60),font=dict(giga=0,mega=3,sport=26,klein=40),nizza=dict(giga=2,mega=9,sport=34,klein=46))
+MAX=dict(hercule=dict(giga=4,mega=16,sport=44,klein=60),font=dict(giga=0,mega=3,sport=26,klein=40),nizza=dict(giga=2,mega=9,sport=34,klein=46),
+    dharbour=dict(giga=5,mega=14,sport=30,klein=20),dmarina=dict(giga=0,mega=9,sport=44,klein=50))
 for n in sys.argv[2:]:
     m=json.load(open(f'{S}/scan_{n}.json')); W,H=m['W'],m['H']; b=open(f'{S}/scan_{n}.bin','rb').read()
     s=np.frombuffer(b,np.uint8,W*H).reshape(H,W); t=np.frombuffer(b,np.float32,W*H,W*H).reshape(H,W)

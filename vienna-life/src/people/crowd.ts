@@ -1,3 +1,4 @@
+import { VOLK } from '../reise/leute'
 import * as THREE from 'three'
 import type { Graph } from '../world/graph'
 import type { Ground } from '../world/ground'
@@ -7,7 +8,7 @@ import { std } from '../render/materials'
 type St = 'walk' | 'idle' | 'talk' | 'phone' | 'wait' | 'flee' | 'sit' | 'look' | 'cross' | 'halt' | 'down' | 'duck' | 'enter' | 'exit' | 'komm'
 export interface Ped { id: number; m: number; x: number; y: number; z: number; yaw: number; st: St; t: number; ph: number; v: number; kind: number; edge: number; dir: number; s: number; off: number; side: number; c0: number[]; c1: number[]; size: number; fear: number; mate: number; fx: number; fz: number; name: string; mood: number; clip: string; hold: number; /** Querung: Ziel und Kreuzungsknoten */ tx?: number; tz?: number; zc?: number; spot?: string }
 const TOP = [[.03, .05, .1], [.3, .04, .05], [.05, .12, .07], [.35, .33, .3], [.55, .48, .36], [.02, .02, .025], [.15, .1, .22], [.4, .18, .07], [.08, .16, .3], [.6, .6, .58]], LEG = [[.015, .016, .02], [.03, .05, .1], [.12, .1, .08], [.05, .055, .06], [.25, .22, .17]]
-const FN = ['Anna', 'Lena', 'Sophie', 'Marie', 'Katharina', 'Elif', 'Jovana', 'Magdalena', 'Hannah', 'Theresa', 'Ivana', 'Clara'], MN = ['Lukas', 'Maximilian', 'Jakob', 'Felix', 'Paul', 'Emre', 'Stefan', 'Marko', 'Florian', 'Georg', 'Dejan', 'Matthias'], LN = ['Gruber', 'Huber', 'Wagner', 'Pichler', 'Steiner', 'Novak', 'Yilmaz', 'Berger', 'Leitner', 'Jovanović', 'Hofer', 'Horvath', 'Eder', 'Fuchs']
+const FN = VOLK.f, MN = VOLK.m, LN = VOLK.n
 /** Von außen gesteuerte Personen, z. B. Fahrgäste */
 export type Guest = Pick<Ped, 'm' | 'x' | 'y' | 'z' | 'yaw' | 'size' | 'clip' | 'ph' | 'c0' | 'c1'>
 /** Aussehen aus einer Zahl, damit dieselbe Person gleich bleibt */

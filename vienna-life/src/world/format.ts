@@ -16,7 +16,7 @@ export const HM = 56, HN = CH / GRID + 1 + 2 * HM
 export const FAC = ['rich_g','rich_p0','rich_p1','rich_u','rich_t','plain_g','plain_u','plain_t','bar_g','bar_p','bar_u','bied_u','jug_g','jug_u','post_u','gem_u','mod_u0','mod_u1','off_g','off_u','cur_u','shop0','shop1','shop2','door0','door1','house_u','ind0','ind1','shed','ash','lancet','blind','green'] as const
 export const ROOF0 = FAC.length            // Dachlayer folgen auf die Fassadenlayer
 export const L = Object.fromEntries(FAC.map((n, i) => [n, i])) as Record<(typeof FAC)[number], number>
-export const enum Surf { Asphalt, Setts, Slabs, Side, Grass, Forest, Gravel, Water, Field, Sand, Pitch, Vine, Ballast, Tarmac, Apron, Fels, Eis }
+export const enum Surf { Asphalt, Setts, Slabs, Side, Grass, Forest, Gravel, Water, Field, Sand, Pitch, Vine, Ballast, Tarmac, Apron, Fels, Eis, Piste }
 export interface Buf { [k: string]: ArrayBufferView }
 export interface ChunkOut {
   /** Dachhöhe über 100 m in cm, 0 = frei */ tops?: Uint16Array

@@ -6,6 +6,13 @@ from shapely.ops import substring
 def seven(ch):                                     # Pistenziffern als Striche in einem Feld 0..1 x 0..2
     return {'1':[[(.5,0),(.5,2)],[(.5,2),(.25,1.6)]],'2':[[(0,2),(1,2),(1,1.1),(0,.7),(0,0),(1,0)]],'3':[[(0,2),(1,2),(1,0),(0,0)],[(.3,1.05),(1,1.05)]],'4':[[(.75,0),(.75,2),(0,.6),(1,.6)]],'0':[[(0,0),(1,0),(1,2),(0,2),(0,0)]],'5':[[(1,2),(0,2),(0,1.1),(1,.9),(1,0),(0,0)]],'7':[[(0,2),(1,2),(.3,0)]],'8':[[(0,0),(1,0),(1,2),(0,2),(0,0)],[(0,1),(1,1)]],'6':[[(1,2),(0,1.2),(0,0),(1,0),(1,1),(0,1)]],'9':[[(0,0),(1,.8),(1,2),(0,2),(0,1),(1,1)]]}[ch]
 def build(inf, bld, lu):
+    if ZIEL and W.get('piste'): # stückweise eingetragene Pisten zu ganzen verbinden, kurze Modellflugplätze weglassen
+        rl=[x for x in inf if x['class']=='runway' and x['g'].geom_type=='LineString']; byr=collections.defaultdict(list)
+        for x in rl: byr[dict(x['source_tags'] or []).get('ref')].append(x)
+        inf=[x for x in inf if x['class']!='runway']
+        for r,L in byr.items():
+            P=np.array([p for x in L for p in x['g'].coords]); c=P.mean(0); u=np.linalg.svd(P-c,full_matrices=False)[2][0]; t=(P-c)@u; a,b=c+u*t.min(),c+u*t.max()
+            if t.max()-t.min()>=W['piste']: inf.append({**L[0],'g':shapely.LineString([a,b])})
     A=[x for x in inf if x['class'] in('runway','taxiway','taxilane','stopway','apron','helipad','airport_gate')]
     tag=lambda x:dict(x['source_tags'] or [])
     P13=[];P14=[];M=[]                              # Markierungen: Art, Punkte, Breite. 5 = gelb, 6 = Pistenweiß
@@ -116,6 +123,11 @@ def build(inf, bld, lu):
             else: i+=1
         rw.sort(key=lambda r:-math.dist(r['a'],r['b']))
     js=dict(runways=rw,nodes=NX,edges=E,stands=[{k:v for k,v in z.items() if k!='f'} for z in st],heli=[[round(p.x,2),round(p.y,2),round(float(dem(p.x,p.y)[0]),2)] for p in hp],aprons=[[[round(x,1),round(y,1)] for x,y in p.exterior.simplify(1).coords] for g in P14 for p in polys(g)])
+    for r in rw:      # Parallele Pisten mit gleichem Namen: links und rechts aus der Lage
+        for s in rw:
+            if s is r or s['na']!=r['na'] or r['na'][-1] in 'LRC': continue
+            dx,dz=r['b'][0]-r['a'][0],r['b'][1]-r['a'][1]; seite=dx*(s['a'][1]-r['a'][1])-dz*(s['a'][0]-r['a'][0]); na,nb=r['na'],r['nb']
+            r['na'],r['nb'],s['na'],s['nb']=(na+'L',nb+'R',na+'R',nb+'L') if seite>0 else (na+'R',nb+'L',na+'L',nb+'R'); r['id']=r['na']+'/'+r['nb']; s['id']=s['na']+'/'+s['nb']
     print('Flughafen: Rollknoten',len(NX),'Stände',collections.Counter(z['k'] for z in st),[ (r['id'],r['na'],r['nb'],r['ya'],r['yb']) for r in rw],flush=True)
     return tx,ap,M,js
 def re_(n): return n and any(k in n for k in('Pier','Terminal'))

@@ -144,7 +144,13 @@ def kachel(L,n=250,g=1024):                                # Riesige Flächen (M
     return o
 if ZIEL:
     Wp=kachel(Wp); [lay.__setitem__(k,kachel(v)) for k,v in list(lay.items())]
-S={k:(STRtree(v),v) for k,v in dict(road=[r['poly'] for r in g_road if 'paving_stones' not in r['surf']],cob=[r['poly'] for r in cob],ped=[r['poly'] for r in peds if not r['b']]+lay[2],feet=[r['poly'] for r in feet if not r['b']],rail=[r['poly'] for r in rails if not r['b']],water=Wp,bld=allg,urb=urb,l4=lay[4],l5=lay[5],l8=lay[8],l9=lay[9],l10=lay[10],l11=lay[11],l15=lay[15],c5=lay[105],c4=lay[104],c9=lay[109],c15=lay[115],taxi=polys(TAXI),apr=polys(APR),park=PK).items()}
+PST=[]; LTR=[]
+if os.path.exists(f'{OUT}/ski.json'):                     # Präparierte Pisten und Liftschneisen; querende Forstwege verschwinden im Winter unter der Piste
+    J=json.load(open(f'{OUT}/ski.json')); PST=polys(shapely.union_all([shapely.LineString(p['p']).buffer(p['b']/2,quad_segs=4) for p in J['pisten']]).buffer(6).buffer(-6)); LTR=[shapely.LineString(l['p']).buffer(6) for l in J['lifte']]
+    PST=kachel(PST); frei_=shapely.union_all([r['poly'].buffer(1) for r in g_road if r['c'] in('motorway','trunk','primary','secondary','tertiary','residential')]); PST=[q for p in PST for q in polys(p.difference(frei_))]
+S={k:(STRtree(v),v) for k,v in dict(road=[r['poly'] for r in g_road if 'paving_stones' not in r['surf']],cob=[r['poly'] for r in cob],ped=[r['poly'] for r in peds if not r['b']]+lay[2],feet=[r['poly'] for r in feet if not r['b']],rail=[r['poly'] for r in rails if not r['b']],water=Wp,bld=allg,urb=urb,l4=lay[4],l5=lay[5],l8=lay[8],l9=lay[9],l10=lay[10],l11=lay[11],l15=lay[15],c5=lay[105],c4=lay[104],c9=lay[109],c15=lay[115],pst=PST,ltr=LTR,taxi=polys(TAXI),apr=polys(APR),park=PK).items()}
+if ZIEL=='dubai':                                          # Zwischen den Hochhäusern liegt Pflaster und Rasen, kein Wüstensand
+    for k,f in(('pfl',lambda b:b['F']>=5 or b['g'].area>700),('tur',lambda b:b['F']>=12),('hof',lambda b:True)): v=[b['g'] for b in bld if f(b)]; S[k]=(STRtree(v),v)
 def near(k,box):
     t,v=S[k]; 
     return [v[i] for i in t.query(box)]
@@ -166,13 +172,16 @@ def ground(box):
         g=shapely.intersection(free,PO(g),grid_size=.01)
         ps=[p for p in polys(g) if p.area>eps]
         if ps: free=PO(shapely.difference(free,shapely.union_all(ps),grid_size=.01)); res.extend((l,p) for p in ps)
-    take(13,U(near('taxi',box),box)); take(14,U(near('apr',box),box)); take(0,road); take(1,cb); take(7,wtr); take(12,rail)
+    take(13,U(near('taxi',box),box)); take(14,U(near('apr',box),box)); take(17,shapely.difference(U(near('pst',box),box),B.buffer(1.5)) if PST else shapely.Polygon()); take(0,road); take(1,cb); take(7,wtr); take(12,rail)
     greens=shapely.union_all([U(near(k,box),box) for k in('l4','l5','l11','l8','l10')])
     take(2,ped); take(13,shapely.difference(U(near('park',big),big),B.buffer(.3)))
     take(6,shapely.intersection(feet,greens)); take(10,U(near('l10',box),box)); take(9,U(near('l9',box),box)); take(11,U(near('l11',box),box)); 
+    if LTR: take(4,U(near('ltr',box),box))
     take(5,U(near('l5',box),box)); take(4,U(near('l4',box),box)); take(8,U(near('l8',box),box))
     if ZIEL: take(15,U(near('l15',box),box))
     take(3,feet); take(3,side); take(3,ub)
+    if 'pfl' in S:
+        for l,k,r in((2,'pfl',21),(4,'tur',34),(3,'hof',5)): take(l,U([g.buffer(r,quad_segs=2) for g in near(k,box.buffer(r+4))],box))
     if ZIEL: [take(k,U(near('c%d'%k,box),box)) for k in(5,15,4,9)]
     take(W.get('grund',4),free,.2)
     return res, road.union(cb)
@@ -298,7 +307,8 @@ def rgb565(c,sat,lo,hi):
         if not re.fullmatch('#[0-9a-fA-F]{6}',c): return 0
         c=[int(c[j:j+2],16) for j in (1,3,5)]
     h,s,v=colorsys.rgb_to_hsv(*[x/255 for x in c]); r,g,b=colorsys.hsv_to_rgb(h,min(s,sat),min(hi,max(lo,v))); return max(1,round(r*31)<<11|round(g*63)<<5|round(b*31))
-def farben(b): return rgb565(b.get('fc') if b.get('fc')!='#000000' else None,.55,.3,.97),rgb565(b.get('rc'),.62,.16,.92),WMAT.get(b.get('fm'),0)|DMAT.get(b.get('rm'),0)<<4
+SATT=.2 if ZIEL=='dubai' else .55      # gemalte Kartenfarben sind dort oft grell
+def farben(b): return rgb565(b.get('fc') if b.get('fc')!='#000000' else None,SATT,.3,.97),rgb565(b.get('rc'),.62,.16,.92),WMAT.get(b.get('fm'),0)|DMAT.get(b.get('rm'),0)<<4
 if not ZIEL and os.path.exists('public/world/ubahn.json'):
     for L_,l in json.load(open('public/world/ubahn.json')).items():
         n=len(l['x']); z=[shapely.LineString([(l['x'][i],l['z'][i]),(l['x'][i+1],l['z'][i+1])]).buffer(5) for i,c in enumerate(l['k']) if c!='u']

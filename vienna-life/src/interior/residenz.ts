@@ -95,7 +95,8 @@ export const STIL: Record<string, Stil> = {
   garten: { wand: 'creme', wand2: 'blau', boden: 'eiche', bad: 'fliese', badB: 'marmor', metall: 'gold', holz: 'eiche', front: 'salbei', platte: 'marmor', sofa: 'stoffC', sessel: 'samt', bett: 'stoffB', lampe: 'schirm', stuck: true, h: 3.5, q: 1, extra: 'bibliothek', rahmen: 'lack' },
   meer: { wand: 'weiss', wand2: 'marmor', boden: 'marmor', bad: 'marmor', badB: 'marmor', metall: 'gold', holz: 'eiche', front: 'lack', platte: 'nero', sofa: 'lederW', sessel: 'stoffB', bett: 'stoffC', lampe: 'kugel', stuck: false, h: 3.6, q: 1, extra: 'kino', rahmen: 'schwarz' },
   riviera: { wand: 'creme', wand2: 'blau', boden: 'marmor', bad: 'marmor', badB: 'nero', metall: 'gold', holz: 'nuss', front: 'creme', platte: 'marmor', sofa: 'stoffC', sessel: 'samt', bett: 'samt', lampe: 'luster', stuck: true, h: 3.7, q: -1, extra: 'wein', rahmen: 'lack' },
-  alpin: { wand: 'creme', wand2: 'eiche', boden: 'eiche', bad: 'nero', badB: 'nuss', metall: 'schwarz', holz: 'nuss', front: 'nuss', platte: 'nero', sofa: 'leder', sessel: 'stoffC', bett: 'stoffG', lampe: 'schirm', stuck: false, h: 3.4, q: 1, extra: 'bibliothek', rahmen: 'schwarz' }
+  alpin: { wand: 'creme', wand2: 'eiche', boden: 'eiche', bad: 'nero', badB: 'nuss', metall: 'schwarz', holz: 'nuss', front: 'nuss', platte: 'nero', sofa: 'leder', sessel: 'stoffC', bett: 'stoffG', lampe: 'schirm', stuck: false, h: 3.4, q: 1, extra: 'bibliothek', rahmen: 'schwarz' },
+  oase: { wand: 'creme', wand2: 'nero', boden: 'marmor', bad: 'nero', badB: 'marmor', metall: 'gold', holz: 'nuss', front: 'lack', platte: 'marmor', sofa: 'lederW', sessel: 'bord', bett: 'samt', lampe: 'luster', stuck: false, h: 3.7, q: 1, extra: 'kino', rahmen: 'schwarz' }
 }
 export const PW = 20, PD = 22
 export const residenz = (k: string) => (s: Site, D: SiteDef) => {

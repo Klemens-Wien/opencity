@@ -18,7 +18,9 @@ export const HALLEN: Record<string, { name: string; w: number; d: number; h: num
   rv_sky: { name: 'Tour Azur', w: 14.4, d: 20.4, h: 6.4, art: 'modern', wand: 'marmor', boden: 'marmor', holz: 'eiche', metall: 'gold', stein: 'nero', sofa: 'lederW', onyx: 0x4fb0c4, licht: 'ringe' },
   rv_hafen: { name: 'Résidence du Port', w: 14, d: 20.4, h: 6.4, art: 'palais', wand: 'creme', sockel: 'marmor', saeule: { l: 2, c: 0xf0d2b0, r: .07, s: 2 }, tuch: 'teppichB', laeufer: 'teppichB', kamin: 'marmor', himmel: 0x8fc8ec, blumen: [0xffffff, 0xf0a0c0, 0xf6e27a] },
   rv_nizza: { name: 'Palais Promenade', w: 14, d: 20.4, h: 6.4, art: 'palais', wand: 'weiss', sockel: 'lack', saeule: { l: 2, c: 0xffffff, r: .08, s: 2.2 }, tuch: 'samt', laeufer: 'bord', kamin: 'marmor', himmel: 0xf4c8a8, blumen: [0xe8a0b8, 0xffffff, 0xc3203a] },
-  en_pent: { name: 'Chesa Serlas', w: 14, d: 20, h: 5.8, art: 'modern', wand: 'eiche', boden: 'nero', holz: 'nuss', metall: 'schwarz', stein: 'nero', sofa: 'leder', onyx: 0xe8a040, licht: 'birnen' }
+  en_pent: { name: 'Chesa Serlas', w: 14, d: 20, h: 5.8, art: 'modern', wand: 'eiche', boden: 'nero', holz: 'nuss', metall: 'schwarz', stein: 'nero', sofa: 'leder', onyx: 0xe8a040, licht: 'birnen' },
+  db_sky: { name: 'Burj Al Nujoom', w: 14.4, d: 20.4, h: 6.6, art: 'modern', wand: 'marmor', boden: 'marmor', holz: 'nuss', metall: 'gold', stein: 'nero', sofa: 'lederW', onyx: 0xe8b050, licht: 'ringe' },
+  db_marina: { name: 'Marina Crown', w: 14.4, d: 20.4, h: 6.2, art: 'modern', wand: { l: 5, c: 0x7d766c, r: .85, s: 1.1 }, boden: 'nero', holz: 'wenge', metall: 'gold', stein: 'marmor', sofa: 'lederS', onyx: 0x4fb0c4, licht: 'ringe' }
 }
 const SPIEGEL: Mat = { l: 5, c: 0xc9b79c, r: .16, m: 1, s: 6 }
 const bilder = new Map<string, THREE.Texture>()

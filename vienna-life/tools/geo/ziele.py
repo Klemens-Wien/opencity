@@ -40,7 +40,7 @@ def stil(z, o, f, a, u, c, h):
         if f >= 12 or (h or 0) > 45: return 'glass' if u < .72 else 'modern'
         if halle: return 'indus' if f <= 2 and k != 'retail' else 'glass'
         if f >= 4: return 'glass' if u < .3 else 'modern' if u < .8 else 'office'
-        return 'house' if a < 900 else 'modern'
+        return 'modern'
     if z == 'london':
         if f >= 11: return 'glass' if u < .7 else 'modern'
         if halle and a > 1200 and d > 2500: return 'indus' if f <= 2 else 'office'
