@@ -6,10 +6,16 @@ let H: Uint16Array, hx = 0, hz = 0, base = '', ordner = '', index: Record<string
 const regions = new Map<string, Promise<Map<string, DataView>>>()
 netz.gleichzeitig = 2
 const gunzip = (url: string) => hole(url, packe)
+/** Manche Ablagen erlauben nur wenige Dateien: dann stecken die Regionen einer Spalte gemeinsam in einem Paket (tools/pakete.mjs) */
+let paket = false; const pakete = new Map<string, Promise<ArrayBuffer>>()
+function stueck(k: string) {
+  if (!paket) return gunzip(`${base}${ordner}/r_${k}.bin`); const [i, j] = k.split('_'); let p = pakete.get(i); if (!p) { p = hole(`${base}${ordner}/p_${i}.bin`, b => b); pakete.set(i, p); p.catch(() => pakete.delete(i)); if (pakete.size > 4) pakete.delete(pakete.keys().next().value!) }
+  return p.then(b => { const v = new DataView(b), o = v.getUint32(4 + +j * 8, true), n = v.getUint32(8 + +j * 8, true); return packe(b.slice(o, o + n)) })
+}
 function region(k: string) {
   let p = regions.get(k)
   if (!p) {
-    p = gunzip(`${base}${ordner}/r_${k}.bin`).then(b => { const m = new Map<string, DataView>(); let o = 0; for (const [x, z, n] of index[k]) { m.set(x + ',' + z, new DataView(b, o, n)); o += n } return m })
+    p = stueck(k).then(b => { const m = new Map<string, DataView>(); let o = 0; for (const [x, z, n] of index[k]) { m.set(x + ',' + z, new DataView(b, o, n)); o += n } return m })
     regions.set(k, p); p.catch(() => regions.delete(k))
     if (regions.size > 9) regions.delete(regions.keys().next().value!)
   }
@@ -333,7 +339,7 @@ function deck(g: Mesh, p: Float32Array, w: number, c: number, x0: number, z0: nu
 }
 self.onmessage = async (e: MessageEvent) => {
   const m = e.data
-  if (m.t === 'init') { base = m.base; ordner = m.ordner; fort = m.fort ?? []; frei = m.frei ?? []; eis = !!m.eis; index = m.regions; setFormat(m.format); return }
+  if (m.t === 'init') { base = m.base; ordner = m.ordner; fort = m.fort ?? []; frei = m.frei ?? []; eis = !!m.eis; index = m.regions; paket = !!m.paket; setFormat(m.format); return }
   const k = `${Math.floor((m.cx - CX0) / 8)}_${Math.floor((m.cz - CZ0) / 8)}`
   try { const dv = (await region(k)).get(m.cx + ',' + m.cz); if (!dv) throw new Error('kein Chunk ' + m.cx + ',' + m.cz); H = m.h; hx = m.cx * CH / GRID - HM; hz = m.cz * CH / GRID - HM; const [o, tr] = build(m.cx, m.cz, m.lod, new DataView(dv.buffer, dv.byteOffset, dv.byteLength)); (self as any).postMessage(o, tr) }
   catch (err) { (self as any).postMessage({ err: String(err), cx: m.cx, cz: m.cz, lod: m.lod }) }
