@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { CSM } from 'three/examples/jsm/csm/CSM.js'
 import { WELT, DAHEIM, KARTEN } from '../reise/ziel'
-import { CH, CX0, CX1, CZ0, CZ1 } from '../world/format'
+import { CH, CX0, CX1, CZ0, CZ1, MEER } from '../world/format'
 /** Von allen Weltmaterialien geteilte Uniforms. */
 export const U = {
   uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uPud: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uDry: { value: 0 }, uHour: { value: 12 }, uGlow: { value: new THREE.Color(1, .70, .42) },
@@ -92,17 +92,19 @@ vF=uv; vD=aD; vCol=aC.rgb*aC.rgb; vWN=normal; vWP=(modelMatrix*vec4(transformed,
 precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uHour,uTime; uniform vec3 uGlow,uSunC,uSunDir,uAmb; varying vec2 vF; flat varying vec4 vD; varying vec3 vCol; varying vec3 vWN; varying vec3 vWP; vec4 fN; vec3 fT,fB,fNg; float fGlass; vec3 fEm;${CLIP}${NOISE}${ROOM}`)
       .replace('#include <map_fragment>', `${CUT}
 vec4 tx=texture(tA,vec3(vF,vD.x)); fN=texture(tN,vec3(vF,vD.x)); fNg=normalize(vWN); float fl=step(.985,abs(fNg.y));
-fT=fl>.5?vec3(1,0,0):normalize(vec3(-fNg.z,0.,fNg.x)); fB=cross(fT,fNg); fGlass=vD.x>33.5?0.:smoothstep(.35,.65,fN.b); fEm=vec3(0.);
+fT=fl>.5?vec3(1,0,0):normalize(vec3(-fNg.z,0.,fNg.x)); fB=cross(fT,fNg);
+// Aus der Ferne sind Fenster kleiner als ein Bildpunkt: dann zählt der Mittelwert, sonst flimmert die Fassade
+float fw=max(length(dFdx(vF)),length(dFdy(vF))),ferne=smoothstep(.28,.9,fw); fGlass=vD.x>33.5?0.:mix(smoothstep(.35,.65,fN.b),fN.b*.8,ferne); fEm=vec3(0.);
 vec3 alb=mix(tx.rgb,tx.rgb*vCol,tx.a);${WELT.id === 'riviera' || WELT.id === 'dubai' ? ' if(vD.x>13.5&&vD.x<19.5) alb=min(alb*1.75,vec3(.80,.77,.71)); if(vD.x>36.5) alb=min(alb*1.5,vec3(.62,.58,.52));' : ''}
 if(vD.x>33.5&&vD.z>2.5){ int dl=int(vD.x+.5)-34; vec3 dm=dl==0?vec3(.169,.029,.012):dl==1?vec3(.027,.021,.019):dl==2?vec3(.09,.243,.175):dl==3?vec3(.151,.157,.166):vec3(.184,.179,.16); vec3 rt=tx.rgb/dm; alb=vCol*.8*clamp(mix(vec3(dot(rt,vec3(.4,.4,.2))),rt,.35),.25,2.2); } float dirt=fbm(vWP.xz*.35+vWP.y*.22+vD.y); alb*=mix(1.,.80+.30*dirt,step(vD.x,33.5)*.8); if(vD.x>20.5&&vD.x<23.5) alb=max(alb,vec3(.035,.03,.028));
 vec3 V=normalize(vWP-cameraPosition); float dist=length(vWP-cameraPosition);
 if(fGlass>.02 && vD.x<33.5){
   vec2 cell=floor(vF); float sd=h21(cell+vD.y*3.7+floor(vWP.xz*.02)); float shop=vD.z>1.5?1.:0.;
-  float occ=h21(cell+vec2(vD.y,17.)); float late=smoothstep(22.5,25.,uHour<6.?uHour+24.:uHour); float on=shop>.5?1.:step(occ,mix(.46,.13,late)); on*=smoothstep(.12,.45,uNight);
+  float occ=h21(cell+vec2(vD.y,17.)); float late=smoothstep(22.5,25.,uHour<6.?uHour+24.:uHour); float voll=mix(.46,.13,late),on=shop>.5?1.:mix(step(occ,voll),voll*1.15,ferne); on*=smoothstep(.12,.45,uNight);
   float lum; vec3 rm; vec3 vT=vec3(dot(V,fT),dot(V,fB),dot(V,fNg));
-  if(dist<${q > 0 ? '170.' : '70.'}) rm=room(vF,vT,sd*91.,shop,on,lum); else {rm=mix(vec3(.42,.36,.3),vec3(.3,.33,.36),h21(vec2(sd,3.)))*(.7+.5*h21(floor(vF*vec2(5.,4.))+sd));lum=.55;}
-  float cur=shop>.5?0.:step(.45,h21(cell+vD.y+5.)); vec2 p=fract(vF); float cs=cur*smoothstep(.0,.05,abs(p.x-.5)-.09-.12*h21(cell+2.)); vec3 cc=vec3(.86,.84,.78)*(.8+.2*sin(p.x*140.));
-  rm=mix(rm,cc,cs*.85); vec3 warm=mix(vec3(1.,.72,.42),vec3(.9,.95,1.),step(.86,sd)); fEm=rm*lum*warm*on*(shop>.5?1.7:1.35)*fGlass;
+  if(dist<${q > 0 ? '170.' : '70.'}) rm=room(vF,vT,sd*91.,shop,on,lum); else { vec2 pz=fract(vF); float mob=step(pz.y,.16+.24*h21(floor(vF*vec2(3.,1.))+sd)),fe2=smoothstep(.05,.2,fw); rm=mix(vec3(.42,.36,.3),vec3(.3,.33,.36),mix(h21(vec2(sd,3.)),.5,ferne)); rm*=mix((.62+.62*smoothstep(.1,.95,pz.y))*(1.-.55*mob),.85,fe2); lum=mix(.38+.34*h21(vec2(sd,8.)),.55,ferne); }
+  float cur=shop>.5?0.:mix(step(.45,h21(cell+vD.y+5.)),.5,ferne); vec2 p=fract(vF); float cs=cur*smoothstep(.0,.05,abs(p.x-.5)-.09-.12*h21(cell+2.)); vec3 cc=vec3(.86,.84,.78)*(.8+.2*sin(p.x*140.));
+  rm=mix(rm,cc,cs*.85); vec3 warm=mix(vec3(1.,.72,.42),vec3(.9,.95,1.),mix(step(.86,sd),.14,ferne)); fEm=rm*lum*warm*on*(shop>.5?1.7:1.35)*fGlass;
   if(shop>.5) fEm+=rm*lum*vec3(1.,.9,.76)*(1.-uNight)*(.10+.16*step(.35,sd))*fGlass; else fEm+=rm*(.018+.03*cs)*(1.-uNight)*fGlass;
   alb=mix(alb,vD.x>19.5&&vD.x<20.5?vec3(.05,.065,.075):mix(rm*(.10+.22*cs),rm*.14,shop),fGlass);
 }
@@ -181,7 +183,7 @@ export function farMaterial(map: THREE.Texture) {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vWN;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWN; uniform sampler2D tMask; uniform float uNight,uTime,uSnow,uDry; uniform vec4 uFlora; uniform vec3 uGlow; varying vec3 vWP;${NOISE}\nfloat wat;`)
-      .replace('#include <map_fragment>', `if(texture2D(tMask,vMapUv).r>.5) discard;\n#include <map_fragment>\nwat=smoothstep(1.35,1.6,diffuseColor.b/max(.001,diffuseColor.r)); diffuseColor.rgb*=.75+.5*fbm(vWP.xz*.06); { float gr=smoothstep(1.02,1.25,diffuseColor.g/max(.001,diffuseColor.r)); float gl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,gl*vec3(.92,1.08,.60),gr*.6); diffuseColor.rgb=mix(diffuseColor.rgb,gl*mix(vec3(1.35,1.02,.62),vec3(1.7,.95,.35),uFlora.y),gr*max(uDry*.6,uFlora.y*.7)); diffuseColor.rgb*=.78; ${BERG ? 'float ny=normalize(vWN).y,fk=smoothstep(.80,.64,ny+.1*(vn(vWP.xz*.02)-.5))*(1.-wat); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.17,.155,.14),vec3(.36,.335,.30),fbm(vec2(vWP.y*.09,vWP.x*.01+vWP.z*.012))),fk);' : 'float fk=0.;'} ${WELT.id === 'engadin' ? 'float wd=smoothstep(.088,.062,gl); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.020,.032,.020),wd);' : ''} diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${SCHNEE[1]}),uSnow*(1.-wat)*(1.-fk*.8)*(${WELT.id === 'engadin' ? 'mix(.97,.10+.12*fbm(vWP.xz*.03),wd)' : '.55+.3*gr'})); } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${DAHEIM ? '.03,.045,.038' : WELT.id === 'engadin' ? '.56,.64,.69' : WASSER[1]}),wat);`)
+      .replace('#include <map_fragment>', `if(texture2D(tMask,vMapUv).r>.5) discard;\n#include <map_fragment>\nwat=smoothstep(1.35,1.6,diffuseColor.b/max(.001,diffuseColor.r));${MEER ? ' if(wat>.5&&vWP.y<122.) discard; if(wat>0.){ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.19,.165),wat); wat=0.; }' : ''} diffuseColor.rgb*=.75+.5*fbm(vWP.xz*.06); { float gr=smoothstep(1.02,1.25,diffuseColor.g/max(.001,diffuseColor.r)); float gl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,gl*vec3(.92,1.08,.60),gr*.6); diffuseColor.rgb=mix(diffuseColor.rgb,gl*mix(vec3(1.35,1.02,.62),vec3(1.7,.95,.35),uFlora.y),gr*max(uDry*.6,uFlora.y*.7)); diffuseColor.rgb*=.78; ${BERG ? 'float ny=normalize(vWN).y,fk=smoothstep(.80,.64,ny+.1*(vn(vWP.xz*.02)-.5))*(1.-wat); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.17,.155,.14),vec3(.36,.335,.30),fbm(vec2(vWP.y*.09,vWP.x*.01+vWP.z*.012))),fk);' : 'float fk=0.;'} ${WELT.id === 'engadin' ? 'float wd=smoothstep(.088,.062,gl); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.020,.032,.020),wd);' : ''} diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${SCHNEE[1]}),uSnow*(1.-wat)*(1.-fk*.8)*(${WELT.id === 'engadin' ? 'mix(.97,.10+.12*fbm(vWP.xz*.03),wd)' : '.55+.3*gr'})); } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${DAHEIM ? '.03,.045,.038' : WELT.id === 'engadin' ? '.56,.64,.69' : WASSER[1]}),wat);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.95,.12,wat);')
       .replace('#include <emissivemap_fragment>', `{ float r=smoothstep(.62,.12,abs(diffuseColor.r-diffuseColor.b)/max(.02,diffuseColor.r))*smoothstep(1.2,1.,diffuseColor.g/max(.02,diffuseColor.r)); totalEmissiveRadiance+=uGlow*uNight*(.25+.75*r)*(.004+.05*dot(diffuseColor.rgb,vec3(.33)))*(1.-wat)${WELT.id === 'dubai' ? '*.14' : ''}; }`)
   }, 'far')
@@ -195,16 +197,17 @@ export function fernMaterial() {
   }, 'fern')
 }
 const [WX, WZ, WW, WH] = [CX0 * CH, CZ0 * CH, (CX1 - CX0) * CH, (CZ1 - CZ0) * CH]
-export function waterMaterial() {
+/** weit = das ganze Meer bis zum Horizont; nahe Chunks haben eigenes Wasser und bleiben ausgespart */
+export function waterMaterial(weit = false) {
   return lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .05, metalness: .0 }), s => {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uTime,uRain,uNight,uSnow; uniform vec4 uWind; uniform sampler2D tFlow; varying vec3 vWP; float foam,wd;${NOISE}${SSR}
+uniform float uTime,uRain,uNight,uSnow; uniform vec4 uWind; uniform sampler2D tFlow${weit ? ',tMask' : ''}; varying vec3 vWP; float foam,wd;${NOISE}${SSR}
 // Wellenhöhe: Windwellen quer zum Wind, kleine Kräusel, Wirbel der Strömung
 float wH(vec2 p,vec2 w,float k){ vec2 q=vec2(dot(p,w),dot(p,vec2(-w.y,w.x))*.45); float h=(vn(q*.55)+.55*vn(q*1.25+4.)+.3*vn(q*2.7+9.))*k; return h; }
 vec2 grad(vec2 p,vec2 w,float k,float e){ float a=wH(p,w,k); return vec2(wH(p+vec2(e,0.),w,k)-a,wH(p+vec2(0.,e),w,k)-a)/e; }`)
-      .replace('#include <map_fragment>', `vec3 fl=texture2D(tFlow,(vWP.xz-vec2(${WX}.,${WZ}.))/vec2(${WW}.,${WH}.)).rgb; vec2 fv=(fl.rg*255.-128.)/127.; float spd=length(fv); wd=fl.b*60.; float dist=length(vWP-cameraPosition);
+      .replace('#include <map_fragment>', `vec2 kuv=(vWP.xz-vec2(${WX}.,${WZ}.))/vec2(${WW}.,${WH}.);${weit ? ' bool innen=kuv.x>0.&&kuv.y>0.&&kuv.x<1.&&kuv.y<1.; if(innen&&texture2D(tMask,kuv).r>.5) discard;' : ''} vec3 fl=texture2D(tFlow,kuv).rgb;${weit ? ' if(!innen) fl=vec3(.50196,.50196,1.);' : ''} vec2 fv=(fl.rg*255.-128.)/127.; float spd=length(fv); wd=fl.b*60.; float dist=length(vWP-cameraPosition);
 float dp=1.-exp(-wd*.16); vec3 shal=vec3(${WASSER[0]}),deep=mix(vec3(${WASSER[1]}),vec3(${WASSER[2]}),smoothstep(.1,.5,spd)); float sed=fbm(vWP.xz*.018-fv*uTime*.05)*.6+.7; diffuseColor.rgb=mix(shal,deep*sed,dp);
 // Schaumstreifen in der Strömung und ein schmaler Saum am Ufer
 vec2 fd=spd>.02?fv/spd:vec2(1.,0.); vec2 q=vec2(dot(vWP.xz,fd)-uTime*spd*1.5,dot(vWP.xz,vec2(-fd.y,fd.x))); float st=vn(q*vec2(.11,.7))*vn(q*vec2(1.7,3.9)+7.)*(.6+.6*vn(q*vec2(6.,9.))); foam=smoothstep(.62,.86,st)*.14*smoothstep(.2,.7,spd)*(1.-smoothstep(30.,110.,dist)); foam+=smoothstep(3.2,.0,wd+1.6*vn(vWP.xz*1.7+uTime*.35))*.30*(.25+uWind.z+spd*.5); foam=min(foam,.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.58,.55),foam);`)
@@ -212,12 +215,12 @@ vec2 fd=spd>.02?fv/spd:vec2(1.,0.); vec2 q=vec2(dot(vWP.xz,fd)-uTime*spd*1.5,dot
 // Zwei Phasen überblenden, damit die Strömung endlos fließt, ohne das Muster zu verzerren
 float T=uTime*.22; vec2 V=fv*4.6; float a=fract(T),b=fract(T+.5); float k=abs(1.-2.*a); vec2 p=vWP.xz; vec2 dr=w*uTime*(.35+1.1*uWind.z);
 vec2 na=grad(p*1.15-V*(a-.5)+floor(T)*3.7,fd,1.,.16),nb=grad(p*1.15-V*(b-.5)+floor(T+.5)*5.1,fd,1.,.16); n+=mix(na,nb,k)*(.03+.085*spd);
-n+=grad(p*.55-dr,w,1.,.2)*amp*.42; n+=grad(p*1.9-dr*1.7,vec2(w.x*.8-w.y*.6,w.y*.8+w.x*.6),1.,.12)*amp*.24*(1.-smoothstep(40.,160.,dist)); { vec2 g3=grad(p*.17-dr*.5,w,1.,.4); n+=g3*amp*.55; } n*=far;
+n+=grad(p*.55-dr,w,1.,.2)*amp*.42; n+=grad(p*1.9-dr*1.7,vec2(w.x*.8-w.y*.6,w.y*.8+w.x*.6),1.,.12)*amp*.24*(1.-smoothstep(40.,160.,dist)); { vec2 g3=grad(p*.17-dr*.5,w,1.,.4); n+=g3*amp*.55; } n*=far;${weit ? ' n*=1.-.92*smoothstep(1200.,6000.,dist);' : ''}
 if(uRain>.04&&dist<60.) for(int i=0;i<3;i++){ vec2 q=p*(1.5+.9*float(i))+float(i)*3.1,c=floor(q); float t0=uTime*(1.1+.3*float(i))+h21(c)*4.,ph=fract(t0),id=floor(t0); vec2 o=fract(q)-.25-.5*vec2(h21(c+id),h21(c+id+2.)); float r=length(o); n+=normalize(o+1e-4)*sin((r-ph*.5)*52.)*smoothstep(.12,.0,abs(r-ph*.5))*(1.-ph)*.34*step(h21(c+id+5.),uRain)*(1.-smoothstep(25.,60.,dist)); }
 normal=normalize((viewMatrix*vec4(normalize(vec3(-n.x,1.,-n.y)),0.)).xyz); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.05+.17*smoothstep(30.,700.,dist)+.05*uWind.z+foam*.8+.05*uRain,.03,1.);')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(.05+.17*smoothstep(30.,700.,dist)+${weit ? '.10*smoothstep(900.,6000.,dist)+' : ''}.05*uWind.z+foam*.8+.05*uRain,.03,1.);`)
       .replace('#include <lights_fragment_maps>', REFL('vWP', 'dist<420.'))
-  }, 'wat')
+  }, weit ? 'watm' : 'wat')
 }
 
 /** Klares Poolwasser mit Kaustik */

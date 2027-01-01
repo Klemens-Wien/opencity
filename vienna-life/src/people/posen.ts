@@ -52,6 +52,8 @@ export const HALT: Record<string, Haltung> = {
   antrag(W, h) { const k = h / 1.75, L = at(W, 26); shift(W, V(0, .5 * k - at(W, 0).y, 0)); leg(W, false, V(L.x + .05, L.y, .34), V(.15, .3, 1)); leg(W, true, V(-.12, .09, -.4), V(-.1, -.6, 1)); foot(W, false, FOOT); foot(W, true, V(0, -.75, .5)); rot(W, 5, 5, 5, X, -.3); arm(W, true, V(-.05, .98 * k, .46), V(-1, -.7, 0)); arm(W, false, V(.09, .93 * k, .43), V(1, -.7, 0)) },
   /** Hände vor dem Körper, einander gehalten */
   haelt(W, h) { const k = h / 1.75; arm(W, false, V(.13, 1.02 * k, .37), V(1, -.6, -.3)); arm(W, true, V(-.13, 1.02 * k, .37), V(-1, -.6, -.3)) },
+  /** Hält den Brautstrauß vor der Taille */
+  strauss: Object.assign((W: Ws, h: number, t: number) => { const k = h / 1.75, a = Math.sin(t * 1.2) * .003; arm(W, false, V(.035, .99 * k + a, .25), V(1, -.45, -.5)); arm(W, true, V(-.035, .97 * k + a, .25), V(-1, -.45, -.5)) }, { strauss: true }),
   /** Ein Arm um die Person zur Linken bzw. zur Rechten, für Fotos */
   armL(W, h) { const k = h / 1.75; arm(W, false, V(.5, 1.2 * k, -.13), V(.3, -.5, -1)); rot(W, 5, 5, 5, Z, -.09) },
   armR(W, h) { const k = h / 1.75; arm(W, true, V(-.5, 1.2 * k, -.13), V(-.3, -.5, -1)); rot(W, 5, 5, 5, Z, .09) },

@@ -66,6 +66,8 @@ export class Yachten {
   private hat(p: Platz) { for (const A of this.aktiv.values()) if (A.p === p) return true; return SCHAU.has(p.i) && !this.aktiv.has('y_s' + p.i) ? false : this.reserviert(p) }
   private reserviert(p: Platz) { return this.eigene().some(b => b.platz === p.i) }
   frei(k: Klasse, um?: { x: number; z: number }) { const h = um ?? haus() ?? { x: 0, z: 0 }; return PL.filter(p => p.k === k && !SCHAU.has(p.i) && !this.reserviert(p)).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0] }
+  /** Megayacht nur für eine Feier: liegt vor Anker, das Fest ist am Hubschrauberdeck, der Bug zeigt in Blickrichtung a */
+  feier(x: number, z: number, a: number) { const g = this.g, T = typ('etoile'), own = { uid: 'feier', id: T.id, name: T.name, color: T.farben[0], welt: WELT.id, platz: -1, x, z, a } as unknown as S.OwnedBoat, A = this.stelle('y_feier', T, T.farben[0], T.name, own, null), m = A.s.marks.pad!, [X, Z] = A.s.toWorld(0, m.z + 1.5); g.site = A.s; return { s: A.s, x: X, y: A.s.y + m.y!, z: Z, weg: () => this.weg('y_feier') } }
   // ---------- Boote in der Welt ----------
   private stelle(id: string, T: Typ, farbe: number, name: string, own: S.OwnedBoat | null, p: Platz | null) {
     const g = this.g, [x, z] = own?.x !== undefined ? [own.x, own.z!] : mitte(p!, T), a = own?.x !== undefined ? own.a! : p!.a, s = new Site(id, x, g.world.ground.water(x, z), z, a), A: Aktiv = { id, s, T, own, p: own?.x !== undefined ? null : p, steg: null, farbe }; this.aktiv.set(id, A); DYN.delete(id); bauen(s, T, farbe, name); s.finish(); s.clip = [-T.B / 2 - .5, T.B / 2 + .5, -T.L / 2 - .5, T.L / 2 + .5, -4, 26]; g.scene.add(s.group); g.plots.push(s); if (A.p) this.leinen(A); return A

@@ -112,6 +112,9 @@ for i,o in enumerate(out):
     if amt: s = amt
     if f == 1 and a > 900 and s not in ('stone',): s='indus' if u<.6 else 'office'
     if ZIEL and s not in ('stone','green','shed'): s = ziele.stil(W['stil'], o, f, a, u, C[i], h)
+    if ZIEL == 'riviera':
+        if a < 120 and not o['f'] and not h: f = min(f, 3)                     # Torhäuschen und Hafenmeisterei, keine Türme
+        f, s = ziele.monaco(o, f, a, u, C[i], h, s)
     air = not ZIEL and C[i][0] > 11500 and C[i][1] > 8200                       # Flughafen: Glas für Terminals und Piers, hohe Hangars
     if air and (c == 'transportation' or re.search('Terminal|Pier|Office Park|General Aviation', o['name'])): s = 'glass'
     if air and (c == 'hangar' or 'hangar' in o['name'].lower()) and not h: s = 'indus'; h = 19 if a > 3500 else 11

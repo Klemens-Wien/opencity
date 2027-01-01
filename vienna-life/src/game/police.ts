@@ -21,6 +21,7 @@ function heli() {
 const RUF = ['Polizei! Bleiben Sie stehen!', 'Halten Sie sofort an!', 'Hier spricht die Polizei. Geben Sie auf!', 'Rechts ran und Motor aus!'], RAUS = ['Hände weg von der Ausrüstung!', 'In Deckung!', 'Verstärkung, sofort!', 'Wir werden beschossen!']
 /** Verfolgung: Streifen auf Sicht, Beamte zu Fuß, Straßensperren, Suche nach dem letzten Sichtkontakt und ein Hubschrauber */
 export class Police {
+  /** Funkmeldung der Luftraumüberwachung, hat Vorrang */ funk = ''
   cops: Cop[] = []; private pend = 0; private callT = 0; blind = 0; seen = false; near = 1e9; private sir = 0; private H: ReturnType<typeof heli> | null = null; private hp = new THREE.Vector3(); private hv = new THREE.Vector3(); private spot: THREE.SpotLight | null = null; private was = 0; private snap = 0; private calm = 0; private rufT = 3
   sperren: Sperren; private blockT = 4; private blockN = 0; /** Dauer der Verfolgung ab drei Sternen */ dauer = 0; /** Letzter Sichtkontakt */ zuletzt = { x: 0, z: 0 }; private such = { x: 0, z: 0, t: 0 }; /** Es wurde auf Beamte ausgelöst: Sie wehren sich unabhängig von den Sternen */ wut = 0; /** Hubschrauber: im Einsatz seit, Pause, Zustand */ private hz = { an: 0, pause: 6, k: 260 }; private rauch = 0
   constructor(private T: Tasks, private caught: () => void) { this.sperren = new Sperren(T.g); T.g.traffic.menschen = (x, z, r) => { const a = T.g.pos(); let f = !T.g.car && !T.g.ride && Math.hypot(a.x - x, a.z - z) < r + 1; for (const p of T.g.crowd.peds) if (Math.abs(p.x - x) < r && Math.abs(p.z - z) < r) { f = true; break } if (f && T.g.t % .5 < .05) T.g.crowd.noise(x, z, 9, 'horn'); return f || this.cops.some(c => Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) } }
@@ -73,6 +74,6 @@ export class Police {
     } else this.hideHeli()
     this.seen = sees; this.near = near; this.blind = sees ? 0 : this.blind + dt; if (sees && !hid && near < 6 && sp < 1.2 && (car || fly) && (this.calm += dt) > 2.2) { this.calm = 0; this.caught(); return } else if (!(near < 6 && sp < 1.2)) this.calm = 0
     const m = cool(s, dt, sees, hid, this.blind); if ((this.sir -= dt) < 0) { this.sir = .5; if (near < 170 && !hid) g.snd.siren(1 - near / 170) }
-    if (!m) { this.clear(false); T.ui.toast('Die Polizei hat die Suche eingestellt.', 'gut') } else T.ui.extra(sees ? 'Die Polizei sieht dich!' : hid ? 'Versteckt. Warte, bis die Sterne verschwinden.' : this.blind > FUNK ? 'Außer Sicht. Die Polizei durchsucht die Gegend.' : 'Sichtkontakt abgerissen')
+    if (!m) { this.clear(false); T.ui.toast('Die Polizei hat die Suche eingestellt.', 'gut') } else T.ui.extra(this.funk ? this.funk : sees ? 'Die Polizei sieht dich!' : hid ? 'Versteckt. Warte, bis die Sterne verschwinden.' : this.blind > FUNK ? 'Außer Sicht. Die Polizei durchsucht die Gegend.' : 'Sichtkontakt abgerissen')
   }
 }

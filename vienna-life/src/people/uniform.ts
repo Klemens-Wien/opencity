@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { lit } from '../render/materials'
 import { LOOK, type Look } from './look'
+import { anziehen } from './brautkleid'
+import { anzug } from './anzug'
 import type { Actor } from './people'
 /** Berufskleidung: Farben, Muster und Teile, die dem Körper folgen. Alle Abzeichen sind frei erfunden. */
 export type Beruf = 'heer' | 'heerbarett' | 'feuer' | 'rettung' | 'polizei' | 'cobra' | 'wache' | 'bande' | 'boss' | 'bau'
@@ -35,7 +37,7 @@ export function westeAn(A: Actor, an: boolean) {
   for (const x of [-.096, -.032, .032, .096]) add(.055 * k, .1, .032, p, x * k, cy - .11, cf + .03); add(.19 * k, .055, .014, p, 0, cy + .03, cf + .029); add(.075, .022, .006, s, 0, cy + .03, cf + .038); add(.2 * k, .22, .03, p, 0, cy - .01, cb - .034); add(.11, .03, .006, s, 0, cy + .05, cb - .051); G.applyMatrix4(new THREE.Matrix4().fromArray(a.inv, 3 * 16)); A.bones[3].add(G); schutz.set(A, [m, G])
 }
 export function gearUp(A: Actor, gear?: string[]) {
-  for (const o of store.get(A) ?? []) o.removeFromParent(); store.delete(A); if (!gear?.length) return; const out: THREE.Object3D[] = [], a = A.a, l = a.lods[0], n = l.pos.length / 3; let top = 0, zf = -9, zb = 9, hx = 0; for (let i = 0; i < n; i++) if (l.j[i * 4] === 5) { const y = l.pos[i * 3 + 1]; top = Math.max(top, y); if (y > a.h - .17) { zf = Math.max(zf, l.pos[i * 3 + 2]); zb = Math.min(zb, l.pos[i * 3 + 2]); hx = Math.max(hx, Math.abs(l.pos[i * 3])) } } hx = Math.min(hx, .1); const cz = (zf + zb) / 2 - .008, R = Math.max(hx, .088) + .024
+  for (const o of store.get(A) ?? []) o.removeFromParent(); store.delete(A); A.folgt = null; A.ablegen?.(); A.ablegen = null; if (!gear?.length) return; if (/^(braut|anzug):/.test(gear[0])) { const k = gear[0][0] === 'b' ? anziehen(A, gear[0]) : anzug(A, gear[0]); store.set(A, k.weg); A.folgt = k.lauf; A.ablegen = k.frei; return } const out: THREE.Object3D[] = [], a = A.a, l = a.lods[0], n = l.pos.length / 3; let top = 0, zf = -9, zb = 9, hx = 0; for (let i = 0; i < n; i++) if (l.j[i * 4] === 5) { const y = l.pos[i * 3 + 1]; top = Math.max(top, y); if (y > a.h - .17) { zf = Math.max(zf, l.pos[i * 3 + 2]); zb = Math.min(zb, l.pos[i * 3 + 2]); hx = Math.max(hx, Math.abs(l.pos[i * 3])) } } hx = Math.min(hx, .1); const cz = (zf + zb) / 2 - .008, R = Math.max(hx, .088) + .024
   let cf = -9, cb = 9; const cy = a.h * .7; for (let i = 0; i < n; i++) if (Math.abs(l.pos[i * 3 + 1] - cy) < .03 && Math.abs(l.pos[i * 3]) < .09) { cf = Math.max(cf, l.pos[i * 3 + 2]); cb = Math.min(cb, l.pos[i * 3 + 2]) }
   const on = (bone: number, f: (add: (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx?: number) => THREE.Mesh) => void) => { const G = new THREE.Group(); f((g, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = o.receiveShadow = true; G.add(o); return o }); G.applyMatrix4(new THREE.Matrix4().fromArray(a.inv, bone * 16)); A.bones[bone].add(G); out.push(G) }, box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z), dome = (r: number, t: number) => new THREE.SphereGeometry(r, 26, 14, 0, Math.PI * 2, 0, t)
   const shell = (c: number) => { const m = new THREE.SkinnedMesh(vestGeo(a, A.mesh.geometry), mat(c, .92)); m.bind(A.mesh.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; A.group.add(m); out.push(m) }

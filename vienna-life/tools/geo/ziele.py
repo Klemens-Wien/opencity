@@ -54,6 +54,25 @@ def stil(z, o, f, a, u, c, h):
         if f >= 4: return 'rich' if u < .74 else 'plain' if u < .88 else 'modern' if d > 1800 else 'rich'
         return 'plain' if u < .6 else 'post'
     return 'plain'
+# Fürstentum Monaco: Die Karte kennt viele Geschoßzahlen nicht. Hier stehen sonst dicht gedrängte, flach gedeckte Wohnhäuser; der Felsen mit der Altstadt bleibt niedrig.
+import shapely
+MONACO = shapely.Polygon([(-1400,1700),(-1350,1350),(-950,700),(-760,250),(-430,-300),(-130,-700),(250,-950),(650,-1500),(1050,-1500),(900,-700),(600,-300),(450,600),(300,1000),(-200,1050),(-500,1400),(-1000,1700)])
+ROCHER = shapely.box(-430, 690, 150, 1010)
+# Bekannte Häuser: Mittelpunkt, Umkreis -> Geschoße, Art, Putz
+BEKANNT = [(278,-108,25,7,'modern','#f1ece0'), (48,-35,25,7,'rich','#f3ead6'), (178,39,25,8,'modern','#efe6d6'), (107,116,25,5,'modern','#f8f7f3'), (132,-297,20,8,'glass',None), (115,-237,20,7,'glass',None), (292,-290,20,13,'modern','#f4f1ea'), (-121,650,25,6,'modern','#ece3d2'), (257,456,30,1,'office','#e9e4da'), (253,175,30,1,'office','#e9e4da'), (49,229,15,3,'modern','#f4f0e6'), (21,828,20,4,'rich','#f0e0bc')]
+def monaco(o, f, a, u, c, h, s):
+    p = shapely.Point(*c)
+    if not MONACO.contains(p): return f, s
+    for x, z, r, n, t, k in BEKANNT:
+        if math.hypot(c[0]-x, c[1]-z) < r and a > 900: o['fc'] = k or o.get('fc'); return n, t
+    if s in ('stone', 'green', 'shed', 'indus'): return f, s
+    lang = o['g'].length / 2
+    if lang > 150 and a / lang < 20 and o['f'] is None: return 1, 'office'       # Kaimauern und Molen mit Magazinen
+    if ROCHER.contains(p): return min(f, 5), ('baroque' if u < .4 else 'plain' if u < .75 else 'rich')
+    if o['f'] is None and not h and a > 110: f = max(f, 4 + int(u * 97) % 3 if a < 300 else 6 + int(u * 97) % 6)
+    if f >= 8: return f, 'modern' if u < .93 else 'glass'
+    if f >= 4: return f, 'modern' if u < .6 else 'rich' if u < .84 else 'plain'
+    return f, s
 def farbe(z, o, s, f, a, r):
     u = float(r.random())
     if not o.get('fc') and s not in ('glass', 'indus', 'green', 'shed'):
