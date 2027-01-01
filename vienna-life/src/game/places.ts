@@ -1,3 +1,4 @@
+import { DAHEIM } from '../reise/ziel'
 import { SITES, PLACES, front, siteDef, type SiteDef } from '../interior/sites'
 /** Öffnungszeiten, Art und Angebot der Orte. [0, 24] = rund um die Uhr. */
 export type Cat = 'einsatz' | 'auftrag' | 'heim' | 'salon' | 'geld' | 'essen' | 'laden' | 'arbeit' | 'tank' | 'amt' | 'bahn' | 'natur' | 'kultur' | 'spass' | 'flug'
@@ -26,4 +27,6 @@ export const CATS: Record<string, [string, string]> = { heim: ['#f4c95d', 'Wohne
 /** Bankomaten: im Foyer der Banken und an belebten Orten (Weltkoordinaten der Fassade) */
 export const ATMS: [string, string, number][] = [['bank', 'Bankomat Schottentor', 2.6], ['bank2', 'Bankomat Mariahilf', 2.6], ['bank3', 'Bankomat Landstraße', 2.6], ['hbf', 'Bankomat Hauptbahnhof', 6], ['westbf', 'Bankomat Westbahnhof', 6], ['supermarkt', 'Bankomat Praterstern', 6], ['boutique', 'Bankomat Kärntner Straße', 6.4], ['cafe', 'Bankomat Kohlmarkt', 6.4]]
 export const atmPos = (i: number): { x: number; z: number; nx: number; nz: number; y: number } => { const [id, , o] = ATMS[i], p = PLACES[siteDef(id).place]; return { x: p.x - p.nz * o + p.nx * .02, z: p.z + p.nx * o + p.nz * .02, nx: p.nx, nz: p.nz, y: p.y } }
+/** In anderen Ländern heißen die Bankomaten nach dem Haus, an dem sie hängen */
+if (!DAHEIM) for (const a of ATMS) a[1] = 'Bankomat ' + siteDef(a[0]).name
 void SITES; void front

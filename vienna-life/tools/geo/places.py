@@ -2,8 +2,8 @@
 from common import *
 import pickle, json, gzip, sys
 from shapely import STRtree
-bld, lms = pickle.load(open(f'{GEO}/buildings.pkl','rb'))
-R = json.loads(gzip.open('public/world/roads.bin').read())
+bld, lms = pickle.load(open(f'{GEO}/buildings.pkl','rb')); hang(bld)
+R = json.loads(gzip.open(f'public/{ZIEL or "world"}/roads.bin').read())
 if '-k' in sys.argv: print({k:str(v)[:70] for k,v in bld[0].items()}); 
 tb = STRtree([b['g'] for b in bld]); LM=[shapely.Polygon(o) for l in lms for o in l['outline'] if len(o)>2]
 E=[(shapely.LineString(np.array(e[6]).reshape(-1,2)),e) for e in R['edges'] if len(e[6])>=4]; te=STRtree([e[0] for e in E])
@@ -18,9 +18,11 @@ def road(x,z,mx=5,r=250):
     if not c: return None
     g,e=E[min(c)[1]]; s=min(max(g.project(p),7),g.length-7); a,b,q=g.interpolate(s-1),g.interpolate(s+1),g.interpolate(s); dx,dz=(b.x-a.x)/2,(b.y-a.y)/2; o=(e[4]/2-1.15)
     return [round(q.x-dz*o,2),round(q.y+dx*o,2),round(math.atan2(dx,dz),4)]
-ALT=[(v['x'],v['z']) for v in json.load(open('src/game/places.json')).values()]
-def facade(lon,lat,w,d,r=140,minH=9,flat=None):
-    x0,z0=proj([[lon,lat]])[0]; P=shapely.Point(x0,z0); best=None
+ZIELE='src/reise/orte.json'; ALT=[(v['x'],v['z']) for v in (json.load(open(ZIELE)).get(ZIEL,{}) if ZIEL else json.load(open('src/game/places.json'))).values()]
+# In Reisezielen stehen die Wunschorte in Metern (reiseorte.json), in Wien in Grad
+ort=lambda a,b:(a,b) if ZIEL else proj([[a,b]])[0]
+def facade(lon,lat,w,d,r=140,minH=9,flat=None,zu=None):
+    x0,z0=ort(lon,lat); P=shapely.Point(x0,z0); best=None
     for i in tb.query(P.buffer(r)):
         b=bld[i]; g=b['g']; g=g if g.geom_type=='Polygon' else max(polys(g),key=lambda q:q.area)
         if b['H']<minH or g.area<w*d*.8 : continue
@@ -31,21 +33,23 @@ def facade(lon,lat,w,d,r=140,minH=9,flat=None):
             ux,uz=(q[0]-a[0])/L,(q[1]-a[1])/L; nx,nz=uz,-ux; mx,mz=(a[0]+q[0])/2,(a[1]+q[1])/2
             if g.contains(shapely.Point(mx+nx*.4,mz+nz*.4)): nx,nz=-nx,-nz
             if any(math.dist((mx,mz),q)<15 for q in ALT): continue
+            if zu and (nx*(zu[0]-mx)+nz*(zu[1]-mz))/(math.dist((mx,mz),zu) or 1)<.75: continue   # Blickrichtung, etwa aufs Meer
             f=shapely.Polygon([(mx+ux*s*w/2+nx*o,mz+uz*s*w/2+nz*o) for s,o in((-1,.6),(1,.6),(1,7),(-1,7))])
             if any(bld[k]['g'].intersects(f) for k in tb.query(f)) or any(l.intersects(f) for l in LM): continue
+            if ZIEL and b['fuss']+b['H']-hz(mx+nx*2,mz+nz*2)<minH: continue      # bergseitig zu niedrig
             if flat:      # freier Blick: kein höheres Haus im Streifen davor
                 v=shapely.Polygon([(mx+ux*s*14+nx*o,mz+uz*s*14+nz*o) for s,o in((-1,1),(1,1),(1,flat),(-1,flat))])
                 if any(bld[k] is not b and bld[k]['H']>b['H']-2 and bld[k]['g'].intersects(v) for k in tb.query(v)): continue
             ins=shapely.Polygon([(mx+ux*s*w/2-nx*o,mz+uz*s*w/2-nz*o) for s,o in((-1,.05),(1,.05),(1,d),(-1,d))]); cov=ins.intersection(g).area/ins.area
             pd=min((E[k][0].distance(shapely.Point(mx+nx*5,mz+nz*5)) for k in te.query(shapely.Point(mx,mz).buffer(30)) if E[k][1][2] not in(9,)),default=99)
             sc=math.dist((mx,mz),(x0,z0))+(1-cov)*110+max(0,pd-12)*4
-            if best is None or sc<best[0]: best=(sc,mx,mz,nx,nz,L,b['H'],cov)
+            if best is None or sc<best[0]: best=(sc,mx,mz,nx,nz,L,b['fuss']+b['H']-hz(mx+nx*2,mz+nz*2) if ZIEL else b['H'],cov)
     if not best: return None
     _,x,z,nx,nz,L,H,cov=best; o=dict(x=round(x,2),z=round(z,2),nx=round(nx,4),nz=round(nz,4),w=round(L,1),H=round(float(H),1),cov=round(cov,2),y=round(hz(x+nx*2,z+nz*2),2)); rr=road(x+nx*8,z+nz*8)
     if rr: o['car']=rr
     return o
 def plot(lon,lat,w,d,r=500,slope=1.6,mx=6,near=45):
-    x0,z0=proj([[lon,lat]])[0]; best=None
+    x0,z0=ort(lon,lat); best=None
     for i in te.query(shapely.Point(x0,z0).buffer(r)):
         g,e=E[i]
         if e[2]>mx or e[2]==0 and mx>0 or g.length<24: continue
@@ -73,9 +77,18 @@ F=dict( # name: lon,lat,Breite,Tiefe
  geruest1=(16.3560,48.1990,18,8,300,12), geruest2=(16.3850,48.2110,18,8,300,12), geruest3=(16.3720,48.1900,18,8,300,12))
 Pl=dict(villa1=(16.3360,48.2560,42,40,1100), villa2=(16.3120,48.2360,42,40,1400), villa3=(16.3010,48.1790,42,40,1300), villa4=(16.2650,48.1750,42,40,1500), baustelle=(16.3830,48.1840,30,26,900), tank1=(16.3560,48.1830,26,16,900), tank2=(16.4000,48.2350,26,16,1100), tank3=(16.3300,48.2150,26,16,1200), tank4=(16.3900,48.2010,26,16,1200), heuriger=(16.3420,48.2580,24,20,900), rast=(16.4300,48.2150,40,26,2500), haus1=(16.2990,48.1860,22,24,1500), haus2=(16.4300,48.2500,22,24,1500), naschmarkt=(16.3630,48.1985,12,26,260),
  kristall=(16.3800,48.1850,48,40,1500), arena=(16.3950,48.2050,46,38,1600), heli1=(16.3950,48.2330,46,42,1500), heli2=(16.2900,48.1950,46,42,1800), bau2=(16.3900,48.2270,40,34,1100), bau3=(16.3930,48.1930,40,34,1300), bau4=(16.4400,48.2280,40,34,1600), resort=(16.4130,48.2280,56,62,1700))
-out=json.load(open('src/game/places.json')) if '-a' not in sys.argv else {}   # bestehende Orte bleiben, -a rechnet alle neu
+if ZIEL:
+    D=json.load(open('tools/geo/reiseorte.json'))[ZIEL]; F={k:v for k,v in D['fassaden'].items()}; Pl=D['plaetze']
+    alle=json.load(open(ZIELE)); out=alle.get(ZIEL,{}) if '-a' not in sys.argv else {}
+    if '-a' in sys.argv: ALT=[]
+else: out=json.load(open('src/game/places.json')) if '-a' not in sys.argv else {}   # bestehende Orte bleiben, -a rechnet alle neu
 import multiprocessing as mp
 def job(k): return k,(facade(*F[k]) if k in F else plot(*Pl[k]))
+if ZIEL:   # der Reihe nach, damit sich keine zwei Orte dieselbe Fassade teilen
+    for k in [k for k in [*F,*Pl] if not out.get(k)]:
+        v=job(k)[1]; print(k,v and {q:v[q] for q in v if q in('x','z','nx','nz','w','H','cov','slope','y','yt')})
+        if v: out[k]=v; ALT.append((v['x'],v['z']))
+    alle[ZIEL]=out; json.dump(alle,open(ZIELE,'w'),indent=0); sys.exit()
 with mp.Pool(4) as p:
     for k,v in p.imap_unordered(job,[k for k in [*F,*Pl] if not out.get(k)]): out[k]=v; print(k,v)
 # Von Hand ergänzte Orte (Flughafen, Attraktionen, Wahrzeichen) bleiben erhalten

@@ -39,3 +39,12 @@ def polys(g):
     if g.geom_type == 'Polygon': return [g]
     if hasattr(g, 'geoms'): return [p for h in g.geoms for p in polys(h)]
     return []
+def hang(bld):
+    """Häuser am Steilhang stehen mit dem Fuß am tiefsten Punkt. Ihre Höhe zählt dort ab der Mitte des Hangs, sonst versinken sie bergseitig im Boden."""
+    if not ZIEL: return bld
+    n=0
+    for b in bld:
+        c=np.asarray((b['g'] if b['g'].geom_type=='Polygon' else max(b['g'].geoms,key=lambda q:q.area)).exterior.coords)[:-1]; h=dem(c[:,0],c[:,1]); d=float(np.percentile(h,70)-h.min()); b['fuss']=float(h.min())
+        if b.get('mn',0)>0: continue
+        if d>2.2: d=min(d,18); b['H']+=d; b['F']+=int(round(d/3.3)); n+=1
+    print('am Hang',n,'von',len(bld),flush=True); return bld

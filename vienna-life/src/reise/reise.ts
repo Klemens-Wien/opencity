@@ -1,3 +1,4 @@
+import { landVon } from '../game/houseid'
 import type { Tasks } from '../game/jobs'
 import type { UI } from '../game/ui'
 import { esc } from '../game/ui'
@@ -73,7 +74,7 @@ export function setupReise(T: Tasks) {
   }
   // ---------- Seite im Menü ----------
   let sel: WeltId | null = null, blatt: 'karte' | 'laufbahn' = 'karte'
-  const besitz = (w: string) => { const s = g.st, f = w === WELT.id ? { cars: s.cars, air: s.air ?? [] } : s.fern?.[w] ?? { cars: [], air: [] }, H = [...s.own].filter(i => (i[1] === '_' ? 'wien' : heimat(i)) === w); return { autos: f.cars.filter(c => !c.leih && !c.stolen), flug: f.air.filter(o => !o.stolen && !o.leih), haus: H, boot: (s.yacht ?? []).filter(y => y.welt === w) } }
+  const besitz = (w: string) => { const s = g.st, f = w === WELT.id ? { cars: s.cars, air: s.air ?? [] } : s.fern?.[w] ?? { cars: [], air: [] }, H = [...s.own].filter(i => landVon(i) === w); return { autos: f.cars.filter(c => !c.leih && !c.stolen), flug: f.air.filter(o => !o.stolen && !o.leih), haus: H, boot: (s.yacht ?? []).filter(y => y.welt === w) } }
   const seite = (u: UI, B: HTMLElement) => {
     const s = g.st; B.innerHTML = `<div class="wkk"><div class="row wkt"><button class="btn sm" data-bl="karte" aria-pressed="${blatt === 'karte'}">Weltkarte</button><button class="btn sm" data-bl="laufbahn" aria-pressed="${blatt === 'laufbahn'}">Laufbahn und Besitz</button><span class="sp"></span><span class="soft">${STUFEN[stufe(s)]}, ${s.reisen?.n ?? 0} Reisen, ${KM(s.reisen?.km ?? 0)}</span></div><div class="wkb"></div></div>`; const I = $('.wkb', B); u.on(B, d => { if (d.bl) { blatt = d.bl as typeof blatt; seite(u, B) } if (d.fl) void flugart(d.fl, welt(sel ?? 'wien')); if (d.zi) { sel = d.zi as WeltId; seite(u, B) } if (d.nach) void nachschicken(); if (d.miet) { u.close(); void mieten() } if (d.hafen) { u.close(); zumHafen() } if (d.route) { const D = siteDef(d.route), p = PLACES[D.place]; g.setWay(p.x + p.nx * 3, p.z + p.nz * 3, D.name); u.close() } })
     if (blatt === 'laufbahn') { laufbahnSeite(I); return }
@@ -87,9 +88,6 @@ export function setupReise(T: Tasks) {
   g.acts.weltkarte = () => ui().open('welt'); let t = 3; g.parts.push({ update: (dt: number) => { if (!g.playing || g.paused || (t -= dt) > 0) return; t = 6; const n = stufe(g.st), N = pruefe(g.st); for (const z of N) ui().toast(`Ziel erreicht: ${z.t}`, 'gut'); if (N.length) { g.st.rep = Math.min(100, (g.st.rep ?? 0) + N.length); if (stufe(g.st) > n) ui().place(STUFEN[stufe(g.st)], 'Deine internationale Laufbahn geht weiter'); g.save() } } })
   return { seite, ankunft, nachschicken, mieten, flugart, fort, besitz, ausgang }
 }
-/** In welchem Land eine Adresse liegt */
-export const heimat = (id: string) => { const D = siteDef(id), i = D?.place ?? ''; for (const w of FERTIG) if (w.id !== 'wien' && i.startsWith(KURZ[w.id])) return w.id; return 'wien' }
-export const KURZ: Record<WeltId, string> = { wien: '', riviera: 'rv_', engadin: 'en_', zuerich: 'zh_', dubai: 'db_' }
 /** Flugkarte über dem Ladebild: Reisezeit im Zeitraffer, während die neue Welt lädt */
 export function flugbild(root: HTMLElement, u: Uebergabe & { service?: string }) {
   const A = welt(u.von), Z = welt(u.ziel), m = craft(u.craft ?? 'merkur'), E = document.createElement('div'); E.id = 'flug'; E.innerHTML = `<canvas></canvas><div class="fb"><div><h2>${esc(A.kurz)} nach ${esc(Z.kurz)}</h2><p class="num fz"></p></div><div class="row fs">${u.selbst ? '' : SERVICE.map(q => `<button class="btn sm" data-s="${q[0]}"><b>${q[1]}</b><br><small>${q[2]}</small></button>`).join('')}</div><span class="sp"></span><button class="btn pri fw" disabled>Die Welt lädt …</button></div>`; root.append(E)

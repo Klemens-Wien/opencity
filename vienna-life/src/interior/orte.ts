@@ -33,7 +33,13 @@ import { LUXUS } from './luxus'
 import { FREI } from './frei'
 for (const D of [...LUXUS, ...FREI]) register(D)
 import './heime'
+import { benenne } from '../reise/namen'
+import { SITES } from './sites'
 // ---------- Edle Ausstattung: Autohäuser, Läden, Banken ----------
 ZUSATZ.bau = art => ladenprunk(art === 'mode' ? { m: 'lack', sekt: undefined } : art === 'galerie' ? { m: 'lack', boden: false } : typeof art === 'number' || art === 'super' ? { m: 'lack', boden: false } : { m: 'creme', boden: false })
 const dazu = (id: string, f: SiteDef['build']) => { const D = siteDef(id), b = D.build; D.build = (s, d) => { b(s, d); f(s, d) } }
 for (const k of ['nero', 'rosso', 'palais', 'premium']) dazu('s_' + k, salonprunk(k)); for (const k of ['bank', 'bank2', 'bank3', 'makler', 'hotel']) dazu(k, ladenprunk({ m: 'creme', boden: k.startsWith('bank') }))
+// In anderen Ländern tragen die allgemeinen Orte ortsübliche Namen
+for (const D of SITES) benenne(D)
+import { ausstatten } from './fern'
+ausstatten()

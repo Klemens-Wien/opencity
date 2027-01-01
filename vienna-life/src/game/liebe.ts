@@ -1,3 +1,4 @@
+import { HIER, AUSWAERTS } from '../reise/leben'
 import type { State } from './state'
 import type { Look } from '../people/look'
 import * as S from './state'
@@ -39,7 +40,7 @@ export const person = (id: string) => PERSONEN.find(p => p.id === id)!
 export const vor = (p: Person) => p.n.split(' ')[0]
 // ---------- Orte ----------
 export interface Treff { id: string; name: string; x: number; z: number; preis: number; th: Thema[]; text: string; was: string; /** Öffnungszeiten für Verabredungen */ von: number; bis: number; aktiv: 'foto' | 'walzer' | 'rad' | 'essen' | 'schau' | 'spiel' | 'takt' | 'kochen'; /** Nur in diesen Jahreszeiten */ saison?: string[]; /** Elegante Kleidung */ fein?: boolean }
-export const TREFFS: Treff[] = [
+const WIENER: Treff[] = [
   { id: 'cafe', name: 'Café Kohlmarkt', x: 0, z: 0, preis: 32, th: ['essen', 'buch'], text: 'Melange, Torte und viel Zeit zum Reden.', was: 'Ihr teilt euch ein Stück Torte mit zwei Gabeln.', von: 7, bis: 23, aktiv: 'essen' },
   { id: 'garten', name: 'Volksgarten', x: -831, z: 28, preis: 0, th: ['natur', 'buch'], text: 'Spaziergang zwischen den Rosenbeeten.', was: 'Ihr lest euch die Widmungen auf den Rosenschildern vor.', von: 6, bis: 22, aktiv: 'foto' },
   { id: 'prater', name: 'Riesenrad im Prater', x: 1690, z: -880, preis: 28, th: ['reisen', 'tanz', 'sport'], text: 'Eine Runde über den Dächern der Stadt.', was: 'Oben bleibt die Gondel kurz stehen, unter euch leuchtet Wien.', von: 10, bis: 24, aktiv: 'rad' },
@@ -59,7 +60,9 @@ export const TREFFS: Treff[] = [
 ]
 /** Ist der Ort jetzt möglich? Text sagt, warum nicht */
 export const offenUm = (t: Treff, h: number, saison?: string): string => t.saison && saison && !t.saison.includes(saison) ? t.saison.length === 1 ? 'nur im Winter' : 'nicht im Winter' : h < t.von || h >= t.bis ? `erst ab ${t.von} Uhr` : ''
-export const treff = (id: string) => TREFFS.find(t => t.id === id)!
+/** Treffpunkte im Land, in dem du gerade bist */
+export const TREFFS: Treff[] = HIER?.treffs ?? WIENER
+export const treff = (id: string) => TREFFS.find(t => t.id === id) ?? WIENER.find(t => t.id === id) ?? AUSWAERTS.find(t => t.id === id)!
 // ---------- Zustand ----------
 export type Stufe = 'match' | 'paar' | 'verlobt' | 'verh' | 'ex'
 export const STUFE: Record<Stufe, string> = { match: 'Ihr lernt euch kennen', paar: 'Ihr seid ein Paar', verlobt: 'Ihr seid verlobt', verh: 'Ihr seid verheiratet', ex: 'Ihr habt euch getrennt' }

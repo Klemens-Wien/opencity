@@ -4,6 +4,7 @@ import type { Site, MK, Mat } from './build'
 import { PLACES, dyn, shell, door, counter, monitor, cloth, cafe, boutique, buero, hotel, altbau, col, atm, type SiteDef } from './sites'
 import { ART } from './oeff'
 import { bad, foyer, foyerArt } from './residenz'
+import { WELT, WELTEN } from '../reise/ziel'
 import { parseHouse, rng, houseSeed, size, lookOf, floorName, resident, units, type HouseKey } from '../game/houseid'
 const PI = Math.PI
 /** Wem gehört die Wohnung? Vom Spiel gesetzt, damit Mieter:innen nach dem Kauf ausziehen. */
@@ -58,7 +59,7 @@ const SHOP: Record<number, { n: (s: string) => string; w: number; d: number; h: 
 }
 /** Erzeugt den Schauplatz zu einem Schlüssel; null, wenn es keiner ist */
 export function houseDef(id: string): SiteDef | null {
-  const k = parseHouse(id); if (!k) return null; const pl = { x: k.x, z: k.z, nx: k.nx, nz: k.nz, y: k.y, w: 12, H: k.H, car: null }; PLACES[id] ??= pl; const km = Math.hypot(k.x, k.z) / 1000, adr = km < 1 ? 'Innere Stadt' : `Wien, ${km.toFixed(1).replace('.', ',')} km vom Stephansplatz`
+  const k = parseHouse(id); if (!k) return null; const W = WELTEN[k.land ?? 0] ?? WELT, pl = { x: k.x + (W === WELT ? 0 : ((k.land ?? 0) + 11) * 1e6), z: k.z, nx: k.nx, nz: k.nz, y: k.y, w: 12, H: k.H, car: null }; PLACES[id] ??= pl; const km = Math.hypot(k.x, k.z) / 1000, mitte = W.id === 'wien' ? 'Stephansplatz' : W.kurz, adr = W.id !== 'wien' ? km < .7 ? W.kurz : `${km.toFixed(1).replace('.', ',')} km von ${mitte}` : km < 1 ? 'Innere Stadt' : `Wien, ${km.toFixed(1).replace('.', ',')} km vom ${mitte}`
   if (k.art) { const A = ART[k.art] ?? ART[16], sd = Math.round(Math.abs(k.x * 3 + k.z * 7)) + k.seed; return { id, place: id, name: k.art === 10 ? 'Pfarrkirche ' + ['St. Anna', 'St. Josef', 'St. Leopold', 'Maria Hilf', 'St. Florian', 'St. Michael', 'Zum Guten Hirten', 'St. Barbara', 'St. Martin', 'St. Elisabeth'][Math.floor(rng(sd + 4)() * 10)] : A.n(rng(sd)), kind: 'laden', w: A.w, d: A.d, h: Math.max(A.h * .8, Math.min(A.h, k.H + 1)), build: A.b(rng(sd), sd), adr, cat: A.cat } }
   if (k.shop) { const S = SHOP[k.kind] ?? SHOP[0]; return { id, place: id, name: S.n(N[Math.floor(rng(k.seed * 57 + Math.round(k.x + k.z))() * N.length)]), kind: 'laden', w: S.w || Math.max(6.8, Math.min(9.6, k.w)), d: S.d, h: S.h, build: S.b(k), adr, cat: S.cat } }
   if (k.foyer) { const l = lookOf(k.style), sd = Math.round(Math.abs(k.x * 3 + k.z * 7)) + k.seed, a = foyerArt(l, sd), G = a === 'palais' ? [10.4, 12.5, 4.8] : a === 'modern' ? [10.4, 12, 3.7] : [6.2 + (sd % 3) * .5, 9.6 + (sd % 4) * .5, a === 'altbau' ? 4 : 3.3], n = l === 'buero' ? 'Bürohaus' : l === 'altbau' ? a === 'palais' ? 'Palais ' + resident(k) : 'Zinshaus' : l === 'gemeinde' ? 'Wohnhof' : 'Wohnhaus'; return { id, place: id, tor: id, name: n + ', Eingangshalle', kind: 'laden', cat: 'halle0', w: G[0], d: G[1], h: Math.min(G[2], Math.max(3.2, k.H - .3)), build: foyer(a, n, '', sd, 'h' + id.slice(1)), adr } }

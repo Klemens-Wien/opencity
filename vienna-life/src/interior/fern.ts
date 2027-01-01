@@ -1,0 +1,50 @@
+import * as THREE from 'three'
+import type { Site } from './build'
+import { counter, shell, siteDef, type SiteDef } from './sites'
+import { PI, buchs, em, farbe, rng, schrift, stoff } from './teile'
+import { gemaelde, kordel, luster } from './hallen'
+import { fluegel } from './luxus'
+import { strauss } from './residenz'
+import { sekt } from './prunk'
+import { feld, type L } from './decke'
+import { leuchten } from './licht'
+import { teil } from './licht'
+import { WELT } from '../reise/ziel'
+/** Räume, die es nur in anderen Ländern gibt */
+const ROT = [32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
+/** Roulettetisch mit drehendem Kessel, Filz, Jetons und Croupier; Kessel bei -x */
+function roulette(s: Site, x: number, z: number, seed: number) {
+  const R = rng(seed), filz = stoff(0x0f5a3c, .95); s.box('nuss', x + .25, 0, z, 2.7, .1, .9, { r: .04 }); for (const u of [-.8, .4, 1.3]) s.lathe('nuss', x + u, .08, z, [[.24, 0], [.2, .08], [.09, .18], [.12, .36], [.09, .56], [.22, .7]], 18)
+  s.box('nuss', x + .3, .76, z, 3.3, .1, 1.5, { r: .05, solid: true }).box(filz, x + .62, .862, z, 2.3, .008, 1.2).box('gold', x + .3, .8, z, 3.34, .02, 1.54, { r: .05 }); for (let i = 0; i <= 12; i++) s.box('weiss', x - .28 + i * .145, .871, z - .1, .006, .002, .72); for (let i = 0; i < 4; i++) s.box('weiss', x + .59, .871, z - .46 + i * .24, 1.74, .002, .006)
+  for (let i = 0; i < 36; i++) s.box(farbe(ROT.indexOf(i + 1) % 2 ? 0x141416 : 0xa31220, .7), x - .21 + Math.floor(i / 3) * .145, .87, z - .34 + (i % 3) * .24, .1, .002, .16)
+  const jet = [0xb02030, 0x1f4f9a, 0xe8b838, 0x1f6a4a, 0xf0ece0]; for (let i = 0; i < 16; i++) { const X = x - .2 + R() * 1.7, Z = z - .45 + R() * 1, n = 1 + Math.floor(R() * 7), c = farbe(jet[i % 5], .4); s.cyl(c, X, .872, Z, .02, n * .006, .02, 14) } for (let i = 0; i < 5; i++) s.cyl(farbe(jet[i], .4), x - .46 + i * .05, .872, z + .48, .02, .09 + .02 * (i % 3), .02, 14)
+  s.lathe('nuss', x - .95, .84, z, [[.56, 0], [.58, .1], [.54, .13], [.44, .06], [.42, .03]], 48).cyl('gold', x - .95, .955, z, .55, .012, .55, 48)
+  const G = teil(s, x - .95, .885, z, t => { t.cyl('nuss', 0, 0, 0, .41, .02, .41, 48); for (let i = 0; i < 37; i++) { const a = i / 37 * PI * 2; t.box(farbe(!i ? 0x1f7a48 : i % 2 ? 0xa31220 : 0x131315, .5), Math.sin(a) * .35, .02, Math.cos(a) * .35, .055, .012, .09, { ry: a }) } t.lathe('gold', 0, .02, 0, [[.24, 0], [.1, .035], [.03, .06], [.02, .14], [.04, .16], [0, .2]], 24); for (let i = 0; i < 4; i++) t.box('gold', Math.sin(i * PI / 2) * .07, .13, Math.cos(i * PI / 2) * .07, .015, .015, .12, { ry: i * PI / 2 }) }) as unknown as THREE.Object3D
+  const K = new THREE.Mesh(new THREE.SphereGeometry(.013, 12, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .15 })); s.extras.push(K); const o = R() * 9; s.ticks.push(t => { if (G?.rotation) G.rotation.y = t * .9 + o; const q = (t * .7 + o) % 9, r = q < 6 ? .46 : .46 - Math.min(1, (q - 6) / 1.6) * .11, a = -t * (q < 6 ? 2.6 : 1.4); K.position.set(x - .95 + Math.sin(a) * r, .935 - (.46 - r) * .2, z + Math.cos(a) * r) })
+  s.npc.push({ x: x + .2, z: z + 1.05, yaw: PI, role: 'croupier', uni: 'boss' }, { x: x + 1.1, z: z - 1.05, yaw: 0, role: 'gast' }, { x: x - .1, z: z - 1.08, yaw: .2, role: 'gast' }); s.use(x + .5, z - 1.25, 'Roulette: Platz nehmen', 'roulette', undefined, 1.25).spots(x - 1, x + 1.6, z - .4, z + .4, 3, 2, 1)
+}
+/** Säule mit Basis und vergoldetem Kapitell */
+const saeule = (s: Site, x: number, z: number, h: number) => { s.lathe({ l: 2, c: 0xd9a58a, r: .08, s: 2 }, x, .3, z, [[.3, 0], [.28, h * .4], [.24, h - 1]], 28).box('marmor', x, 0, z, .78, .22, .78, { solid: true }).lathe('marmor', x, .2, z, [[.38, 0], [.38, .06], [.31, .12]], 28).lathe('gold', x, h - .78, z, [[.24, 0], [.27, .05], [.25, .12], [.36, .42], [.42, .5], [.42, .58]], 24).box('creme', x, h - .22, z, .9, .22, .9); for (let i = 0; i < 8; i++) { const a = i * PI / 4; s.geo(new THREE.SphereGeometry(.06, 8, 6).scale(1, 2, .7), 'gold', x + Math.sin(a) * .31, h - .5, z + Math.cos(a) * .31, a) } }
+/** Großer Spielsaal im Stil der Belle Époque */
+export const spielsaal = (s: Site, D: SiteDef) => {
+  const { w, d, h } = D, a = -w / 2, b = w / 2; s.amb = .46; s.glow = .05; shell(s, w, d, h, 'creme', 'marmor', [[0, 2.4, .02, 2.9, 'gross'], [-6, 3.2, .7, 4.4, 'gross'], [6, 3.2, .7, 4.4, 'gross']], true); s.marks.in = { x: 0, z: 2, yaw: 0 }; s.use(0, .9, 'Hinausgehen', 'exit', undefined, 1.4)
+  s.floor('teppich', a + 1.2, b - 1.2, 3.4, d - 3.6, .012, .012); s.box('bord', 0, .026, d * .45, 2.4, .012, d - 5).box('gold', -1.24, .027, d * .45, .05, .012, d - 5).box('gold', 1.24, .027, d * .45, .05, .012, d - 5)
+  for (const z of [4.4, 9, 13.6]) for (const u of [-1, 1]) saeule(s, u * 3.1, z, h)
+  // Wandfelder, Gemälde und Spiegel zwischen Goldleisten
+  for (const u of [-1, 1]) for (let i = 0; i < 4; i++) { const z = 3 + i * 4.6, X = u * (b - .1); s.box('bord', X, .9, z, .05, h - 2, 3.6).box('nuss', X, 0, z, .07, .9, 4.5); for (const e of [-1, 1]) s.box('gold', X - u * .03, .95, z + e * 1.75, .03, h - 2.1, .05); s.box('gold', X - u * .03, .95, z, .03, .05, 3.5).box('gold', X - u * .03, h - 1.18, z, .03, .05, 3.5); gemaelde(s, X - u * .03, 1.9, z, -u * PI / 2, 2.4, 1.7, 21 + i * 2 + (u > 0 ? 9 : 0)); s.box('gold', X - u * .12, 2.2, z + 2.3, .08, .5, .1).ball('licht', X - u * .24, 2.75, z + 2.3, .1) }
+  // Decke: Felder mit Goldrahmen, gemalter Himmel, drei Luster
+  const A: L[] = []; for (const z of [4.4, 9.6, 14.8]) { feld(s, A, -3, 3, z - 2.4, z + 2.4, h, 'creme', .2, .5); s.box({ l: 5, c: 0x9fc4de, r: .9, s: 5, e: .18 }, 0, h - .03, z, 4.9, .012, 3.7); const R = rng(z * 10); for (let i = 0; i < 16; i++) s.geo(new THREE.SphereGeometry(.3 + R() * .4, 12, 6).scale(1.6, .03, 1), { l: 5, c: 0xf6efe4, r: 1, s: 5, e: .22 }, (R() - .5) * 4, h - .045, z + (R() - .5) * 2.8) } leuchten(s, A, 0xffd9a0, .9, 1.6); for (const z of [4.4, 14.8]) luster(s, 0, z, h - .2, h - 1.9, .9); luster(s, 0, 9.6, h - .2, h - 2.2, 1.3)
+  roulette(s, -6.2, 5.2, 31); roulette(s, 6, 5.2, 47); roulette(s, -6.2, 10.4, 59); for (const [x, z] of [[-6.2, 5.2], [6, 5.2], [-6.2, 10.4]]) s.pendant(x + .2, z, h, h - 2.3, 'schirm', 16)
+  // Automatenreihe aus Messing und Nuss
+  for (let i = 0; i < 6; i++) { const z = 8.6 + i * .95, x = b - 1; s.box('nuss', x, 0, z, .8, 1.15, .72, { r: .03, solid: true }).box('gold', x - .08, 1.15, z, .7, .8, .68, { r: .06 }).box({ l: 5, c: [0x8a1c2c, 0x1f3a6a, 0x1f5a4a][i % 3], e: .7, r: .3, s: 6 }, x - .45, 1.28, z, .02, .46, .52); for (const u of [-.15, 0, .15]) s.box('weiss', x - .465, 1.36, z + u, .012, .28, .12).ball(farbe([0xc8102e, 0xe8b838, 0x1f6a4a][(i + Math.round(u * 7) + 3) % 3], .3), x - .475, 1.5, z + u, .04); s.cyl('chrom', x - .1, 1.2, z + .4, .015, .5, .015, 8).ball('bord', x - .1, 1.74, z + .4, .045).cyl('bord', x - 1.05, .48, z, .19, .09, .19, 20).cyl('gold', x - 1.05, 0, z, .025, .48, .03, 10) } s.use(b - 2.1, 9.6, 'Automat: 100 € Einsatz', 'slot', 100, 1.1).use(b - 2.1, 12.4, 'Automat: 1 000 € Einsatz', 'slot', 1000, 1.1)
+  // Bar mit Spiegelwand
+  counter(s, -5.6, d - 2.5, 6.4, .8, 'nuss', 'nero', 1.12); s.box('gold', -5.6, .12, d - 2.93, 6.3, .03, .03).box('licht', -5.6, 1.02, d - 2.93, 6.2, .02, .02).box('nuss', -5.6, 0, d - .25, 6.8, 3.4, .3).box({ l: 5, c: 0xc9b79c, r: .12, m: 1, s: 6 }, -5.6, 1.2, d - .42, 6, 1.9, .02); for (const y of [1.45, 1.95, 2.45]) { s.box('gold', -5.6, y, d - .58, 5.8, .02, .24); for (let i = 0; i < 20; i++) s.cyl({ l: 5, c: [0x6a3a12, 0x1f4a2a, 0xc8b070, 0x8a1c2c, 0xdfe6ea][(i * 3 + y * 10 | 0) % 5], r: .08, s: 6 }, -8.3 + i * .285, y + .02, d - .58, .036, .2, .03, 12).cyl('gold', -8.3 + i * .285, y + .22, d - .58, .014, .07, .012, 8) } for (let i = 0; i < 5; i++) s.cyl('bord', -7.9 + i * 1.15, .74, d - 3.45, .2, .08, .2, 22).cyl('gold', -7.9 + i * 1.15, 0, d - 3.45, .024, .74, .024, 8).cyl('gold', -7.9 + i * 1.15, 0, d - 3.45, .2, .02, .2, 20); sekt(s, -3.4, 1.12, d - 2.5); s.npc.push({ x: -5.4, z: d - 1.5, yaw: PI, role: 'barkeeper', uni: 'boss' }, { x: -6.8, z: d - 3.45, yaw: 0, role: 'gast', clip: 'sit' }); s.use(-5.2, d - 3.7, 'Bar: Was darf es sein?', 'bar', undefined, 1.8)
+  // Bühne mit Flügel
+  s.box('nuss', 5.4, 0, d - 2.2, 7.2, .28, 3.8, { r: .03 }).box('gold', 5.4, .25, d - 4.12, 7.2, .04, .04); s.floors.push({ x0: 1.8, x1: 9, z0: d - 4.1, z1: d - .2, y: .28 }); for (let i = 0; i < 16; i++) s.cyl(stoff(0x7a1526), 2 + i * .46, .28, d - .32, .17, h - .7, .17, 10); s.box('gold', 5.4, h - .6, d - .5, 7.6, .35, .12); const y0 = s.floors.length; void y0; fluegel(s, 5.6, d - 2.3); s.use(3.6, d - 4.6, 'Dem Pianisten zuhören', 'klavier', undefined, 1.9).lamp(5.4, h - 1, d - 2.6, 26, 0xffe2b0, 9)
+  // Kassa und Empfang
+  counter(s, 7.6, 1.5, 3, .7, 'nuss', 'marmor', 1.1); for (let i = 0; i < 9; i++) s.cyl('gold', 6.25 + i * .34, 1.1, 1.3, .012, 1, .012, 8); s.box('gold', 7.6, 2.1, 1.3, 3, .05, .05).npc.push({ x: 7.6, z: .75, yaw: 0, role: 'kassa', uni: 'boss' }); schrift(s, 'CAISSE', 7.6, 2.2, 1.27, .26, { ry: PI, font: 'deko', col: '#a8802e', max: 2.6 }); s.use(7.6, 2.3, 'Kassa: Abend im Salle Étoile', 'galaabend', undefined, 1.5)
+  kordel(s, -1.7, 2.6, -1.7, 3.8, 'bord'); kordel(s, 1.7, 2.6, 1.7, 3.8, 'bord'); for (const u of [-1, 1]) { buchs(s, u * 1.9, 1, 'kugel', 0, 'nero'); s.sofa(u * 1, 12.2, u > 0 ? -PI / 2 : PI / 2, 1.9, 'samt') } s.round(0, 12.2, .36, 'marmor', .42, 'gold'); strauss(s, 0, .45, 12.2, .5); s.use(.1, 11.1, 'Hinsetzen', 'sit', { x: 1, z: 12.2, yaw: -PI / 2 }, 1.1)
+  s.raeume.push({ x0: a, x1: b, z0: 0, z1: d, name: 'Salle Étoile', text: 'Marmorsäulen, drei Luster und leises Klacken der Kugel. Die Bank gewinnt am Ende immer, die Stimmung gibt es gratis.', y: 0 }); s.lamp(-5.8, 3.6, 7.8, 30, 0xffdcae, 12).lamp(6, 3.6, 7.2, 30, 0xffdcae, 12).lamp(0, 3.4, 15, 24, 0xffdcae, 11).lamp(-5.6, 2.6, d - 3, 16, 0xffcf90, 7)
+}
+/** Umbauten für die geladene Welt */
+export function ausstatten() { if (WELT.id === 'riviera') { Object.assign(siteDef('casino'), { w: 20, d: 20, h: 6.4, build: spielsaal, kind: 'laden' }) } }

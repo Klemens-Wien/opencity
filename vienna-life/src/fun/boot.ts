@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import type { Game, Ride } from '../game/game'
 import { Kit } from './spass'
 import { std } from '../render/materials'
+import { DAHEIM } from '../reise/ziel'
 const clamp = THREE.MathUtils.clamp
 /** Anlegestellen: Boot, Steg am Ufer, Richtung */
-export const DOCKS = ([['Schwedenplatz', 408, -400, 398, -400], ['Urania', 888, -304, 878.6, -313.4], ['Reichsbrücke', 2512, -2368, 2521.4, -2377.4], ['Donauinsel', 2792, -2280, 2782, -2280], ['Alte Donau', 3912, -2696, 3912, -2706], ['Freudenau', 6168, 1520, 6168, 1510], ['Nussdorf', -336, -6000, -346, -6000]] as [string, number, number, number, number][]).map(([n, x, z, sx, sz]) => ({ n, x, z, sx, sz, a: Math.atan2(x - sx, z - sz) + Math.PI / 2 }))
+export const DOCKS = ((!DAHEIM ? [] : [['Schwedenplatz', 408, -400, 398, -400], ['Urania', 888, -304, 878.6, -313.4], ['Reichsbrücke', 2512, -2368, 2521.4, -2377.4], ['Donauinsel', 2792, -2280, 2782, -2280], ['Alte Donau', 3912, -2696, 3912, -2706], ['Freudenau', 6168, 1520, 6168, 1510], ['Nussdorf', -336, -6000, -346, -6000]]) as [string, number, number, number, number][]).map(([n, x, z, sx, sz]) => ({ n, x, z, sx, sz, a: Math.atan2(x - sx, z - sz) + Math.PI / 2 }))
 /** Offenes Motorboot, 6,4 m */
 export function bootMesh(col: number) {
   const G = new THREE.Group(), k = new Kit(), N = 22, L = 6.4, p: number[] = [], sec = (i: number) => { const t = i / N, z = -L / 2 + t * L, f = t > .5 ? Math.sqrt(Math.max(0, 1 - ((t - .5) / .5) ** 2.6)) : 1, w = 1.12 * f, h = .72 + t * t * .42, d = -.42 + Math.max(0, t - .6) ** 2 * 3.2; return [[-w, h, z], [-w * .92, .12 + Math.max(0, t - .7), z], [0, Math.min(d, h - .05), z], [w * .92, .12 + Math.max(0, t - .7), z], [w, h, z]] }; for (let i = 0; i < N; i++) { const a = sec(i), b = sec(i + 1); for (let j = 0; j < 4; j++) p.push(...a[j], ...b[j + 1], ...b[j], ...a[j], ...a[j + 1], ...b[j + 1]) } { const a = sec(0); for (let j = 0; j < 3; j++) p.push(...a[0], ...a[j + 1], ...a[j + 2]) } const hull = new THREE.BufferGeometry(); hull.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); hull.computeVertexNormals(); hull.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); k.add(hull, col)

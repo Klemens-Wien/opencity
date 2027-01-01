@@ -5,7 +5,7 @@ import json, pickle, struct, gzip, sys, multiprocessing as mp, collections
 from shapely import STRtree
 from shapely.ops import substring
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
-bld, lms = pickle.load(open(f'{GEO}/buildings.pkl','rb'))
+bld, lms = pickle.load(open(f'{GEO}/buildings.pkl','rb')); hang(bld)
 seg = load('segment'); lu = load('land_use'); land = load('land'); wat = load('water'); inf = load('infrastructure')
 W2 = dict(motorway=11.5,trunk=10.5,primary=12.5,secondary=11,tertiary=9.4,residential=9,living_street=7,unclassified=7.5,service=4.2)
 W1 = dict(motorway=11.5,trunk=9.5,primary=9.8,secondary=8.4,tertiary=7.6,residential=7.4,living_street=6,unclassified=6.4,service=3.8)

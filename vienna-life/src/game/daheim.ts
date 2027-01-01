@@ -3,6 +3,7 @@ import type { Tasks } from './jobs'
 import type { Flow } from './flow'
 import type { Site } from '../interior/build'
 import * as S from './state'
+import { landVon } from './houseid'
 import * as M from './liebe'
 import { HALT, PAAR } from '../people/posen'
 import { front, siteDef } from '../interior/sites'
@@ -17,7 +18,7 @@ export interface Stelle { A: [number, number]; B: [number, number]; K: [number, 
 type Pkt = [number, number]
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]
 /** Alle eigenen Zuhause, das Hauptzuhause zuerst */
-export const heime = (s: S.State): string[] => [...new Set([s.home, ...s.own, s.rented].filter((q): q is string => !!q && S.hasHome(s, q)))]
+export const heime = (s: S.State): string[] => [...new Set([s.home, ...s.own, s.rented].filter((q): q is string => !!q && S.hasHome(s, q) && landVon(q) === (s.welt ?? 'wien')))]
 /** Freier Platz für zwei nahe einem Punkt, mit freier Sicht für die Kamera. Eingabe in Hauskoordinaten, Ergebnis in der Welt. */
 export function stelle(s: Site, lx: number, lz: number, y = 0, d = 1.2, mitte = false): Stelle | null {
   const Y = s.y + y, [ox, oz] = s.toWorld(lx, lz), frei = (x: number, z: number, r = .3) => { if (!s.inside(x, z, -.35)) return false; const q = { x, z }; if (s.push(q, r, Y + .02) && Math.hypot(q.x - x, q.z - z) > .015) return false; const h = s.height(x, z, Y + .5); return h !== null && Math.abs(h - Y) < .3 }

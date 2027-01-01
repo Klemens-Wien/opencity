@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Tasks } from './jobs'
 import type { Obst } from '../vehicles/traffic'
 import * as S from './state'
+import { DAHEIM, WELT, type WeltId } from '../reise/ziel'
 import { Fahrt, Kit } from '../fun/spass'
 import { std } from '../render/materials'
 import { Actor, LOOK, randomLook } from '../people/people'
@@ -51,11 +52,16 @@ class FiakerFahrt extends Fahrt {
 // ---------- Plätze ----------
 interface Ort0 { id: string; x: number; z: number; r: number; bau: () => Promise<Leben> | Leben; L?: Leben | null; laedt?: boolean }
 interface Leben { G: THREE.Group; leute: { a: Actor; f?: (dt: number, t: number) => void }[]; tick?: (dt: number, t: number) => void; weg?: () => void; put?: { x: number; z: number; r: number; label: string; cb: () => void }[]; taub?: Tauben; /** Hindernisse: Mitte, Drehung, halbe Breite und Tiefe */ wand: number[] }
+/** Straßenleben außerhalb Wiens */
+const AUSSEN: Partial<Record<WeltId, (s: any) => [string, number, number, number, () => Promise<Leben> | Leben][]>> = {
+  riviera: s => [['musik1', 108, -46, 90, () => s.musik(108, -46, 0)], ['taub1', 128, -8, 110, () => s.tauben(128, -8, 6, 26)], ['musik2', -12558, 4630, 90, () => s.musik(-12558, 4630, 1)], ['taub2', -12540, 4650, 110, () => s.tauben(-12540, 4650, 7, 30)], ['musik3', -13520, 4905, 90, () => s.musik(-13520, 4905, 2)]],
+  engadin: s => [['musik1', 60, 30, 90, () => s.musik(60, 30, 0)]]
+}
 export class Stadtleben {
   hindernis: Obst[] = []; O: Ort0[] = []; t = 0; private pr = 0; private L0: THREE.PointLight[] = []
   constructor(public T: Tasks) {
     const g = T.g; g.offers.push(put => { for (const o of this.O) for (const p of o.L?.put ?? []) put(p.x, p.z, p.r, p.label, p.cb) }); g.onReset.push(() => { for (const o of this.O) this.ab(o); this.hindernis = [] }); g.hindernis = () => this.hindernis
-    const F: [string, number, number, number, () => Promise<Leben> | Leben][] = [['fiaker', -8, -20, 150, () => this.stand(-8, -20, .72, 0)], ['fiaker2', -452, 28, 150, () => this.stand(-452, 28, 2.2, 1)], ['rathaus', -950, -222, 230, () => this.rathausplatz()], ['musik1', -36, 34, 90, () => this.musik(-36, 34, 0)], ['musik2', -190, 410, 90, () => this.musik(-190, 410, 1)], ['musik3', -1140, 640, 90, () => this.musik(-1140, 640, 2)], ['taub1', -24, 8, 110, () => this.tauben(-24, 8, 7, 34)], ['taub2', -520, 170, 110, () => this.tauben(-520, 170, 6, 22)], ['taub3', -1010, 520, 110, () => this.tauben(-900, 500, 6, 20)]]; ([['Albertina', -215, 505], ['Schottentor', -770, -640], ['Schwedenplatz', 395, -300], ['Praterstern', 1240, -840], ['Karlsplatz', -170, 930], ['Schönbrunn', -4120, 2050]] as [string, number, number][]).forEach(([n, x, z]) => F.push(['wurst' + n, x, z, 120, () => this.wuerstel(n, x, z)])); ([[-330, 560], [-660, -560], [140, 330], [-1200, 380], [330, -210], [-20, 900], [-1450, 620], [900, -420]] as [number, number][]).forEach(([x, z], i) => F.push(['litf' + i, x, z, 110, () => this.litfass(x, z, i)])); this.O = F.map(([id, x, z, r, bau]) => ({ id, x, z, r, bau }))
+    const F: [string, number, number, number, () => Promise<Leben> | Leben][] = [['fiaker', -8, -20, 150, () => this.stand(-8, -20, .72, 0)], ['fiaker2', -452, 28, 150, () => this.stand(-452, 28, 2.2, 1)], ['rathaus', -950, -222, 230, () => this.rathausplatz()], ['musik1', -36, 34, 90, () => this.musik(-36, 34, 0)], ['musik2', -190, 410, 90, () => this.musik(-190, 410, 1)], ['musik3', -1140, 640, 90, () => this.musik(-1140, 640, 2)], ['taub1', -24, 8, 110, () => this.tauben(-24, 8, 7, 34)], ['taub2', -520, 170, 110, () => this.tauben(-520, 170, 6, 22)], ['taub3', -1010, 520, 110, () => this.tauben(-900, 500, 6, 20)]]; ([['Albertina', -215, 505], ['Schottentor', -770, -640], ['Schwedenplatz', 395, -300], ['Praterstern', 1240, -840], ['Karlsplatz', -170, 930], ['Schönbrunn', -4120, 2050]] as [string, number, number][]).forEach(([n, x, z]) => F.push(['wurst' + n, x, z, 120, () => this.wuerstel(n, x, z)])); ([[-330, 560], [-660, -560], [140, 330], [-1200, 380], [330, -210], [-20, 900], [-1450, 620], [900, -420]] as [number, number][]).forEach(([x, z], i) => F.push(['litf' + i, x, z, 110, () => this.litfass(x, z, i)])); this.O = (DAHEIM ? F : AUSSEN[WELT.id]?.(this) ?? []).map(([id, x, z, r, bau]) => ({ id, x, z, r, bau }))
   }
   /** Freier Platz am Gehsteig in der Nähe */
   frei(x: number, z: number, r: number, weit = 40): [number, number, number] { const G = this.T.g.world.ground, gr = this.T.g.graph; for (let d = 0; d < weit; d += 2.5) for (let k = 0; k < (d ? 12 : 1); k++) { const a = k * .5236 + d, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d, y = G.terrain(X, Z) + .4; let ok = true; for (const [u, w] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const s = G.surface(X + u, Z + w); if (s === 7 || s === 0) { ok = false; break } } if (!ok) continue; const q = { x: X, z: Z }; G.pushCircle(q, r, y); if (Math.hypot(q.x - X, q.z - Z) > .05) continue; const n = gr.nearest(X, Z, e => e.c <= 8 && !e.h, 30); if (n && n.d < gr.edges[n.e].w / 2 + r + .3) continue; return [X, y - .4, Z] } return [x, G.terrain(x, z), z] }
