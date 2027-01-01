@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import * as S from '../src/game/state'
+import * as Z from '../src/game/herz'
 import * as M from '../src/game/liebe'
 import { HARMONIE, MELODIE, TAKTE, quote, schritte, urteil } from '../src/game/walzer'
 import { byId } from '../src/vehicles/data'
@@ -40,4 +41,13 @@ test('Große Geschenke: Auto, Haus, Luxus und Kleid, erst privat, als Paar gemei
   for (const L of M.LUXUS) { expect(M.luxusSchenken(s, b, L.id)).toBeTypeOf('number'); expect(M.luxusSchenken(s, b, L.id)).toBeTypeOf('string') } expect(new Set(M.LUXUS.map(l => l.th)).size).toBe(Object.keys(M.THEMA).length)
   expect(M.kleidSchenken(s, b, 2)).toBeTypeOf('number'); expect(b.kleid).toBe(2); s.home = 'ph_loft'; JSON.parse(JSON.stringify(s))
   M.trennen(s, b); expect(s.cars.some(c => c.fuer)).toBe(false); expect(s.own).not.toContain('ph_loft'); expect(s.own).toContain(s.home); s.bank = 0; s.cash = 0; expect(M.kleidSchenken(s, b, 1)).toBeTypeOf('string'); expect(M.luxusSchenken(s, M.herz(s, 'hanna', () => 0)!, 'boot')).toBeTypeOf('string')
+})
+test('Tagesablauf: jeder Beruf hat Dienstzeiten, jeder Mensch schläft und hat freie Abende', () => { for (const p of M.PERSONEN) { let frei = 0, wach = 0; for (let d = 1; d < 8; d++) for (let h = 0; h < 24; h++) { const G = Z.gerade(p, d, h); expect(G.t).toBeTruthy(); frei += +G.frei; wach += +G.wach } expect(frei, p.n).toBeGreaterThan(30); expect(wach, p.n).toBeLessThan(7 * 19); expect(Z.gerade(p, 1, 3).wach).toBe(false) } })
+test('Treffen planen, Erinnerung, Start, Absage und Versetzen', () => {
+  const s = neu(), b = M.herz(s, 'hanna', () => 0)!; b.sym = 40; const t = Z.zeiten(s, b, 'garten', 9).find(q => q.d > s.day)!; expect(t).toBeDefined(); expect(Z.planen(s, b, t)).toBeNull(); expect(Z.planen(s, b, t)).toBeTypeOf('string'); expect(Z.planLauf(s, 12)).toEqual([]); s.day = t.d; expect(Z.planLauf(s, t.h - 1)[0].art).toBe('bald'); expect(Z.planLauf(s, t.h - .9)).toEqual([]); expect(Z.planLauf(s, t.h)[0].art).toBe('jetzt')
+  const v = M.vertrauen(b), z = b.sym; expect(Z.planLauf(s, t.h + 2.1)[0].art).toBe('verpasst'); expect(b.plan).toBeUndefined(); expect(M.vertrauen(b)).toBeLessThan(v); expect(b.sym).toBeLessThan(z); b.plan = { ort: 'garten', d: s.day + 1, h: 12 }; const v2 = M.vertrauen(b), z2 = b.sym; Z.absagen(s, b, 12); expect(M.vertrauen(b)).toBe(v2); expect(b.sym).toBe(z2)
+})
+test('Einladungen kommen von selbst, ein Nein kostet nichts, selbst geschrieben zählt einmal am Tag', () => {
+  const s = neu(), b = M.herz(s, 'david', () => 0)!; b.sym = 85; M.trau(b, 60); let n = 0; while (!b.vorschlag && n++ < 60) { s.day++; Z.morgens(s, 'sommer') } expect(b.vorschlag).toBeDefined(); const z = b.sym, v = M.vertrauen(b); Z.ablehnen(s, b); expect([b.sym, M.vertrauen(b)]).toEqual([z, v]); b.vorschlag = { ort: 'garten', d: s.day + 1, h: 12 }; Z.annehmen(s, b); expect(b.plan).toBeDefined()
+  b.sym = 40; expect(Z.schreibe(s, b, 'erinnerung', 20)).toBe(0); expect(Z.schreibe(s, b, 'kompliment', 20)).toBeGreaterThan(0); expect(Z.schreibe(s, b, 'kompliment', 20)).toBe(0); M.erinnere(s, b, 'Ein Test.'); expect(Z.schreibe(s, b, 'erinnerung', 20)).toBeGreaterThan(0); expect(JSON.parse(JSON.stringify(s)).liebe.b[0].erin).toHaveLength(1)
 })

@@ -137,8 +137,12 @@ const float GS[17]=float[17](${GS.map(v => v.toFixed(1)).join(',')});`)
       .replace('#include <map_fragment>', `${CUT}
 int ly=int(vD.x+.5); float gs=GS[ly],lt=ly==13?0.:ly==14?3.:ly==15?6.:vD.x; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition),flt=step(.8,fNg.y); mN=vec2(0.);
 tx=texture(tA,vec3(g,lt)); fN=texture(tN,vec3(g,lt)); bool gras=ly==4||ly==5||ly==10; bool str=ly<=1||ly>=13;
-float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,lt)); vec4 n2=texture(tN,vec3(g2,lt)); tx=mix(tx,t2,.45); fN.zw=mix(fN.zw,n2.zw,.4);}
+float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,lt)); vec4 n2=texture(tN,vec3(g2,lt)); float ok=ly==5?.45*smoothstep(5.,26.,dist):.45; tx=mix(tx,t2,ok); fN.zw=mix(fN.zw,n2.zw,ok*.9);}
 float m1=fbm(vF*.045),m2=fbm(vF*.31); vec3 alb=tx.rgb*(.62+.5*(m1+.5*m2));
+if(ly==5){ // Waldboden: Laubstreu, feuchter Humus, Moospolster, im Frühling ein grüner Teppich
+  float fe=fbm(vF*.11+1.),mo=fbm(vF*.19+9.)+.12*vn(vF*2.3)+.07*vn(vF*9.); alb=tx.rgb*(.70+.55*m1+.22*m2); alb=mix(alb,alb*vec3(.50,.46,.42),smoothstep(.50,.74,fe)*.75);
+  vec3 ms=vec3(.050,.088,.016)*(.55+1.1*vn(vF*13.))*(.8+.5*vn(vF*41.)*(1.-smoothstep(4.,14.,dist))); alb=mix(alb,ms,smoothstep(.62,.76,mo)*.86); alb=mix(alb,vec3(.062,.112,.022)*(.6+.8*vn(vF*7.)),smoothstep(.34,.62,fbm(vF*.05+17.))*uFlora.w*.62); }
+if(vD.w>8.5&&ly==6){ alb*=mix(vec3(.46,.44,.37),vec3(.26,.29,.20),smoothstep(.35,.7,fbm(vF*.9))); alb*=.55+.9*smoothstep(.15,.75,vn(vF*6.))*vn(vF*2.1+3.)+.3*vn(vF*19.); }
 if(ly==0){ // Asphalt: Gesteinskörnung, Flickstellen mit Vergussnaht, Risse, Ölflecken
   float gl=dot(alb,vec3(.33)); alb=mix(alb,gl*vec3(.94,.98,1.06),.9)*.82; vec2 pc=vF*vec2(.105,.082)+.35*vn(vF*.05),pi=floor(pc),pf=fract(pc); float ph=h21(pi+3.),on=step(.80,ph); vec2 pe=min(pf-.12,.62+.25*h21(pi)-pf); float ed=min(pe.x,pe.y)*9.; float ins=on*smoothstep(.0,.03,ed); alb*=1.-.26*ins*(.6+.4*h21(pi+9.)); alb*=1.-.55*on*smoothstep(.07,.02,abs(ed));
   if(dist<70.){ float fw=max(fwidth(vF.x),fwidth(vF.y)); float gk=1.-smoothstep(.12,.45,fw*47.); float g2=1.-smoothstep(.12,.45,fw*92.); float a1=vn(vF*92.),a2=vn(vF*47.+3.); alb*=1.+(g2*(a1-.5)*.6+gk*(a2-.5)*.45); alb+=g2*.06*smoothstep(.8,.95,a1)*a2; mN+=(vec2(vn(vF*92.+vec2(.6,0.)),vn(vF*92.+vec2(0.,.6)))-a1)*.6*g2;
@@ -148,7 +152,7 @@ else if(ly==1){ float gl=dot(alb,vec3(.33)); alb=mix(alb,vec3(gl),.45)*.92; alb*
 else if(ly==2||ly==3){ float gl=dot(alb,vec3(.33)); alb=mix(alb,vec3(gl)*vec3(1.02,1.,.96),.5); float gum=smoothstep(.985,.99,vn(vF*9.))*(1.-smoothstep(8.,24.,dist)); alb*=1.-.3*gum; alb*=.90+.2*smoothstep(.3,.7,fbm(vF*.8)); }
 else if(ly==13){ float gl=dot(alb,vec3(.33)); alb=mix(alb,gl*vec3(.97,.99,1.03),.9)*(.98+.16*smoothstep(.35,.7,fbm(vF*.02+3.))); alb*=1.-.30*smoothstep(.52,.75,fbm(vF*vec2(.05,.05)+11.))*smoothstep(.3,.7,vn(vF*.4)); vec2 sj=abs(fract(vF/vec2(9.))-.5); alb*=1.-.22*smoothstep(.494,.498,max(sj.x,sj.y))*(1.-smoothstep(60.,260.,dist)); }
 else if(ly==14){ float gl=dot(alb,vec3(.33)); alb=vec3(gl)*vec3(1.10,1.08,1.03)*1.12; vec2 pj=vF/7.5; alb*=.9+.2*h21(floor(pj)); vec2 sj=abs(fract(pj)-.5); alb*=1.-.55*smoothstep(.490,.496,max(sj.x,sj.y))*(1.-smoothstep(90.,500.,dist)); alb*=1.-.35*smoothstep(.62,.80,fbm(vF*.09+5.)); }
-if(gras||ly==11||ly==8){ // Pflanzenflächen folgen der Jahreszeit
+if((gras&&ly!=5)||ly==11||ly==8){ // Pflanzenflächen folgen der Jahreszeit
   float gl=dot(alb,vec3(.3,.55,.15)); vec3 dryc=gl*vec3(1.55,1.22,.62); alb=mix(alb,vec3(gl)*vec3(.86,1.12,.42),.4); alb=mix(alb,dryc,clamp(uDry*.72+smoothstep(.5,.8,fbm(vF*.021+4.))*.35,0.,.9)); alb*=1.+.22*uFlora.w; alb*=.8+.42*smoothstep(.25,.75,vn(vF*.9))*(.6+.8*vn(vF*4.1)); if(ly==8) alb=mix(alb,gl*vec3(1.3,.95,.6),uDry*.6);
   if(ly==4&&uFlora.w>.02){ float fl=step(.965,h21(floor(vF*7.)))*smoothstep(.55,.75,vn(vF*.12+5.)); alb=mix(alb,mix(vec3(.8,.62,.05),vec3(.85),step(.5,h21(floor(vF*7.)+4.))),fl*uFlora.w*(1.-smoothstep(9.,30.,dist))); } }
 ${DAHEIM ? '' : `{ float fk=ly==15?1.:${BERG ? '(gras||ly==6)?smoothstep(.80,.66,fNg.y):0.' : '0.'}; if(fk>.01){ vec3 w3=vWP; float sch=fbm(vec2(w3.y*.55+fbm(w3.xz*.05)*7.,w3.x*.05+w3.z*.06)),kl=fbm(w3.xz*.22+w3.y*.3),ri=smoothstep(.06,.0,abs(vn(w3.xz*.16+vec2(w3.y*.35,0.))-.5)); vec3 fe=mix(vec3(.20,.185,.165),vec3(.40,.375,.335),sch*.65+kl*.35)*(.75+.45*vn(w3.xz*1.7+w3.y)); fe*=1.-.45*ri; alb=mix(alb,fe,fk); } }`}

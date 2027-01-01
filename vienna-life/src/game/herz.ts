@@ -1,0 +1,64 @@
+import type { State } from './state'
+import type { Season } from '../world/weather'
+import * as M from './liebe'
+import type { Bez, Person, Thema } from './liebe'
+/** Der Alltag hinter den Profilen: Tagesablauf, Laune, Vertrauen, geplante Treffen, eigene Einladungen und gemeinsame Erinnerungen.
+ *  Reine Regeln. Alle Personen sind erwachsen, erfunden und dürfen jederzeit Nein sagen; ein Nein kostet niemanden etwas. */
+const pick = <T>(a: readonly T[], r = Math.random) => a[Math.floor(r() * a.length)], hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296 }
+/** Dienstzeiten nach Beruf: von, bis, Wochentage (0 = Montag), Beschreibung */
+const DIENST: Record<string, [number, number, number[], string][]> = {
+  Tierärztin: [[8, 16, [0, 1, 2, 3, 4], 'hat gerade Ordination']], Geigerin: [[10, 13, [0, 1, 2, 3, 4], 'probt mit dem Orchester'], [18.5, 21.5, [3, 4, 5], 'steht auf der Bühne']], Architektin: [[9, 17.5, [0, 1, 2, 3, 4], 'sitzt über Plänen']], Buchhändlerin: [[10, 18, [0, 1, 2, 3, 4, 5], 'ist im Buchladen']], Köchin: [[15, 22.5, [1, 2, 3, 4, 5], 'steht in der Küche']], Kinderbuchautorin: [[9, 13, [0, 1, 2, 3, 4], 'schreibt']], Pilotin: [[6, 18, [0, 2, 4], 'ist in der Luft']], Tänzerin: [[13, 17.5, [0, 1, 2, 3, 4], 'ist im Tanzsaal']], Anwältin: [[8, 18.5, [0, 1, 2, 3, 4], 'ist bei Gericht']],
+  Volksschullehrer: [[7.5, 13.5, [0, 1, 2, 3, 4], 'unterrichtet']], Winzer: [[7, 15, [0, 1, 2, 3, 4, 5], 'ist im Weingarten']], Fotograf: [[14, 19, [1, 2, 3, 4], 'hat ein Shooting']], Spieleentwickler: [[10, 18, [0, 1, 2, 3, 4], 'programmiert']], Notfallsanitäter: [[7, 19, [0, 3, 6], 'hat Dienst']], Uhrmacher: [[9, 17, [0, 1, 2, 3, 4], 'ist in der Werkstatt']], Musikproduzent: [[13, 20, [0, 1, 2, 3, 4], 'ist im Studio']], Dirigent: [[10, 13, [0, 1, 2, 3, 4], 'probt'], [18, 21.5, [4, 5], 'dirigiert']], Schreiner: [[7, 15.5, [0, 1, 2, 3, 4], 'ist in der Werkstatt']]
+}
+const HOBBY: Record<Thema, string[]> = { musik: ['hört Platten', 'übt ein neues Stück'], natur: ['ist im Grünen unterwegs', 'gießt Pflanzen'], kunst: ['ist in einer Ausstellung', 'zeichnet'], essen: ['kocht etwas Neues', 'ist am Markt'], sport: ['ist laufen', 'ist beim Training'], technik: ['bastelt an etwas', 'schaut eine Doku'], reisen: ['plant die nächste Reise', 'sortiert Reisefotos'], tiere: ['ist mit dem Nachbarshund draußen', 'besucht den Tiergarten'], buch: ['liest', 'ist in der Bibliothek'], tanz: ['ist beim Tanzen', 'übt Schritte vor dem Spiegel'] }
+export interface Jetzt { t: string; frei: boolean; wach: boolean }
+/** Was macht die Person zu dieser Stunde? */
+export function gerade(p: Person, tag: number, h: number): Jetzt {
+  const wd = (tag - 1) % 7, auf = p.art === 'lebhaft' ? 8 : p.art === 'bodenstaendig' ? 6 : 7, zu = p.art === 'lebhaft' || p.art === 'traeumerisch' ? 24 : 23; if (h < auf || h >= zu) return { t: 'schläft', frei: false, wach: false }
+  for (const [a, b, T, t] of DIENST[p.beruf] ?? [[9, 17, [0, 1, 2, 3, 4], 'ist in der Arbeit']]) if (T.includes(wd) && h >= a && h < b) return { t, frei: false, wach: true }; if (h < auf + 1) return { t: 'frühstückt', frei: true, wach: true }
+  const k = Math.floor(h / 3), th = p.mag[Math.floor(hash(p.id + tag + k) * 3)]; return { t: pick(HOBBY[th], () => hash(p.id + k + tag + 'h')), frei: true, wach: true }
+}
+/** Tageslaune von −1 bis 1, für alle Fragen an diesem Tag gleich */
+export const laune = (p: Person, tag: number) => Math.round((hash(p.id + 'l' + tag) * 2 - .8) * 10) / 10
+export const LAUNE = (l: number) => l > .7 ? 'bestens gelaunt' : l > .2 ? 'gut gelaunt' : l > -.3 ? 'ausgeglichen' : 'ein bisschen müde'
+// ---------- Geplante Treffen ----------
+export interface Termin { ort: string; d: number; h: number; w?: boolean }
+export const uhr = (h: number) => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`
+export const wann = (t: Termin, tag: number) => `${t.d === tag ? 'heute' : t.d === tag + 1 ? 'morgen' : `Tag ${t.d}`} um ${uhr(t.h)}`
+/** Zeiten, zu denen beide können und der Ort offen hat */
+export function zeiten(s: State, b: Bez, ort: string, h: number, sz?: Season): Termin[] { const p = M.person(b.id), t = M.treff(ort), L: Termin[] = []; for (const d of [0, 1, 2]) for (const u of [10, 12, 15, 18, 19.5, 21]) { if (d === 0 && u < h + 1) continue; if (M.offenUm(t, u, sz) || !gerade(p, s.day + d, u).frei || !gerade(p, s.day + d, u + 1).wach) continue; if (M.liebe(s).b.some(q => q.plan && q.plan.d === s.day + d && Math.abs(q.plan.h - u) < 3)) continue; L.push({ ort, d: s.day + d, h: u }) } return L }
+export function planen(s: State, b: Bez, t: Termin): string | null { const p = M.person(b.id); if (b.plan) return 'Ihr habt schon etwas ausgemacht.'; if (b.sym < 12) return `${M.vor(p)} möchte dich lieber erst besser kennenlernen.`; b.plan = { ...t }; b.vorschlag = undefined; b.k = s.day; b.chat.push([1, `${M.treff(t.ort).name}, ${wann(t, s.day)}? Hast du Lust?`], [0, M.passt(p, M.treff(t.ort)) ? 'Ja! Das steht ab jetzt dick in meinem Kalender.' : 'Passt mir gut. Ich freu mich.']); return null }
+/** Absagen ist in Ordnung, rechtzeitig noch mehr */
+export function absagen(s: State, b: Bez, h: number) { const t = b.plan; if (!t) return; const vorher = (t.d - s.day) * 24 + t.h - h; b.plan = undefined; M.trau(b, vorher > 4 ? 0 : -3); b.chat.push([1, 'Es tut mir leid, ich schaffe es leider nicht.'], [0, vorher > 4 ? 'Kein Problem. Danke, dass du rechtzeitig Bescheid sagst!' : 'Schade, ich war schon fast auf dem Weg. Nächstes Mal, ja?']) }
+export type Meldung = { b: Bez; art: 'bald' | 'jetzt' | 'verpasst' }
+/** Läuft jede Spielsekunde: erinnert, startet und räumt auf */
+export function planLauf(s: State, h: number): Meldung[] { const L: Meldung[] = []; for (const b of M.liebe(s).b) { const t = b.plan; if (!t) continue; if (b.st === 'ex') { b.plan = undefined; continue } const d = (s.day - t.d) * 24 + h - t.h; if (d > 2) { b.plan = undefined; M.trau(b, -9); M.naeher(b, -6); b.chat.push([0, 'Ich habe am Treffpunkt gewartet. Sag mir nächstes Mal bitte Bescheid.']); L.push({ b, art: 'verpasst' }) } else if (d >= -.1) L.push({ b, art: 'jetzt' }); else if (d > -1.2 && !t.w) { t.w = true; L.push({ b, art: 'bald' }) } } return L }
+// ---------- Einladungen von der anderen Seite ----------
+const LADE: Record<M.Art, string> = { ruhig: 'Ich hätte Lust auf etwas Ruhiges. {o}, {w}?', lebhaft: '{o}, {w}! Sag ja, sag ja!', ehrgeizig: 'Ich habe uns etwas freigehalten: {o}, {w}. Nur wir zwei?', traeumerisch: 'Ich habe geträumt, wir wären dort: {o}. Magst du {w}?', humorvoll: '{o}, {w}. Ich zahle, wenn du über meine Witze lachst.', bodenstaendig: 'Magst du {w} mitkommen? {o}. Nichts Großes, einfach nett.' }
+/** Jeden Morgen: Wer dich mag und dir vertraut, schlägt selbst etwas vor */
+export function morgens(s: State, sz?: Season, r = Math.random): { b: Bez; t: string }[] {
+  const N: { b: Bez; t: string }[] = []; for (const b of M.aktive(s)) { const p = M.person(b.id); if (b.vorschlag && b.vorschlag.d <= s.day) b.vorschlag = undefined; if (b.plan || b.vorschlag || b.termin) continue; const lust = b.sym / 130 + M.vertrauen(b) / 260 + laune(p, s.day) * .12; if (r() < lust * .8) { const O = M.TREFFS.filter(t => M.passt(p, t)), o = O.length ? pick(O, r) : null, Z = o ? zeiten(s, b, o.id, 9, sz) : []; if (o && Z.length) { b.vorschlag = Z[Math.floor(r() * Math.min(3, Z.length))]; const t = LADE[p.art].replace('{o}', o.name).replace('{w}', wann(b.vorschlag, s.day)); b.chat.push([0, t]); N.push({ b, t }); continue } }
+    if (b.erin?.length && r() < .22) { const e = pick(b.erin, r), t = `Ich musste gerade an Tag ${e.d} denken: ${e.t} Schön war das.`; b.chat.push([0, t]); N.push({ b, t }) } } return N
+}
+export function annehmen(s: State, b: Bez) { if (!b.vorschlag) return; b.plan = { ...b.vorschlag }; b.vorschlag = undefined; b.k = s.day; M.naeher(b, 1.5); M.trau(b, 1); b.chat.push([1, 'Sehr gern, ich bin dabei!'], [0, pick(['Juhu! Bis dann.', 'Das freut mich. Bis dann!', 'Schon ist der Tag gerettet.'])]) }
+export function ablehnen(s: State, b: Bez) { if (!b.vorschlag) return; b.vorschlag = undefined; b.k = s.day; b.chat.push([1, 'Diesmal passt es mir leider nicht.'], [0, pick(['Alles gut, dann ein andermal!', 'Kein Stress. Danke für die ehrliche Antwort.'])]) }
+// ---------- Selbst schreiben ----------
+export type Schreib = 'tag' | 'kompliment' | 'witz' | 'erinnerung' | 'foto' | 'zuhoeren'
+export const SCHREIB: { id: Schreib; t: string }[] = [{ id: 'tag', t: 'Nach dem Tag fragen' }, { id: 'kompliment', t: 'Etwas Nettes sagen' }, { id: 'witz', t: 'Einen Witz schicken' }, { id: 'erinnerung', t: 'An etwas Gemeinsames erinnern' }, { id: 'foto', t: 'Ein Foto schicken' }]
+const NETT = ['Ich mag, wie du Dinge siehst.', 'Mit dir vergeht die Zeit viel zu schnell.', 'Dein Lachen war heute mein Ohrwurm.', 'Du hast mir heute den Tag besser gemacht, ohne es zu wissen.'], WITZ = ['Warum können Geister so schlecht lügen? Man sieht durch sie hindurch.', 'Ich wollte einen Witz über die U6 schreiben, aber er kommt nicht.', 'Was macht ein Wiener im Weltall? Er sucht ein Kaffeehaus.', 'Mein Kaktus und ich haben viel gemeinsam. Wir brauchen beide wenig Wasser und viel Ruhe.']
+export const schonHeute = (s: State, b: Bez, a: Schreib) => b.offen?.[0] === s.day && b.offen[1].includes(a)
+/** Liefert die Wirkung. bild: Titel des verschickten Fotos */
+export function schreibe(s: State, b: Bez, a: Schreib, h: number, bild = '', r = Math.random): number {
+  if (b.st === 'ex' || schonHeute(s, b, a)) return 0; const p = M.person(b.id), G = gerade(p, s.day, h), l = laune(p, s.day); if (a === 'erinnerung' && !b.erin?.length) return 0; b.offen = [s.day, [...(b.offen?.[0] === s.day ? b.offen[1] : []), a]]; b.k = s.day; let w = 1, v = .5, ich = '', du = ''
+  if (!G.wach) { ich = a === 'tag' ? 'Wie war dein Tag?' : 'Ich wollte dir nur schnell etwas schicken. Gute Nacht!'; du = 'Zzz … Guten Morgen! Deine Nachricht war das Erste, was ich heute gelesen habe.'; w = .6 }
+  else if (a === 'tag') { ich = 'Wie geht’s dir heute?'; du = `${l > .2 ? 'Richtig gut!' : l > -.3 ? 'Ganz okay.' : 'Ein bisschen müde, ehrlich gesagt.'} ${G.frei ? `Und bei dir? Hier ist gerade nur Ruhe.` : 'Ich muss gleich weitermachen, aber schön, dass du fragst.'}`; w = l < -.3 ? 2 : 1.2; v = l < -.3 ? 2.5 : 1.2 }
+  else if (a === 'kompliment') { ich = pick(NETT, r); w = p.art === 'traeumerisch' || p.art === 'ruhig' ? 2.2 : 1.3; du = w > 2 ? 'Jetzt sitze ich da und lächle mein Handy an.' : 'Hör auf, ich werde rot!'; v = .8 }
+  else if (a === 'witz') { ich = pick(WITZ, r); w = p.art === 'humorvoll' ? 2.6 : p.art === 'ehrgeizig' ? .3 : 1.4; du = w > 2 ? 'Der war so schlecht, dass er wieder gut ist. Ich lache immer noch!' : w < 1 ? 'Sehr … originell.' : 'Ha! Den erzähle ich weiter.' }
+  else if (a === 'erinnerung') { const e = b.erin![b.erin!.length - 1 - Math.floor(r() * Math.min(4, b.erin!.length))]; ich = `Weißt du noch? ${e.t}`; du = pick(['Natürlich weiß ich das noch. Das vergesse ich nicht so schnell.', 'Dass du dir das gemerkt hast! Das bedeutet mir viel.'], r); w = 2; v = 2.5 }
+  else { const tier = /Reh|Hirsch|Fuchs|Hase|Eichh|Schwan|Ente|Amsel|meise|fink|Wildschwein|Frischling|Krähe|bussard|segler/.test(bild), gut = tier ? p.mag.includes('tiere') || p.mag.includes('natur') : p.mag.includes('reisen') || p.mag.includes('kunst'); ich = `📷 ${bild}`; w = gut ? 3 : 1.2; v = 1; du = gut ? tier ? 'Wie schön! Nimmst du mich das nächste Mal mit?'  : /^Selfie/.test(bild) ? 'Da bist du ja! Jetzt habe ich ein neues Hintergrundbild.' : 'Was für ein Bild! Da möchte ich auch hin.' : 'Hübsch! Danke fürs Zeigen.' }
+  b.chat.push([1, ich], [0, du]); M.naeher(b, w); M.trau(b, v); return w
+}
+/** Anruf: nur wenn die Person frei ist. Höchstens einmal am Tag zählt er. */
+export function anrufbar(s: State, b: Bez, h: number): string | null { const p = M.person(b.id), G = gerade(p, s.day, h); if (b.st === 'ex') return 'Diese Nummer ist nicht mehr erreichbar.'; if (!G.wach) return `${M.vor(p)} schläft schon. Probier es morgen.`; if (!G.frei && !M.fest(b)) return `${M.vor(p)} ${G.t} und hebt nicht ab.`; return null }
+/** Was du über die Person weißt, wächst mit dem Vertrauen */
+export function wissen(b: Bez): { t: string; frei: boolean }[] { const p = M.person(b.id), v = M.vertrauen(b); return [{ t: `Wohnt in ${p.bezirk} und arbeitet als ${p.beruf}`, frei: true }, { t: `Mag ${p.mag.slice(0, v > 25 ? 3 : 1).map(t => M.THEMA[t]).join(', ')}`, frei: true }, { t: v > 35 ? `Nicht so begeistert von: ${M.THEMA[p.nicht]}` : 'Was gar nicht gut ankommt', frei: v > 35 }, { t: v > 50 ? `Freut sich besonders über: ${M.GESCHENKE.find(g => g.id === p.gesch)?.name ?? ''}` : 'Das liebste Geschenk', frei: v > 50 }, { t: v > 65 ? `Träumt von: ${p.traum}` : 'Der große Lebenstraum', frei: v > 65 }] }

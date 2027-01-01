@@ -208,7 +208,21 @@ d1,d2,i=worley(22,4,.35,1); e=S(.03,.22,d2-d1); G['setts']=mat(V([.33,.32,.31],-
 b,i,_=bricks(4,6,.004); G['slabs']=mat(V([.52,.50,.47],-.42*(1-b)+.13*(rv(i)-.5)+.05*n1+.035*n2),b*.005+n1*.0006,.62+.2*(1-b)+.03*n2,4)
 b,i,_=bricks(4,4,.003,0); G['side']=mat(V([.33,.33,.325],-.25*(1-b)*.8+.06*(rv(i)-.5)+.07*n1+.06*n2),b*.003+n1*.0012,.85,5)
 bl=noise(.7,8); G['grass']=mat(np.clip(V([.115,.175,.045],.30*bl+.12*n2),0,1)*(1+.12*np.dstack([n3,n3*.4,n3*0])),bl*.012+n2*.01,.95,4)
-G['forest']=mat(V([.17,.125,.07],.35*noise(1.1,9)+.12*n2),noise(1.1,9)*.016,.97,4)
+def laub(n=5200,seed=21):
+    """Waldboden: dunkler Humus unter Schichten aus Buchen-, Eichen- und Hainbuchenblättern, kachelbar"""
+    r=np.random.default_rng(seed); K=2; M=N*K; u=noise(1.1,9); C=np.repeat(np.repeat(V([.085,.060,.036],.45*u+.2*n2),K,0),K,1); H=np.repeat(np.repeat(u*.004,K,0),K,1)
+    T=np.array([[.215,.125,.060],[.27,.165,.082],[.165,.092,.048],[.33,.215,.115],[.20,.135,.082],[.125,.078,.048],[.30,.155,.060]])
+    for i in range(n):
+        f=i/n; L=(.050+.045*r.random())*M/4; w=L*(.50+.18*r.random())*.5; q=int(L*.5)+2; cx,cy=r.integers(0,M,2); a=r.random()*6.283; y,x=np.mgrid[-q:q+1,-q:q+1]; X=(x*np.cos(a)+y*np.sin(a))/(L*.5); Y=(-x*np.sin(a)+y*np.cos(a))/w; eiche=r.random()<.28
+        e=np.clip(1-X*X,0,1)**.72*(1+(.24*np.sin(X*15) if eiche else .03*np.sin(X*40))); m=np.abs(Y)<e
+        if not m.any(): continue
+        rib=np.exp(-(Y/.07)**2); ad=np.exp(-(np.mod(X*6+np.abs(Y)*2.2,1)-.5)**2/.02)*.5; c=T[r.integers(0,7)]*(.62+.6*f)*(.8+.4*r.random()); col=c*(1+.28*rib+.12*ad-.25*np.abs(Y)*r.random())[...,None]; iy=(cy+y)%M; ix=(cx+x)%M; k=m[...,None]
+        sh=(np.abs(np.roll(Y,2,0))<e+.25)&~m; C[iy[sh],ix[sh]]*=.72; C[iy[m],ix[m]]=col[m]; h=H[iy[m],ix[m]].max()*.5+.002+f*.004; H[iy[m],ix[m]]=h+(.0035*r.random()*(Y*Y)+.0016*X*r.normal()-.0008*rib)[m]
+    for i in range(150):  # Zweiglein
+        L=r.integers(20,110); a=r.random()*6.283; cx,cy=r.integers(0,M,2); t=np.arange(L); k=(cx+(t*np.cos(a)+4*np.sin(t*.06+i))).astype(int)%M; j=(cy+(t*np.sin(a)+4*np.cos(t*.05+i))).astype(int)%M
+        for d in (0,1,2): C[(j+d)%M,k]=np.array([.13,.10,.075])*(1.25-.35*d); H[(j+d)%M,k]+=.005
+    f=lambda z:z.reshape(N,K,N,K,-1).mean((1,3)).squeeze(); return f(C),f(H)
+_c,_h=laub(); G['forest']=mat(_c,_h,.93,4)
 G['gravel']=(lambda d,id:mat(V([.55,.49,.39],.22*(rv(id)-.5)-.3*S(.25,.7,d)),(1-d)*.01,.93,3))(*[worley(60,6)[k] for k in(0,2)])
 G['water']=mat([.03,.06,.06],n3*.02+n2*.01,.05,8)
 G['field']=mat(V([.24,.18,.1],.2*n1+.25*np.sin(UX*2*np.pi*10)),np.sin(UX*2*np.pi*10)*.05+n1*.012,.96,6)
