@@ -148,6 +148,7 @@ export const VORBAU: Vorbau[] = [
   V('grandhotel', { t: 'GRAND HOTEL KAISERSTERN', k: 'marmor', font: 'deko', col: '#a8802e', vor: hotelVor }),
   { id: 'geruest1', place: 'geruest1', build: geruest(8, 8, 0x3f8a5a, 'DACHAUSBAU MARIAHILF'), wand: [[-10, -1.6, 10, -.15, 3]] }, { id: 'geruest2', place: 'geruest2', build: geruest(8, 9, 0x3a6a9a, 'FASSADE WIRD ERNEUERT'), wand: [[-10, -1.6, 10, -.15, 3]] }, { id: 'geruest3', place: 'geruest3', build: geruest(8, 7, 0xc8c8c4, 'HIER ENTSTEHEN LOFTS'), wand: [[-10, -1.6, 10, -.15, 3]] }
 ]
+VORBAU.push(V('yachthaus', { t: 'MAISON NAUTIQUE AZUR', unter: 'YACHTEN · CHARTER · WERFT', k: { l: 5, c: 0x10233c, r: .2, s: 4 }, gold: 'gold', font: 'deko', b: 'saeule' }))
 // Außerhalb Wiens bekommt jedes benannte Lokal ein eigenes Portal
 const FARBEN = [0x1f3a30, 0x3a2416, 0x1f2f4a, 0x5a1020, 0x2c2a35]; Object.keys(LOKAL).forEach((id, i) => { const L = LOKAL[id]; if (L[2] && !VORBAU.some(v => v.id === id)) VORBAU.push(id === 'casino' ? V(id, { t: L[2], k: 'marmor', font: 'deko', col: '#a8802e', b: 'saeule', vor: vordach('CASINO') }) : V(id, { t: L[2], k: farbe(FARBEN[i % 5], .35), font: i % 2 ? 'serif' : 'deko', b: i % 3 ? 'kugel' : 'saeule', markise: /cafe|restaurant|supermarkt/.test(id) ? FARBEN[i % 5] : undefined })) })
 const O = (id: string, name: string, w: number, d: number, h: number, build: SiteDef['build'], adr: string, o: Partial<SiteDef> = {}): SiteDef => ({ id, place: id, name, kind: 'laden', w, d, h, build, adr, ...o })

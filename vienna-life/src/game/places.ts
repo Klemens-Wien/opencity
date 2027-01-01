@@ -5,6 +5,7 @@ export type Cat = 'einsatz' | 'auftrag' | 'heim' | 'salon' | 'geld' | 'essen' | 
 interface Info { cat: Cat; h: [number, number]; does: string[] }
 const I = (cat: Cat, a: number, b: number, ...does: string[]): Info => ({ cat, h: [a, b], does })
 const INFO: Record<string, Info> = {
+  yachthaus: I('salon', 0, 24, 'Yachten kaufen und chartern', 'Besichtigung am Kai', 'Champagnerbar'),
   s_premium: I('salon', 8, 20, 'Autos kaufen', 'Probefahrt', 'Arbeit als Autoverkäufer:in'), s_nero: I('salon', 9, 20, 'Autos kaufen', 'Probefahrt'), s_rosso: I('salon', 9, 20, 'Autos kaufen', 'Probefahrt'), s_palais: I('salon', 9, 20, 'Autos kaufen', 'Probefahrt'), s_markt: I('salon', 8, 20, 'Gebrauchtwagen kaufen', 'Probefahrt'),
   cafe: I('essen', 6, 24, 'Kaffeehaus', 'Arbeit als Kellner:in'), restaurant: I('essen', 10, 24, 'Wiener Küche'), boutique: I('laden', 8, 21, 'Kleidung', 'Arbeit im Verkauf'), depot: I('arbeit', 5, 23, 'Arbeit als Lieferfahrer:in', 'Ware abholen'), werkstatt: I('arbeit', 6, 21, 'Reparatur', 'Umbau und Lackierung', 'Arbeit als Mechaniker:in'), buero: I('arbeit', 6, 21, 'Arbeit im Büro'), makler: I('arbeit', 8, 20, 'Immobilien kaufen und mieten', 'Arbeit als Makler:in'),
   bank: I('geld', 8, 18, 'Konto', 'Kredit', 'Sparbuch', 'Bankomat im Foyer'), bank2: I('geld', 8, 18, 'Konto', 'Kredit', 'Sparbuch'), bank3: I('geld', 8, 18, 'Konto', 'Kredit', 'Sparbuch'),

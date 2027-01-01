@@ -1,3 +1,4 @@
+import { DAHEIM } from '../reise/ziel'
 import { PLACES, register, siteDef, type SiteDef, type Place } from './sites'
 import { ZUSATZ } from './laeden'
 import { ladenprunk, salonprunk } from './prunk'
@@ -5,7 +6,7 @@ import { aussicht, festsaal, flugsteig, kanzel, kirche, museum, saal, terminal, 
 import { gacenter, jetsalon, kabine } from './jets'
 /** Besondere begehbare Orte: Wahrzeichen von innen, Flughafen, Aussichtstürme. Räume sind frei gestaltet und keine Pläne der echten Gebäude. */
 const O = (id: string, name: string, w: number, d: number, h: number, build: SiteDef['build'], adr: string, o: Partial<SiteDef> = {}): SiteDef => ({ id, place: id, name, kind: 'laden', w, d, h, build, adr, ...o })
-const P = (id: string, x: number, z: number, nx: number, nz: number, y = 0): void => { PLACES[id] ??= { x, z, nx, nz, w: 10, H: 10, y, car: null } as Place }
+const P = (id: string, x: number, z: number, nx: number, nz: number, y = 0): void => { const n = DAHEIM || id === 'kabine' ? 0 : 1e6; PLACES[id] ??= { x: x + n, z: z + n, nx, nz, w: 10, H: 10, y, car: null } as Place }
 /** Orte, deren Höhe erst mit dem Geländemodell feststeht */
 export const AUTO = ['dt', 'dt_deck', 'tower_top', 'steph_turm', 'autodrom', 'geisterbahn', 'windkanal', 'planetarium', 'irrgarten', 'kaserne', 'feuerwache', 'ausruester', 'boerse', 'gruenderhaus']
 P('kaserne', -384.13, -968.99, .57, .82); P('feuerwache', -411.85, -267.73, .64, -.77); P('ausruester', -1412.65, 316.99, .08, 1); P('boerse', -464.78, -705.03, -.825, .564); P('gruenderhaus', -492.36, -689.42, .824, -.566); P('dt', 2784.91, -3523.2, 0, 1); P('dt_deck', 2784.91, -3529.84 + 6.5, 0, 1); P('tower_top', 14035.1, 9562, 0, 1); P('steph_turm', 41.05, 30.7, 0, 1); P('autodrom', 1789.884, -958.917, .465, -.886); P('geisterbahn', 2143.392, -809.347, .779, -.627); P('windkanal', 2076.105, -860.082, -.23, -.973); P('planetarium', 1646.063, -861.111, -.825, -.565); P('irrgarten', 2113.814, -739.825, .555, -.832)

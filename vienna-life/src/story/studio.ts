@@ -1,3 +1,4 @@
+import { DAHEIM } from '../reise/ziel'
 import * as THREE from 'three'
 import type { Tasks } from '../game/jobs'
 import type { Flow } from '../game/flow'
@@ -14,7 +15,7 @@ import { MISSIONEN, offen, type Mission } from './missionen'
 /** Führt Aufträge aus und stellt ihnen Bausteine zur Verfügung */
 export class Studio {
   r: Regie; akt: { m: Mission; f: Flow } | null = null; private boten: Figur | null = null; private gx = ''
-  constructor(public T: Tasks, public K: Kampf, public E: Einsatz) { this.r = new Regie(T.g); T.g.offers.push(put => { if (this.akt || T.job || T.g.car) return; for (const m of MISSIONEN) if (offen(this.st, m)) { const [x, z] = m.at(); put(x, z, 2.5, `Auftrag: ${m.name}`, () => this.start(m.id)) } }); K.onKo.push(() => this.ende('Auftrag unterbrochen. Du kannst ihn jederzeit neu beginnen.')) }
+  constructor(public T: Tasks, public K: Kampf, public E: Einsatz) { this.r = new Regie(T.g); T.g.offers.push(put => { if (this.akt || T.job || T.g.car) return; for (const m of DAHEIM ? MISSIONEN : []) if (offen(this.st, m)) { const [x, z] = m.at(); put(x, z, 2.5, `Auftrag: ${m.name}`, () => this.start(m.id)) } }); K.onKo.push(() => this.ende('Auftrag unterbrochen. Du kannst ihn jederzeit neu beginnen.')) }
   get g() { return this.T.g } get st() { return this.T.st }
   start(id: string) { const m = MISSIONEN.find(q => q.id === id)!; if (this.akt) { this.T.ui.toast('Zuerst den laufenden Auftrag beenden.', 'warn'); return } if (this.T.job) { this.T.ui.toast('Zuerst den Dienst beenden.', 'warn'); return } if (!offen(this.st, m)) return; this.T.ui.place(m.name, m.art === 'haupt' ? 'Das Erbe der Donau' : 'Nebenauftrag'); const f = this.g.sched.run(m.name, 'job', async f => { f.onEnd(() => { if (this.akt?.f === f) this.akt = null; this.g.crowd.frozen = null }); this.akt = { m, f }; await f.sleep(.4); const t = await m.run(this, f); if (t) { this.st.story.done[m.id] = t; this.g.snd.done(); this.T.ui.place('Auftrag erledigt', t); this.g.save() } }, () => this.T.ui.toast('Der Auftrag wurde abgebrochen.', 'warn')); void f }
   ende(t = 'Auftrag abgebrochen. Du kannst ihn jederzeit neu beginnen.') { const a = this.akt; if (!a) return; this.akt = null; a.f.cancel(); this.T.ui.toast(t) }
@@ -44,5 +45,5 @@ export class Studio {
   pol2(f: Flow, x: number, z: number) { const L: Agent[] = []; for (let i = 0; i < 2; i++) { const a = this.g.traffic.dispatch(10, x, z); if (a) L.push(a) } f.onEnd(() => L.forEach(a => { a.auf = undefined; a.siren = false; a.v0 = 1 })) }
   v(x: number, y: number, z: number) { return new THREE.Vector3(x, y, z) }
   /** Auftraggeber stehen sichtbar am Treffpunkt, wenn man in der Nähe ist */
-  update() { const g = this.g, p = g.pos(); if (this.akt || g.site && !g.site.outdoor || g.busy) { if (this.boten) { this.r.raus(this.boten); this.boten = null; this.gx = '' } return } let m0: Mission | null = null, bd = 60; for (const m of MISSIONEN) if (offen(this.st, m)) { const [x, z] = m.at(), d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; m0 = m } } const k = m0?.id ?? ''; if (k === this.gx) return; this.gx = k; if (this.boten) { this.r.raus(this.boten); this.boten = null } if (m0) { const r = (Object.keys(CAST) as Rolle[]).find(q => CAST[q].n === m0!.who), [x, z] = this.frei(...m0.at()); if (r) void this.r.figur(null, r, x, z).then(q => { if (this.gx !== k) this.r.raus(q); else this.boten = q }) } }
+  update() { const g = this.g, p = g.pos(); if (this.akt || g.site && !g.site.outdoor || g.busy) { if (this.boten) { this.r.raus(this.boten); this.boten = null; this.gx = '' } return } let m0: Mission | null = null, bd = 60; for (const m of DAHEIM ? MISSIONEN : []) if (offen(this.st, m)) { const [x, z] = m.at(), d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; m0 = m } } const k = m0?.id ?? ''; if (k === this.gx) return; this.gx = k; if (this.boten) { this.r.raus(this.boten); this.boten = null } if (m0) { const r = (Object.keys(CAST) as Rolle[]).find(q => CAST[q].n === m0!.who), [x, z] = this.frei(...m0.at()); if (r) void this.r.figur(null, r, x, z).then(q => { if (this.gx !== k) this.r.raus(q); else this.boten = q }) } }
 }

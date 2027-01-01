@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import earcut from 'earcut'
 import { hole, netz, packe } from '../core/netz'
-import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, HS, HY, WIEN, setFormat, L, ROOF0, Surf, type ChunkOut } from './format'
+import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, HS, HY, WIEN, MEER, spiegel, setFormat, L, ROOF0, Surf, type ChunkOut } from './format'
 let H: Uint16Array, hx = 0, hz = 0, base = '', ordner = '', index: Record<string, [number, number, number][]> = {}
 const regions = new Map<string, Promise<Map<string, DataView>>>()
 netz.gleichzeitig = 2
@@ -218,7 +218,7 @@ function drape(m: Mesh, tri: number[], x0: number, z0: number, y: number, layer:
       const q = clipAxis(clipAxis(c, 1, gz * cell, false), 1, (gz + 1) * cell, true); if (q.length < 6) continue
       for (const up of [true, false]) {
         const r = clipDiag(q, gx * cell, gz * cell, up); if (r.length < 6 || Math.abs(area(r)) < 1e-3) continue
-        const v = m.v, n = r.length / 2; for (let i = 0; i < n; i++) { const X = r[i * 2] + x0, Z = r[i * 2 + 1] + z0; const N = nrm(X, Z); m.vert(r[i * 2], hAt(X, Z) + y, r[i * 2 + 1], ...N, X, Z, layer) }
+        const v = m.v, n = r.length / 2; for (let i = 0; i < n; i++) { const X = r[i * 2] + x0, Z = r[i * 2 + 1] + z0; const N = nrm(X, Z); m.vert(r[i * 2], layer === Surf.Water ? spiegel(hAt, X, Z) : hAt(X, Z) + y, r[i * 2 + 1], ...(MEER && layer === Surf.Water ? [0, 1, 0] as RGB : N), X, Z, layer) }
         const cw = area(r) < 0; for (let i = 1; i + 1 < n; i++) cw ? m.i.push(v, v + i, v + i + 1) : m.i.push(v, v + i + 1, v + i)
       }
     }
@@ -279,7 +279,7 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
         const j = (i + 1) % k, ax = q.x[i], az = q.z[i], bx = q.x[j], bz = q.z[j], on = (a: number, b: number) => (a < .03 && b < .03) || (a > CH - .03 && b > CH - .03); if (on(ax, bx) || on(az, bz)) continue
         const w = Math.hypot(bx - ax, bz - az); if (w < .02) continue; const st = Math.ceil(w / 6), nx = -(bz - az) / w, nz = (bx - ax) / w, lo = y - .02, hi = CURB, L2 = l === 7 || l === 16 ? Surf.Side : Surf.Slabs; let pv = -1
         // Außenring gegen UZS (y nach Süden): Normale zeigt zur Fahrbahn
-        for (let s = 0; s <= st; s++) { const f = s / st, X = ax + (bx - ax) * f, Z = az + (bz - az) * f, h = hAt(X + x0, Z + z0), v = g.vert(X, h + lo, Z, nx, .2, nz, f * w, 0, L2); g.vert(X, h + hi, Z, nx, .2, nz, f * w, .3, L2); g.vert(X - nx * .16, h + hi + .004, Z - nz * .16, 0, 1, 0, f * w, .5, L2); if (pv >= 0) for (const o of [0, 1]) g.i.push(pv + o, pv + o + 1, v + o, pv + o + 1, v + o + 1, v + o); pv = v }
+        for (let s = 0; s <= st; s++) { const f = s / st, X = ax + (bx - ax) * f, Z = az + (bz - az) * f, h = hAt(X + x0, Z + z0), v = g.vert(X, MEER && l === Surf.Water ? spiegel(hAt, X + x0, Z + z0) - .3 : h + lo, Z, nx, .2, nz, f * w, 0, L2); g.vert(X, h + hi, Z, nx, .2, nz, f * w, .3, L2); g.vert(X - nx * .16, h + hi + .004, Z - nz * .16, 0, 1, 0, f * w, .5, L2); if (pv >= 0) for (const o of [0, 1]) g.i.push(pv + o, pv + o + 1, v + o, pv + o + 1, v + o + 1, v + o); pv = v }
       }
     }
     for (let n = r.u16(); n > 0; n--) {

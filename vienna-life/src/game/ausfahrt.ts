@@ -45,7 +45,7 @@ export const TOUREN: Tour[] = HIER ? HIER.touren : [
   { id: 'licht', name: 'Einfach durch die Stadt fahren', text: 'Ihr bleibt sitzen, der Chauffeur erzählt', S: ['karl', 'oper', 'museum', 'parlament', 'rathaus'], durch: true }
 ]
 /** Name des Dachrestaurants im Grandhotel */
-const LOK = siteDef('kaiserblick').name.replace(', Dachrestaurant', '')
+const LOK = (siteDef('kaiserblick')?.name ?? 'Kaiserblick').replace(', Dachrestaurant', '')
 export const LIMO = 240
 const G1 = ['Zwei Gläser Sekt mit Holunder', 'Traubensaft vom Nussberg', 'Mineralwasser mit Zitrone'], G2 = ['Tafelspitz mit Apfelkren', 'Zanderfilet auf Safranrisotto', 'Steinpilzravioli mit Salbeibutter'], G3 = ['Salzburger Nockerl für zwei', 'Sachertorte mit zwei Gabeln', 'Topfenknödel mit Zwetschken']
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)], std = (c: number, r = .6, m = 0) => lit(new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }))

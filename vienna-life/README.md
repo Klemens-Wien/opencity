@@ -58,6 +58,8 @@ npm run build    # fertige Fassung nach dist/
 - **Umgebung:** Tageslauf, vier Jahreszeiten, Regen, Schnee, Nebel, nasse Straßen, Ampelverkehr mit Taxis, Bussen, Straßenbahnen, Einsatzfahrzeugen, Fahrrädern, Motorrädern und Rollern, Passant:innen mit eigenen Tätigkeiten.
 
 - **Flughafen:** Pisten, Rollwege, Vorfeld, Standplätze, Terminal, Pier und Kontrollturm liegen nach OpenStreetMap. Es gibt Linienverkehr mit An- und Abflügen, Pistenbefeuerung und Gleitweganzeige. Betretbar sind Terminal 3, Flugsteig, Privatflugzentrum, Großhangar und Turmkanzel. Am Vorfeld stehen Schlepper, Gepäckwagen, Tankwagen, Treppen und Förderbänder, Kolonnen und Busse fahren zwischen den Plätzen, Personal fertigt ab. Dazu kommen Standmarkierungen, Haltelinien, Rollwegschilder, Lichtmasten, Windsäcke, Radar und Tanklager.
+- **Reiseziele:** Weltkarte im Menü, Flug mit Linie, Charter oder eigenem Jet nach Monaco (Küste von Nizza bis Cap Martin) und St. Moritz im Winter. Dort stehen echte Gebäudeumrisse und Straßen, dazu Casino, Hotels, Läden, Autohäuser, Villen, Chalets und Wohnungen zum Kaufen. Autos, Wohnsitz und Arbeit in Wien bleiben erhalten.
+- **Yachten:** Yachtgeschäft Maison Nautique Azur in Port Hercule. Vier begehbare Yachten von 10 bis 74 m zum Kaufen, Chartern und Selbersteuern, mit Kapitän, Beiboot, Pool, Bordparty und Hubschrauberdeck. Werften und Modelle sind erfunden.
 - **Fliegen:** elf Muster (Sportflugzeug, fünf Privatjets, Verkehrsflugzeug, vier Hubschrauber) zum Kaufen, Mieten oder Stehlen. Flugmechanik mit Anstellwinkel, Überziehen, Klappen, Fahrwerk und Schäden, dazu Cockpit, Autopilot, Absprung mit Fallschirm, Rundflug und Reisen als Fluggast. Muster und Fluglinien sind erfunden. „Sofort fliegen“ (Übersicht, Karte beim Flughafen, Vorfeld, Schalter) setzt dich kostenlos auf die Startbahn, in die Luft über Wien oder in den Landeanflug. Mit eingeschalteter Lenkhilfe hebt die Maschine bei vollem Schub selbst ab und fängt vor dem Aufsetzen ab. L landet automatisch.
 - **Prater und Attraktionen:** Riesenrad, Achterbahn, Wildwasserbahn, Turmrutsche, zwei Kettenkarusselle, Freifallturm, Autodrom, Geisterbahn, Windkanal, Spiegelirrgarten, Planetarium und Spielhalle (nur Spielgeld) lassen sich benutzen. Am Donauturm gibt es Aussicht und Bungee, im Stephansdom Türmerstube und Glocke.
 - **Sehenswürdigkeiten innen:** Stephansdom, Votiv-, Karls- und Peterskirche, Rathaus, Parlament, Staatsoper, Burgtheater, Hofburg, Schönbrunn, beide Belvedere, Kunst- und Naturhistorisches Museum, Secession. Dazu erzeugte Kirchen, Schulen, Kliniken, Theater, Bahnhöfe und Hallen im ganzen Gebiet.
@@ -121,7 +123,7 @@ Neue Autos kommen in `vehicles/data.ts`, Räume in `interior/sites.ts`, Öffnung
 - **Grafik:** Kein Unreal-Niveau. Globale Beleuchtung ist über Himmelslicht und Umgebungsverdeckung angenähert, Spiegelungen über Umgebungskarten statt Raytracing.
 - **Gebäude:** Umriss, Höhe und Lage folgen den Geodaten, die Fassaden sind erzeugt und keine Kopien der echten Häuser. Innenräume sind frei entworfen, auch die der Sehenswürdigkeiten und des Flughafens. Etwa 99 % der Gebäude über 50 m² haben eine benutzbare Tür (Stichprobe). Viele Räume entstehen nach denselben Regeln und ähneln sich.
 - **Figuren:** Kleidung, Farben und Accessoires sind wählbar, Gesichter nur aus festen Vorlagen. Gesprochen werden feste Sätze; Texte mit Namen und Zahlen liest die Stimme des Geräts.
-- **Umland:** Jenseits des Kartenrands ist die Landschaft erfunden. Reisen als Fluggast überspringen den Aufenthalt am Ziel.
+- **Umland:** Jenseits des Kartenrands ist die Landschaft erfunden. Monaco mit der Küste bis Nizza und St. Moritz sind als eigene Karten begehbar; andere Flugziele überspringen den Aufenthalt.
 - **Prater:** Die Fahrgeschäfte stehen auf Flächen des echten Praters, sind aber eigene Entwürfe und keine Nachbauten.
 - **Bildrate:** Bisher nur mit Softwarerendern geprüft. Werte auf echten Grafikkarten fehlen noch. Die Spiellogik braucht dabei etwa 1–3 ms je Bild.
 
@@ -142,6 +144,7 @@ Der Code steht unter MIT. Für Daten und Modelle gelten eigene Bedingungen:
 
 - Karten: © OpenStreetMap contributors, Overture Maps Foundation, **ODbL 1.0** (gilt auch für `public/world`)
 - Häuser: Gebäudeinformation, Gebäudetypen und Baukörpermodell der **Stadt Wien – data.wien.gv.at, CC BY 4.0**; Dachfarben aus dem Orthofoto von **basemap.at, CC BY 4.0** (bearbeitet: je Haus zu einem Farbwert gemittelt)
+- Reiseziele: Gebäude, Straßen, Wasser und Flächen aus **Overture Maps** (enthält **© OpenStreetMap-Mitwirkende, ODbL**), Landbedeckung **ESA WorldCover (CC BY 4.0)**, Ländergrenzen **Natural Earth** (gemeinfrei)
 - Gelände: Terrain Tiles (Mapzen, AWS Open Data) mit den dort genannten Quellen
 - Figuren: Microsoft Rocketbox, MIT
 - Vorführwagen: „Car Concept“, Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, **CC BY 4.0**, nach einem CC0-Modell von Unity Fan; Logos und Kennzeichen entfernt

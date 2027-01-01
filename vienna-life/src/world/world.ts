@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CH, CX0, CX1, CZ0, CZ1, HS, HY, HW, HH, WIEN, GRID, FAC, type ChunkOut, type Buf } from './format'
+import { CH, CX0, CX1, CZ0, CZ1, HS, HY, HW, HH, WIEN, MEER, GRID, FAC, type ChunkOut, type Buf } from './format'
 import { WELT, DAHEIM, KARTEN } from '../reise/ziel'
 import { Ground } from './ground'
 import { BASE, bin, json, tex, texArray } from '../core/assets'
@@ -26,7 +26,7 @@ export class World {
     this.mats = { wall: facadeMaterial(fa, fn, D.interiors), ground: groundMaterial(ga, gn), mark, rail, water: waterMaterial(), far: farMaterial(map) }
     const mw = CX1 - CX0, mh = CZ1 - CZ0; this.mask = new THREE.DataTexture(new Uint8Array(mw * mh), mw, mh, THREE.RedFormat); this.mask.needsUpdate = true; U.tMask.value = this.mask
     step('Fernterrain', .5); this.farTerrain(); const frei: number[][] = []; if (!DAHEIM) try { const A = await json(WELT.ordner + '/airport.json'); for (const r of A.runways) { const l = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), u = (r.b[0] - r.a[0]) / l * 400, v = (r.b[1] - r.a[1]) / l * 400; frei.push([r.a[0] - u, r.a[1] - v, r.b[0] + u, r.b[1] + v, 140]) } for (const [a, b, k] of A.edges) if (k !== 2) frei.push([...A.nodes[a], ...A.nodes[b], 42]) } catch { /* ohne Flugplatz */ }
-    for (let i = 0, n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new CW(); w.postMessage({ t: 'init', base: BASE, ordner: WELT.ordner, format: { cx0: CX0, cx1: CX1, cz0: CZ0, cz1: CZ1, hs: HS, hy: HY, wien: WIEN }, eis: WELT.id === 'engadin', fort: this.fort, frei, regions: meta.regions }); const s = { w, n: 0 }; w.onmessage = e => { s.n--; this.receive(e.data) }; w.onerror = e => this.errors.push('worker ' + e.message); this.pool.push(s) }
+    for (let i = 0, n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)); i < n; i++) { const w = new CW(); w.postMessage({ t: 'init', base: BASE, ordner: WELT.ordner, format: { cx0: CX0, cx1: CX1, cz0: CZ0, cz1: CZ1, hs: HS, hy: HY, wien: WIEN, meer: MEER }, eis: WELT.id === 'engadin', fort: this.fort, frei, regions: meta.regions }); const s = { w, n: 0 }; w.onmessage = e => { s.n--; this.receive(e.data) }; w.onerror = e => this.errors.push('worker ' + e.message); this.pool.push(s) }
   }
   private tiles: { m: THREE.Mesh; x: number; z: number; fine: THREE.BufferAttribute; coarse: THREE.BufferAttribute; near: boolean }[] = []
   /** Fernterrain in 2-km-Kacheln: nahe mit 32 m, ferne mit 128 m Maschenweite; eine Schürze verdeckt die Fugen */

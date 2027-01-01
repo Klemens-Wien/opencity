@@ -16,7 +16,7 @@ export class Flugfilm implements Ride {
   keys() { this.g.input.once('fahrzeug'); this.g.input.once('kamera') }
   stop() { document.body.classList.remove('film'); this.v.group.removeFromParent(); this.v.dispose(); this.g.me.group.visible = true; this.g.snd.jet(0, 0, false); this.g.snd.engine(false); if (this.g.ride === this) this.g.ride = null }
   safe() { return null }
-  private end() { if (this.fin) return; this.fin = true; this.done() }
+  private end() { if (this.fin || this.g.busy) return; this.fin = true; this.done() }
   walk(dt: number) {
     const g = this.g, q = this.q, m = this.v.m, t = this.t += dt, ab = this.art === 'ab', boden = (d: number) => g.air.height(q.x + q.ux * d, q.z + q.uz * d); let d: number, h: number, pit: number, gear = 1, pw: number, sp: number
     const vr = Math.max(52, m.vs * 1.1), a = vr / 6.2

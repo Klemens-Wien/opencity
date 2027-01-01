@@ -7,7 +7,7 @@ import { PROPS } from '../src/game/state'
 import { CRAFT, FARBNAMEN } from '../src/air/data'
 import { ownLivery, staticCraft } from '../src/air/model'
 describe('Helikopterplätze', () => {
-  for (const p of PROPS.filter(p => p.price > 2e6)) it(`${p.id}: Landeplatz frei und begehbar`, () => {
+  for (const p of PROPS.filter(p => p.price > 2e6 && !/_apart$/.test(p.id)) /* Etagenwohnungen in fremden Häusern haben kein eigenes Dach */) it(`${p.id}: Landeplatz frei und begehbar`, () => {
     const D = siteDef(p.site), s = makeSite(D), m = s.marks.pad; expect(m).toBeTruthy(); expect(p.text).toMatch(/Helikopterplatz/); const y = m.y!, [x, z] = s.toWorld(m.x, m.z)
     expect(s.height(x, z, s.y + y + .5)! - s.y).toBeCloseTo(y, 2); expect(s.uses.some(u => u.act === 'heliheim')).toBe(true)
     // Kein festes Hindernis im Rotorkreis

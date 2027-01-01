@@ -40,7 +40,7 @@ const url = typeof location === 'undefined' ? null : new URLSearchParams(locatio
 export const REISE: Uebergabe | null = typeof window === 'undefined' ? null : holen()
 export const WELT: Welt = FERTIG.find(w => w.id === (REISE?.ziel ?? (url && FERTIG.some(q => q.id === url) ? url : typeof localStorage === 'undefined' ? 'wien' : letzte()))) ?? WELTEN[0]
 export const DAHEIM = WELT.id === 'wien'
-if (!DAHEIM) setFormat({ ...KARTEN[WELT.id], wien: false })
+if (!DAHEIM) setFormat({ ...KARTEN[WELT.id], wien: false, meer: WELT.id === 'riviera' })
 /** Neu laden in einer anderen Welt */
 export function wechsle(u: Uebergabe) {
   const t = JSON.stringify(u); let ok = false; try { sessionStorage.setItem(KEY, t); ok = sessionStorage.getItem(KEY) === t } catch { /* gesperrt */ }

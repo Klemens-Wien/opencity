@@ -86,6 +86,11 @@ export function setupReise(T: Tasks) {
   const flugart = async (k: string, Z: Welt) => { const e = frei(); if (e) { ui().toast(e, 'warn'); return } if (k === 'eigen') await eigen(Z); if (k === 'charter') await charter(Z); if (k === 'linie') await linie(Z) }
   const zumHafen = () => { const e = frei(); if (e) { ui().toast(e, 'warn'); return } g.travel(WELT.flug.platz[0], WELT.flug.platz[1], WELT.hafen, 0) }
   g.acts.weltkarte = () => ui().open('welt'); let t = 3; g.parts.push({ update: (dt: number) => { if (!g.playing || g.paused || (t -= dt) > 0) return; t = 6; const n = stufe(g.st), N = pruefe(g.st); for (const z of N) ui().toast(`Ziel erreicht: ${z.t}`, 'gut'); if (N.length) { g.st.rep = Math.min(100, (g.st.rep ?? 0) + N.length); if (stufe(g.st) > n) ui().place(STUFEN[stufe(g.st)], 'Deine internationale Laufbahn geht weiter'); g.save() } } })
+  /** Galaabend im Belle-Époque-Saal: einmal am Tag, mit Tombola */
+  g.acts.galaabend = async () => {
+    const s = g.st; if (s.gala === s.day) { ui().toast('Heute warst du schon auf der Gala. Morgen gibt es ein neues Programm.'); return } const L = [['Flanierkarte', 400, 2, 'Konzert und Büfett'], ['Tisch am Parkett', 2800, 5, 'Fünf Gänge, Musik aus der ersten Reihe'], ['Ehrenloge', 18000, 10, 'Mit Spende für das Seenotrettungswerk']] as const, i = await ui().ask('Galaabend im Salle Étoile', 'Heute singt das Ensemble der Oper. Der Erlös geht an einen guten Zweck.', L.map(q => ({ t: q[0], s: `${q[3]}, ${euro(q[1])}`, off: S.money(s) < q[1] }))); if (i < 0 || !S.pay(s, L[i][1], 'Galaabend')) return
+    g.fade(() => { s.gala = s.day; s.rep = Math.min(100, (s.rep ?? 0) + L[i][2]); s.food = 1; s.energy = Math.max(.15, s.energy - .1); g.sky.hour += 3; if (g.sky.hour >= 24) { g.sky.hour -= 24; g.tagesende() } const los = Math.random() < .2 ? L[i][1] * 3 : 0; if (los) { S.gain(s, los, 'Tombola'); g.snd.cash() } ui().toast(los ? `Dein Los gewinnt ${euro(los)}. Der Saal applaudiert.` : 'Ein rauschender Abend. Dein Ansehen steigt.', 'gut'); g.save() })
+  }
   return { seite, ankunft, nachschicken, mieten, flugart, fort, besitz, ausgang }
 }
 /** Flugkarte über dem Ladebild: Reisezeit im Zeitraffer, während die neue Welt lädt */

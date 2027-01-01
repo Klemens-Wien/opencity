@@ -3,9 +3,11 @@ export const CH = 256, Q = 50, GRID = 8
 /** Ausdehnung der geladenen Welt in Chunks; Reiseziele setzen sie vor allem anderen über setFormat */
 export let CX0 = -55, CX1 = 72, CZ0 = -35, CZ1 = 56, HW = 4065, HH = 2913; export const RG = 8
 /** Höhenstufe in Metern und Teiler für Haus- und Brückenhöhen */
-export let HS = .01, HY = 50, WIEN = true
-export interface Format { cx0: number; cx1: number; cz0: number; cz1: number; hs: number; hy: number; wien: boolean }
-export function setFormat(f: Format) { CX0 = f.cx0; CX1 = f.cx1; CZ0 = f.cz0; CZ1 = f.cz1; HS = f.hs; HY = f.hy; WIEN = f.wien; HW = (CX1 - CX0) * CH / GRID + 1; HH = (CZ1 - CZ0) * CH / GRID + 1 }
+export let HS = .01, HY = 50, WIEN = true, MEER = false
+/** Wasserspiegel: am Meer bleibt er bis an die Kaimauer waagrecht. Maßgeblich ist das tiefste Gelände der Umgebung, damit das Wasser an Steilufern nicht mit dem Hang ansteigt; Bäche im Hinterland folgen dem Gelände */
+export const spiegel = (T: (x: number, z: number) => number, x: number, z: number) => { let h = T(x, z); if (!MEER) return h - 1.1; if (h > 121) for (const r of [24, 48]) for (let i = 0; i < 8; i++) h = Math.min(h, T(x + Math.cos(i * .7854) * r, z + Math.sin(i * .7854) * r)); const d = h - 120; return d >= 6 ? h - 1.1 : 118.9 + Math.max(0, d - 2) * 1.5 }
+export interface Format { cx0: number; cx1: number; cz0: number; cz1: number; hs: number; hy: number; wien: boolean; meer?: boolean }
+export function setFormat(f: Format) { CX0 = f.cx0; CX1 = f.cx1; CZ0 = f.cz0; CZ1 = f.cz1; HS = f.hs; HY = f.hy; WIEN = f.wien; MEER = !!f.meer; HW = (CX1 - CX0) * CH / GRID + 1; HH = (CZ1 - CZ0) * CH / GRID + 1 }
 export const CURB = 0.13
 /** Rand des Höhenausschnitts, den ein Worker je Chunk bekommt (in Gitterzellen) */
 /** Dachhöhen: Raster von 2 m, um 64 m über den Chunk hinaus */
