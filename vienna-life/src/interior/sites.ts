@@ -8,7 +8,16 @@ import { villa } from './villen'
 import { bad, foyer, residenz, PW, PD, type Foyer } from './residenz'
 /** Echte Lage: Fassade (Gebäude) oder freies Grundstück. n = Außennormale zur Straße. */
 export interface Place { x: number; z: number; nx: number; nz: number; w: number; H?: number; d?: number; y: number; yt?: number; car: [number, number, number] | null }
-export const PLACES = P as unknown as Record<string, Place>
+import OZ from '../reise/orte.json'
+import { WELT, DAHEIM } from '../reise/ziel'
+/** Orte anderer Welten liegen unerreichbar weit draußen: alle Systeme laufen weiter, nichts davon taucht hier auf. Jedes Reiseziel bringt eigene Orte mit und setzt allgemeine (Spital, Bank, Werkstatt) neu. */
+const FERN = 1e6, weit = (p: Place, n: number): Place => ({ ...p, x: p.x + FERN * n, z: p.z + FERN * n, car: p.car ? [p.car[0] + FERN * n, p.car[1] + FERN * n, p.car[2]] : null })
+export const PLACES: Record<string, Place> = (() => {
+  const O: Record<string, Place> = {}, Z = OZ as unknown as Record<string, Record<string, Place>>, V = P as unknown as Record<string, Place>; for (const k in V) O[k] = DAHEIM ? V[k] : weit(V[k], 1)
+  Object.keys(Z).forEach((w, i) => { for (const k in Z[w]) if (w === WELT.id) O[k] = Z[w][k]; else O[k] ??= weit(Z[w][k], 2 + i) }); return O
+})()
+/** Liegt dieser Ort in der geladenen Welt? */
+export const hier = (place: string) => Math.abs(PLACES[place]?.x ?? 1e9) < FERN / 2
 export type Kind = 'wohnung' | 'villa' | 'salon' | 'arbeit' | 'tank' | 'laden' | 'ubahn'
 export interface SiteDef { id: string; place: string; name: string; kind: Kind; w: number; d: number; h: number; lift?: number; plot?: boolean; build: (s: Site, d: SiteDef) => void; adr: string; /** Höhe über der Schwelle, für Stockwerke */ dy?: number; /** Angebot und Öffnungszeit gewöhnlicher Häuser */ cat?: string; /** Eingang an einem anderen Ort als der Raum, für Türme */ tor?: string; /** Dreht den Raum unabhängig von der Tür */ rot?: number; /** Zusätzlicher Freiraum rundum, in dem die Außenhülle ausgeblendet wird */ pad?: number; /** Von der Straße aus einsehbar: Außenwand öffnet sich in der Nähe */ schau?: boolean; /** Sichtweite freistehender Orte in Metern */ fern?: number; /** Haus mit eigener Eingangshalle */ foyer?: boolean; /** Eingangshalle: gehört zu dieser Wohnung */ zu?: string }
 const PI = Math.PI

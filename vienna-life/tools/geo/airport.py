@@ -4,7 +4,7 @@ import json, collections
 from shapely import STRtree
 from shapely.ops import substring
 def seven(ch):                                     # Pistenziffern als Striche in einem Feld 0..1 x 0..2
-    return {'1':[[(.5,0),(.5,2)],[(.5,2),(.25,1.6)]],'2':[[(0,2),(1,2),(1,1.1),(0,.7),(0,0),(1,0)]],'3':[[(0,2),(1,2),(1,0),(0,0)],[(.3,1.05),(1,1.05)]],'4':[[(.75,0),(.75,2),(0,.6),(1,.6)]],'6':[[(1,2),(0,1.2),(0,0),(1,0),(1,1),(0,1)]],'9':[[(0,0),(1,.8),(1,2),(0,2),(0,1),(1,1)]]}[ch]
+    return {'1':[[(.5,0),(.5,2)],[(.5,2),(.25,1.6)]],'2':[[(0,2),(1,2),(1,1.1),(0,.7),(0,0),(1,0)]],'3':[[(0,2),(1,2),(1,0),(0,0)],[(.3,1.05),(1,1.05)]],'4':[[(.75,0),(.75,2),(0,.6),(1,.6)]],'0':[[(0,0),(1,0),(1,2),(0,2),(0,0)]],'5':[[(1,2),(0,2),(0,1.1),(1,.9),(1,0),(0,0)]],'7':[[(0,2),(1,2),(.3,0)]],'8':[[(0,0),(1,0),(1,2),(0,2),(0,0)],[(0,1),(1,1)]],'6':[[(1,2),(0,1.2),(0,0),(1,0),(1,1),(0,1)]],'9':[[(0,0),(1,.8),(1,2),(0,2),(0,1),(1,1)]]}[ch]
 def build(inf, bld, lu):
     A=[x for x in inf if x['class'] in('runway','taxiway','taxilane','stopway','apron','helipad','airport_gate')]
     tag=lambda x:dict(x['source_tags'] or [])
@@ -22,10 +22,11 @@ def build(inf, bld, lu):
         if c=='runway':
             a,b=np.array(g.coords[0]),np.array(g.coords[-1])
             if a[0]>b[0]: a,b=b,a
-            r=tag(x).get('ref','11/29'); s=shapely.LineString([a,b]); d=(b-a)/s.length; n=np.array([-d[1],d[0]]); P13.append(s.buffer(30,cap_style='square')); L=s.length
+            r=tag(x).get('ref','11/29').replace('L','').replace('R','').replace('C',''); s=shapely.LineString([a,b]); d=(b-a)/s.length; n=np.array([-d[1],d[0]]); P13.append(s.buffer(30 if not ZIEL else float(tag(x).get('width') or 45)/2+7.5,cap_style='square')); L=s.length
             # Kennung am Anfang: Kurs in Zehnergrad
             hd=lambda v:(round(math.degrees(math.atan2(v[0],-v[1]))/10)%36) or 36
-            ends=sorted(r.split('/'),key=lambda e:abs(((int(e)-hd(d)+18)%36)-18)); rw.append(dict(id=r,a=[round(float(v),2) for v in a],b=[round(float(v),2) for v in b],w=45,na=ends[0],nb=ends[1],ya=round(float(dem(*a)[0]),2),yb=round(float(dem(*b)[0]),2)))
+            if r=='11/29' and ZIEL: e_=hd(d); r=f'{e_:02d}/{(e_+18-1)%36+1:02d}'
+            ends=sorted(r.split('/'),key=lambda e:abs(((int(e)-hd(d)+18)%36)-18)); rw.append(dict(id=r,a=[round(float(v),2) for v in a],b=[round(float(v),2) for v in b],w=float(tag(x).get('width') or 45) if ZIEL else 45,na=ends[0],nb=ends[1],ya=round(float(dem(*a)[0]),2),yb=round(float(dem(*b)[0]),2)))
             for o in(-22,22): line(6,shapely.LineString([a+n*o,b+n*o]),.9)
             for k in np.arange(95,L-95,50): line(6,shapely.LineString([a+d*k,a+d*(k+30)]),.9)
             for p,v,name in((a,d,ends[0]),(b,-d,ends[1])):
@@ -61,7 +62,8 @@ def build(inf, bld, lu):
         for j in T.query_ball_point(NX[i],16):
             if j!=i and not any({i,j}=={e[0],e[1]} for e in E): E.append([i,j,1]); break
     # Standplätze an den Piers: Nase zur Fassade
-    near=[b for b in bld if 13200<b['g'].centroid.x<14900 and 9200<b['g'].centroid.y<10400]; TB=STRtree([b['g'] for b in near]); term=[b['g'] for b in near if re_(b['name'])]
+    zone=ap.union(tx).buffer(260); shapely.prepare(zone)
+    near=[b for b in bld if (13200<b['g'].centroid.x<14900 and 9200<b['g'].centroid.y<10400 if not ZIEL else zone.contains(b['g'].centroid))]; TB=STRtree([b['g'] for b in near]); term=[b['g'] for b in near if re_(b['name']) or ZIEL and b['g'].area>2500]
     U=shapely.union_all([g.buffer(.4) for g in term]).buffer(-.4); allB=shapely.union_all([b['g'] for b in near]); pave=ap.union(tx); st=[]; shapely.prepare(allB)
     def frame(n,u,L,W,back=0): return shapely.Polygon([n+u*(-back)+np.array([-u[1],u[0]])*s for s in(-W/2,W/2)]+[n+u*L+np.array([-u[1],u[0]])*s for s in(W/2,-W/2)])
     for x in sorted([x for x in A if x['class']=='airport_gate'],key=lambda x:tag(x).get('ref','')):
@@ -95,13 +97,24 @@ def build(inf, bld, lu):
                     if not qi.contains(f) or allF.intersects(f) or f.intersects(core): continue
                     if any(f.intersects(z['f']) for z in st): continue
                     st.append(dict(f=f,ref=kind[0]+str(len(st)-n0+1),x=round(float(o[0]),2),z=round(float(o[1]),2),yaw=round(math.atan2(v[0],v[1]),4),k=kind[1]))
-    near2=[b for b in bld if 11500<b['g'].centroid.x<17500 and 8200<b['g'].centroid.y<13800]; allB=shapely.union_all([b['g'] for b in near2]); allF=allB.buffer(4); core=shapely.union_all([g.buffer(9) for c,g in lines]); shapely.prepare(allF); shapely.prepare(core)
-    aps=sorted(P14,key=lambda g:g.centroid.x); ga=[g for g in aps if g.centroid.x<13000]; mid=[g for g in aps if g.centroid.x>=13000]
+    near2=near if ZIEL else [b for b in bld if 11500<b['g'].centroid.x<17500 and 8200<b['g'].centroid.y<13800]; allB=shapely.union_all([b['g'] for b in near2]); allF=allB.buffer(4); core=shapely.union_all([g.buffer(9) for c,g in lines]); shapely.prepare(allF); shapely.prepare(core)
+    aps=sorted(P14,key=lambda g:g.centroid.x); ist=lambda g:any(math.hypot(g.centroid.x-x,g.centroid.y-y)<r for x,y,r in W.get('ga',[])) if ZIEL else g.centroid.x<13000; ga=[g for g in aps if ist(g)]; mid=[g for g in aps if not ist(g)]
     for g in ga: rows(g,12,13,('GA','ga'),9)
     for g in ga: rows(g,20,20,('J','jet'),4)
     for g in mid: rows(g,40,38,('V','gate'),7)
     for z in st: z['y']=round(float(dem(z['x'],z['z'])[0]),2); line(5,shapely.LineString([(z['x']-math.sin(z['yaw'])*k,z['z']-math.cos(z['yaw'])*k) for k in(-3,30 if z['k']=='gate' else 9)]),.3)
     hp=[x['g'].centroid for x in A if x['class']=='helipad']
+    if ZIEL: # Pisten, die in mehreren Stücken eingetragen sind, zu einer verbinden
+        i=0
+        while i<len(rw):
+            for j in range(i+1,len(rw)):
+                A,B=rw[i],rw[j]
+                for (e,ye,o,yo) in (('b','yb','a','ya'),('a','ya','b','yb')):
+                    if math.dist(A[e],B[o])<3: A[e],A[ye]=B[e],B[ye]; rw.pop(j); break
+                else: continue
+                break
+            else: i+=1
+        rw.sort(key=lambda r:-math.dist(r['a'],r['b']))
     js=dict(runways=rw,nodes=NX,edges=E,stands=[{k:v for k,v in z.items() if k!='f'} for z in st],heli=[[round(p.x,2),round(p.y,2),round(float(dem(p.x,p.y)[0]),2)] for p in hp],aprons=[[[round(x,1),round(y,1)] for x,y in p.exterior.simplify(1).coords] for g in P14 for p in polys(g)])
     print('Flughafen: Rollknoten',len(NX),'Stände',collections.Counter(z['k'] for z in st),[ (r['id'],r['na'],r['nb'],r['ya'],r['yb']) for r in rw],flush=True)
     return tx,ap,M,js

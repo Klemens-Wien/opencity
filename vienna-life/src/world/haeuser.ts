@@ -1,3 +1,4 @@
+import { WELT } from '../reise/ziel'
 import { bin } from '../core/assets'
 /** Ein Haus aus den offenen Daten der Stadt Wien */
 export interface Haus { x: number; z: number; /** Jahr oder Bauperiode */ zeit: number | string; stock: number; name: string; arch: string; adr: string }
@@ -7,7 +8,7 @@ export const bauzeit = (z: number | string) => typeof z === 'number' ? `Erbaut $
 /** Stadtführer: echte Adressen, Baujahre, Architekten und Hausnamen, lädt im Hintergrund nach */
 export class Haeuser {
   private zelle = new Map<number, Haus[]>(); private alle: Haus[] = []; n = 0
-  async load() { this.set(JSON.parse(new TextDecoder().decode(await bin('world/haus.bin')))) }
+  async load() { this.set(JSON.parse(new TextDecoder().decode(await bin(WELT.ordner + '/haus.bin')))) }
   set(d: { s: string[]; h: [number, number, number | string, number, string, string, number, string][] }) { for (const [x, z, zeit, stock, name, arch, s, nr] of d.h) { const k = key(x, z), h = { x, z, zeit, stock, name: name.length > 36 ? name.split(/[;,]/)[0].trim() : name, arch, adr: `${d.s[s]} ${nr}`.trim() }; let l = this.zelle.get(k); if (!l) this.zelle.set(k, l = []); l.push(h); this.alle.push(h); this.n++ } }
   /** Zufälliges Haus mit vollständiger Adresse, das eine Bedingung erfüllt */
   zufall(wenn: (h: Haus) => boolean, r = Math.random): Haus | null { for (let i = 0; i < 400 && this.n; i++) { const h = this.alle[Math.floor(r() * this.n)]; if (h.stock > 0 && h.zeit && /\d/.test(h.adr) && !/kirche|schule|kapelle|spital|friedhof|amt|museum|botschaft|gruft|kloster/i.test(h.name) && wenn(h)) return h } return null }

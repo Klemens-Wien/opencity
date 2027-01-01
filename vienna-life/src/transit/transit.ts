@@ -1,3 +1,4 @@
+import { WELT, DAHEIM } from '../reise/ziel'
 import * as THREE from 'three'
 import type { Game } from '../game/game'
 import type { Site } from '../interior/build'
@@ -21,7 +22,8 @@ export class Transit {
   constructor(private g: Game) {}
   get t() { return this.g.t + this.skip }
   async init() {
-    const g = this.g, raw = await json('world/ubahn.json'); this.net = new Net(raw); const ter = (x: number, z: number) => g.world.ground.terrain(x, z); g.scene.add(this.root); this.root.add(this.inner)
+    if (!DAHEIM) { this.net = new Net({}); return }
+    const g = this.g, raw = await json(WELT.ordner + '/ubahn.json'); this.net = new Net(raw); const ter = (x: number, z: number) => g.world.ground.terrain(x, z); g.scene.add(this.root); this.root.add(this.inner)
     for (const l of this.net.lines) for (const s of l.st) { DYN.set(s.id, { id: s.id, place: '', name: `${l.id} ${s.n}`, kind: 'ubahn', w: 17, d: 120, h: 9, plot: s.k === 'e', build: () => {}, adr: s.k === 'e' ? 'Hochstation' : 'U-Bahn-Station' }); const E: Omit<Ent, 'id' | 's'>[] = s.k === 'u' ? (s.ex ?? []).map(([x, z, yaw]) => ({ x, z, yaw, y: ter(x, z) + .14, pit: true })) : [{ x: s.x + Math.sin(s.yaw) * (s.up![0] + s.up![1] * 6), z: s.z + Math.cos(s.yaw) * (s.up![0] + s.up![1] * 6), yaw: s.yaw, y: 0, pit: false }]; if (s.k === 'u') { const [c, q] = [Math.sin(s.yaw), Math.cos(s.yaw)], a = E.map(e => (e.x - s.x) * c + (e.z - s.z) * q); if (a[1] < a[0]) E.reverse() } E.forEach((e, i) => { if (!e.pit) e.y = Math.max(ter(e.x, e.z), ter(e.x + 2, e.z + 2), ter(e.x - 2, e.z - 2)) + .12; const id = `ue_${s.id}_${i}`; this.ents.push({ ...e, id, s }); DYN.set(id, { id, place: '', name: `U-Bahn ${s.n}`, kind: 'ubahn', w: 4, d: 9, h: 3, plot: true, build: () => {}, adr: l.id }) }) }
     // Abschnitte: Hochbahn und Tunnel
     for (const l of this.net.lines) { let i = 0; const k = l.k; while (i < k.length) { const u = k[i] === 'u'; let j = i; while (j < k.length && (k[j] === 'u') === u) j++; if (u) { for (let a = i * STEP - 90; a < j * STEP + 90;) { const b = Math.min(a + 210, j * STEP + 90); let c = Math.max(a, 0); const d = Math.min(b, l.L); for (const s of l.st) if (s.k === 'u') { const p = s.s - HL - 1, q = s.s + HL + 1; if (p < d && q > c) { if (p > c + 2) this.part(this.tun, l, c, p); c = q } } if (d > c + 2) this.part(this.tun, l, c, d); a = b } } else for (let a = i; a < j; a += 28) { const b = Math.min(j, a + 28); this.part(this.via, l, a, b, [a === i && i > 0, b === j && j < k.length], STEP) } i = j } }
@@ -79,7 +81,7 @@ export class Transit {
   prompt(): Game['near'] { const R = this.ride!, g = this.g, T = R.l.train(R.j, this.t); if (T.at >= 0 && T.open > .55) return { label: 'Aussteigen: ' + R.l.st[T.at].n, key: 'aktion', cb: () => { const sd = this.doorSide(T); R.sit = null; const d = DOORS.reduce((a, b) => Math.abs(b - R.w) < Math.abs(a - R.w) ? b : a); R.w = d; R.u = sd; this.alight() } }; if (!R.sit && Math.abs(R.u) > .3 && [[1.2, 4.8], [-4.8, -1.2]].some(([a, b]) => R.w > a && R.w < b)) return { label: 'Hinsetzen', key: 'aktion', cb: () => { const k = Math.sign(R.u); R.sit = { u: k * .98, w: Math.round(R.w / .52) * .52, yaw: -k * Math.PI / 2 } } }; if (T.at < 0 && T.left > 14) return { label: 'Vorspulen bis ' + R.l.st[T.next].n, key: 'aktion', cb: () => g.fade(() => this.jump(T.left - 6)) }; return null }
   jump(sec: number) { this.skip += sec; this.g.sky.hour += sec * 24 / (this.g.set.daylen * 60); this.paxAt = '' }
   // ---------- je Bild ----------
-  update(dt: number) {
+  update(dt: number) { if (!this.ready) return;
     if (!this.ready) return; const g = this.g, R = this.ride, cam = g.cam.position, P = g.pos(), here = this.here(); let line: Line | null = null, s = 0, T: TrainPos | null = null; if (R) { line = R.l; T = R.l.train(R.j, this.t); s = T.s + (R.car - 2.5) * CL + R.w } else if (here) { line = this.net.by[here.line]; s = here.s + g.site!.toLocal(P.x, P.z)[1] }
     this.setUnder(!!line && (R ? line.at(s).y - g.world.ground.terrain(P.x, P.z) < 1 : here!.k === 'u')); const under = this.under; this.tick++; let made = false
     // Stationen und Tunnel der eigenen Linie

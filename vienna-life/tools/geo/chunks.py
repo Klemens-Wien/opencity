@@ -115,8 +115,12 @@ lay=collections.defaultdict(list)
 for x in lu+land:
     c=x['class']; g=x['g']
     if g.geom_type not in('Polygon','MultiPolygon'): continue
-    k = 5 if c in('forest','wood') else 11 if c=='vineyard' else 8 if c=='farmland' else 10 if c in('pitch','track') else 9 if c in('beach','sand','bunker') else 2 if c=='pedestrian' else 4 if c in GREEN else None
+    k = 5 if c in('forest','wood') else 11 if c=='vineyard' else 8 if c=='farmland' else 10 if c in('pitch','track') else 9 if c in('beach','sand','bunker') else 2 if c=='pedestrian' else 4 if c in GREEN else 15 if ZIEL and c in('bare_rock','rock','scree','shingle','glacier') else None
     if k is not None: lay[k].append(shapely.make_valid(g))
+if ZIEL:                                                 # Landbedeckung füllt, wo die Karte nichts weiß
+    for x in load('land_cover',['geometry','subtype']):
+        k={'forest':5,'grass':4,'shrub':4,'crop':4,'wetland':4,'barren':9 if W['stil']=='dubai' else 15}.get(x['subtype'])
+        if k and x['g'].geom_type in('Polygon','MultiPolygon'): lay[100+k].append(shapely.make_valid(x['g']))
 for r in roads+peds: r['poly']=r['g'].buffer(r['w']/2, quad_segs=3)
 for r in feet: r['poly']=r['g'].buffer(r['w']/2, cap_style='flat')
 for r in rails: r['poly']=r['g'].buffer(2.6, cap_style='flat')
@@ -124,11 +128,23 @@ PK=[]
 for x in inf:
     t=dict(x['source_tags'] or [])
     if x['class']=='parking' and x['g'].geom_type in('Polygon','MultiPolygon') and t.get('parking') not in('underground','multi-storey','rooftop','street_side','lane') and x['g'].area>180: PK.append(shapely.make_valid(x['g']))
-Wp=[shapely.make_valid(x['g']) for x in wat if x['g'].geom_type in('Polygon','MultiPolygon')]
+Wp=[shapely.make_valid(x['g']) for x in wat if x['g'].geom_type in('Polygon','MultiPolygon') and x['class'] not in('bay','cape','waterfall')]
 g_road=[r for r in roads if not r['b']]; cob=[r for r in g_road if 'paving_stones' in r['surf']]
 urb=[b['g'] for b in bld if b['F']>=3 and b['g'].area>110]+[shapely.Polygon(l['outline'][0]) for l in lms]
 allg=[b['g'] for b in bld]+[shapely.Polygon(l['outline'][0]).buffer(0) for l in lms]
-S={k:(STRtree(v),v) for k,v in dict(road=[r['poly'] for r in g_road if 'paving_stones' not in r['surf']],cob=[r['poly'] for r in cob],ped=[r['poly'] for r in peds if not r['b']]+lay[2],feet=[r['poly'] for r in feet if not r['b']],rail=[r['poly'] for r in rails if not r['b']],water=Wp,bld=allg,urb=urb,l4=lay[4],l5=lay[5],l8=lay[8],l9=lay[9],l10=lay[10],l11=lay[11],taxi=polys(TAXI),apr=polys(APR),park=PK).items()}
+def kachel(L,n=250,g=1024):                                # Riesige Flächen (Meer, Wälder) in Kacheln teilen, sonst dauert jeder Verschnitt ewig
+    o=[]
+    for p in [q for x in L for q in polys(x)]:
+        if len(p.exterior.coords)+sum(len(r.coords) for r in p.interiors)<n: o.append(p); continue
+        x0,z0,x1,z1=p.bounds; shapely.prepare(p)
+        for i in range(int(x0//g),int(x1//g)+1):
+            for j in range(int(z0//g),int(z1//g)+1):
+                if not(CX0*CH-g<i*g<CX1*CH+g and CZ0*CH-g<j*g<CZ1*CH+g): continue
+                o+=polys(shapely.intersection(p,shapely.box(i*g,j*g,i*g+g,j*g+g)))
+    return o
+if ZIEL:
+    Wp=kachel(Wp); [lay.__setitem__(k,kachel(v)) for k,v in list(lay.items())]
+S={k:(STRtree(v),v) for k,v in dict(road=[r['poly'] for r in g_road if 'paving_stones' not in r['surf']],cob=[r['poly'] for r in cob],ped=[r['poly'] for r in peds if not r['b']]+lay[2],feet=[r['poly'] for r in feet if not r['b']],rail=[r['poly'] for r in rails if not r['b']],water=Wp,bld=allg,urb=urb,l4=lay[4],l5=lay[5],l8=lay[8],l9=lay[9],l10=lay[10],l11=lay[11],l15=lay[15],c5=lay[105],c4=lay[104],c9=lay[109],c15=lay[115],taxi=polys(TAXI),apr=polys(APR),park=PK).items()}
 def near(k,box):
     t,v=S[k]; 
     return [v[i] for i in t.query(box)]
@@ -155,7 +171,10 @@ def ground(box):
     take(2,ped); take(13,shapely.difference(U(near('park',big),big),B.buffer(.3)))
     take(6,shapely.intersection(feet,greens)); take(10,U(near('l10',box),box)); take(9,U(near('l9',box),box)); take(11,U(near('l11',box),box)); 
     take(5,U(near('l5',box),box)); take(4,U(near('l4',box),box)); take(8,U(near('l8',box),box))
-    take(3,feet); take(3,side); take(3,ub); take(4,free,.2)
+    if ZIEL: take(15,U(near('l15',box),box))
+    take(3,feet); take(3,side); take(3,ub)
+    if ZIEL: [take(k,U(near('c%d'%k,box),box)) for k in(5,15,4,9)]
+    take(W.get('grund',4),free,.2)
     return res, road.union(cb)
 # ---------- Möbel und Markierungen
 props=collections.defaultdict(list); marks=collections.defaultdict(list)
@@ -280,7 +299,7 @@ def rgb565(c,sat,lo,hi):
         c=[int(c[j:j+2],16) for j in (1,3,5)]
     h,s,v=colorsys.rgb_to_hsv(*[x/255 for x in c]); r,g,b=colorsys.hsv_to_rgb(h,min(s,sat),min(hi,max(lo,v))); return max(1,round(r*31)<<11|round(g*63)<<5|round(b*31))
 def farben(b): return rgb565(b.get('fc') if b.get('fc')!='#000000' else None,.55,.3,.97),rgb565(b.get('rc'),.62,.16,.92),WMAT.get(b.get('fm'),0)|DMAT.get(b.get('rm'),0)<<4
-if os.path.exists('public/world/ubahn.json'):
+if not ZIEL and os.path.exists('public/world/ubahn.json'):
     for L_,l in json.load(open('public/world/ubahn.json')).items():
         n=len(l['x']); z=[shapely.LineString([(l['x'][i],l['z'][i]),(l['x'][i+1],l['z'][i+1])]).buffer(5) for i,c in enumerate(l['k']) if c!='u']
         for s in l['st']:
@@ -301,7 +320,7 @@ def chunk(k):
     for i in L:
         b=bld[i]; g=b['g']; c=np.asarray(g.exterior.coords)[:-1]; hs=dem(c[:,0],c[:,1]); sh=shop.get(i); kd=sh.most_common(1)[0][0] if sh else ART.get(b['cls'],0)
         R=[g.exterior,*g.interiors]; wf,df,mt=farben(b)
-        o+=struct.pack('<BBBBHHHHHBBB',b['s'],b['seed'],min(b['F'],255),min(255,kd|((min(sh.total(),15) if sh else 0)<<4)),round(b['H']*20),max(0,round((hs.min()-100)*50)),round(min(b['mn'],300)*20),wf,df,mt,min(255,int((hs.max()-hs.min())*10)),len(R))
+        o+=struct.pack('<BBBBHHHHHBBB',b['s'],b['seed'],min(b['F'],255),min(255,kd|((min(sh.total(),15) if sh else 0)<<4)),round(b['H']*20),max(0,round((hs.min()-100)*HY)),round(min(b['mn'],300)*20),wf,df,mt,min(255,int((hs.max()-hs.min())*10)),len(R))
         for r,(cv,st) in zip(R,b['edges']):
             o+=ring(list(r.coords)[:-1]); o+=bytes([0 if (s and v<=0) else 1 if v<=0 else min(255,2+round(v)) for v,s in zip(cv,st)])
         rf=b['roof'] or []; o+=struct.pack('<B',min(255,len(rf)))
@@ -328,7 +347,7 @@ def chunk(k):
     D=dk.get(k,[]); o+=struct.pack('<H',len(D))
     for c,w,p in D:
         o+=struct.pack('<BBH',c,round(w*10),len(p))
-        for v in p: o+=q(v[0],v[1])+struct.pack('<H',max(0,round((v[2]-100)*50)))
+        for v in p: o+=q(v[0],v[1])+struct.pack('<H',max(0,round((v[2]-100)*HY)))
     pr=props.get(k,[]); o+=struct.pack('<H',len(pr))
     for t,x,z,r,v in pr: o+=struct.pack('<B',t)+q(x,z)+struct.pack('<BB',int((r%6.28319)/6.28319*256)%256,v)
     return k,bytes(o),[(l,p) for l,p in gp]
@@ -345,8 +364,8 @@ if __name__=='__main__':
     for r,kk in reg.items():
         blob=b''.join(done[k] for k in kk); idx[f'{r[0]}_{r[1]}']=[[k[0],k[1],len(done[k])] for k in kk]
         open(f'{OUT}/r_{r[0]}_{r[1]}.bin','wb').write(gzip.compress(blob,9))
-    json.dump(dict(q=Q,chunk=CH,region=RG,cx0=CX0,cz0=CZ0,cx1=CX1,cz1=CZ1,grid=G,hw=HG.shape[1],hh=HG.shape[0],lon0=LON0,lat0=LAT0,kx=KX,ky=KY,regions=idx),open(f'{OUT}/meta.json','w'),separators=(',',':'))
-    h=np.clip((HG-100)*100,0,65535).astype(int); open(f'{OUT}/height.bin','wb').write(gzip.compress(np.diff(np.diff(h,axis=1,prepend=0),axis=0,prepend=0).astype('<i2').tobytes(),9))   # zweifache Differenz: Zeile und Spalte
+    json.dump(dict(q=Q,chunk=CH,region=RG,cx0=CX0,cz0=CZ0,cx1=CX1,cz1=CZ1,grid=G,hw=HG.shape[1],hh=HG.shape[0],lon0=LON0,lat0=LAT0,kx=KX,ky=KY,hs=HS,hy=HY,off=OFF,regions=idx),open(f'{OUT}/meta.json','w'),separators=(',',':'))
+    h=np.clip((HG-100)/HS,0,65535).astype(int); open(f'{OUT}/height.bin','wb').write(gzip.compress(np.diff(np.diff(h,axis=1,prepend=0),axis=0,prepend=0).astype('<i2').tobytes(),9))   # zweifache Differenz: Zeile und Spalte
     json.dump(AJS,open(f'{OUT}/airport.json','w'),separators=(',',':'))
     if os.path.exists(f'{GEO}/haus.json'):                   # Stadtführer: Adressen, Bauzeit, Architekten
         H=json.load(open(f'{GEO}/haus.json')); S=sorted({h[6] for h in H}); I={s:i for i,s in enumerate(S)}; q=lambda t:re.sub(r'\s+',' ',t.replace('"','')).strip(' ,;-')

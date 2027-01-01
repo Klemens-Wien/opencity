@@ -1,11 +1,19 @@
 """Gemeinsame Projektion, Gitter und Hilfen des Wien-Weltcompilers."""
 import math, os, numpy as np, shapely, pyarrow.parquet as pq
 from scipy.ndimage import gaussian_filter, map_coordinates
+import json as _json
 GEO = os.environ.get('GEO', '.')
-LON0, LAT0 = 16.3725, 48.2085               # Stephansplatz = (0,0)
+ZIEL = os.environ.get('ZIEL')                # Reiseziel aus reiseziele.json; ohne Angabe Wien
+W = _json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reiseziele.json')))[ZIEL] if ZIEL else {}
+LON0, LAT0 = W.get('lon0', 16.3725), W.get('lat0', 48.2085)   # Wien: Stephansplatz = (0,0)
 KX = 111320 * math.cos(math.radians(LAT0)); KY = 111200.0
 CH = 256; RG = 8                             # Chunk 256 m, Region 8x8 Chunks
 CX0, CX1, CZ0, CZ1 = -55, 72, -35, 56        # Chunk-Bereich [min, max)
+if ZIEL:
+    _b = W['bb']; CX0, CX1 = math.ceil((_b[0]-LON0)*KX/CH), math.floor((_b[2]-LON0)*KX/CH); CZ0, CZ1 = math.ceil((LAT0-_b[3])*KY/CH), math.floor((LAT0-_b[1])*KY/CH)
+HS = W.get('hs', .01)                        # Höhenstufe in Metern; gespeichert werden Höhen über 100 m im Spiel
+HY = W.get('hy', 50)                         # Teiler für Haus- und Brückenhöhen
+OFF = W.get('off', 0)                        # Spielhöhe = Seehöhe + OFF, damit überall Werte ab 100 m herauskommen
 Q = 50                                       # 2 cm Quantisierung
 def proj(a):
     a = np.asarray(a, float); return np.column_stack([(a[:, 0] - LON0) * KX, -(a[:, 1] - LAT0) * KY])
@@ -15,7 +23,7 @@ def load(name, cols=None):
     r = t.drop(['geometry']).to_pylist()
     for x, y in zip(r, g): x['g'] = y
     return r
-_d = np.load(f'{GEO}/dem.npz'); _H = gaussian_filter(_d['H'], 1.2); _n = 2 ** int(_d['Z'])
+_d = np.load(f'{GEO}/dem.npz'); _H = (gaussian_filter(_d['H'], 1.2) if not ZIEL else gaussian_filter(_d['H'], .8)) + OFF; _n = 2 ** int(_d['Z'])
 def dem(x, z):
     x = np.atleast_1d(np.asarray(x, float)); z = np.atleast_1d(np.asarray(z, float))
     lon = LON0 + x / KX; lat = np.radians(LAT0 - z / KY)

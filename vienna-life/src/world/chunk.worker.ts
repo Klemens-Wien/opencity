@@ -1,15 +1,15 @@
 /// <reference lib="webworker" />
 import earcut from 'earcut'
 import { hole, netz, packe } from '../core/netz'
-import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, L, ROOF0, Surf, type ChunkOut } from './format'
-let H: Uint16Array, hx = 0, hz = 0, base = '', index: Record<string, [number, number, number][]> = {}
+import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, HS, HY, WIEN, setFormat, L, ROOF0, Surf, type ChunkOut } from './format'
+let H: Uint16Array, hx = 0, hz = 0, base = '', ordner = '', index: Record<string, [number, number, number][]> = {}
 const regions = new Map<string, Promise<Map<string, DataView>>>()
 netz.gleichzeitig = 2
 const gunzip = (url: string) => hole(url, packe)
 function region(k: string) {
   let p = regions.get(k)
   if (!p) {
-    p = gunzip(`${base}world/r_${k}.bin`).then(b => { const m = new Map<string, DataView>(); let o = 0; for (const [x, z, n] of index[k]) { m.set(x + ',' + z, new DataView(b, o, n)); o += n } return m })
+    p = gunzip(`${base}${ordner}/r_${k}.bin`).then(b => { const m = new Map<string, DataView>(); let o = 0; for (const [x, z, n] of index[k]) { m.set(x + ',' + z, new DataView(b, o, n)); o += n } return m })
     regions.set(k, p); p.catch(() => regions.delete(k))
     if (regions.size > 9) regions.delete(regions.keys().next().value!)
   }
@@ -21,7 +21,7 @@ function hAt(x: number, z: number) {
   u = Math.min(Math.max(u, 0), HN - 1.001); v = Math.min(Math.max(v, 0), HN - 1.001)
   const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * HN + i
   const h00 = H[o], h11 = H[o + HN + 1]
-  return 100 + .01 * (a > b ? h00 + (H[o + 1] - h00) * a + (h11 - H[o + 1]) * b : h00 + (H[o + HN] - h00) * b + (h11 - H[o + HN]) * a)
+  return 100 + HS * (a > b ? h00 + (H[o + 1] - h00) * a + (h11 - H[o + 1]) * b : h00 + (H[o + HN] - h00) * b + (h11 - H[o + HN]) * a)
 }
 class Mesh {
   p: number[] = []; n: number[] = []; u: number[] = []; d: number[] = []; c: number[] = []; i: number[] = []
@@ -61,7 +61,7 @@ function dach(c: RGB, stoff: number, flach: boolean): [number, RGB] {
   return [ROOF0 + l, c.map(v => 255 * (v / 255) ** 1.1) as RGB]
 }
 function readBld(r: Rd): Bld {
-  const s = r.u8(), seed = r.u8(), F = r.u8(), k = r.u8(), H = r.u16() / 20, y0 = r.u16() / 50 + 100, mn = r.u16() / 20, wc = r.u16(), rc = r.u16(), mat = r.u8(), sl = r.u8() / 10, nr = r.u8(), rings: Ring[] = [], roof: number[][] = []
+  const s = r.u8(), seed = r.u8(), F = r.u8(), k = r.u8(), H = r.u16() / 20, y0 = r.u16() / HY + 100, mn = r.u16() / 20, wc = r.u16(), rc = r.u16(), mat = r.u8(), sl = r.u8() / 10, nr = r.u8(), rings: Ring[] = [], roof: number[][] = []
   for (let i = 0; i < nr; i++) { const g = r.ring(); for (let j = 0; j < g.x.length; j++) g.f.push(r.u8()); rings.push(g) }
   for (let n = r.u8(); n > 0; n--) { const k = r.u8(), m = k & 127, f = [], hs = k & 128 ? 2.5 : 20; /* Bit 7: hoher Turmhelm, grober Maßstab */ for (let j = 0; j < m; j++) f.push(r.px(), r.px(), r.u8() / hs); roof.push(f) }
   return { s, seed, F, kind: k >> 4 ? k & 15 : 0, art: k >> 4 ? 0 : k & 15, nshop: k >> 4, H, y0, mn, wc, rc, mat, sl, rings, roof }
@@ -76,7 +76,7 @@ const ST: Record<number, [number, number, number, number, number, number]> = {
 function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: number[], shops: number[], doors: number[] = [], fac: number[] = []) {
   // Flughafen: Pier und Terminal als weiße Fassade mit Fensterbändern, Fluggastbrücken einstöckig auf schlanken Stützen, Betriebsgebäude mit flachem Dach
   const ax0 = b.rings[0].x[0] + x0, az0 = b.rings[0].z[0] + z0; let flug = false
-  if (ax0 > 13250 && ax0 < 15300 && az0 > 9000 && az0 < 10700) { let A = 0; const R = b.rings[0], n = R.x.length; for (let i = 0, j = n - 1; i < n; j = i++) A += (R.x[j] - R.x[i]) * (R.z[j] + R.z[i]) / 2; A = Math.abs(A); flug = b.s === 9 || b.s === 12 || b.s === 11 && A > 1400; if ((b.s === 10 || b.s === 5) && A < 1400 && b.H < 8) { b.s = 11; b.roof = [] } if (flug && n === 4 && b.H < 9.5 && A < 190) { if (b.mn > 2) b.H = 6.4; else if (A < 60) { b.H = 3.2; const cx = (R.x[0] + R.x[1] + R.x[2] + R.x[3]) / 4, cz = (R.z[0] + R.z[1] + R.z[2] + R.z[3]) / 4; for (let i = 0; i < 4; i++) { const l = Math.hypot(R.x[i] - cx, R.z[i] - cz) || 1; R.x[i] = cx + (R.x[i] - cx) / l * .7; R.z[i] = cz + (R.z[i] - cz) / l * .7 } } } }
+  if (WIEN && ax0 > 13250 && ax0 < 15300 && az0 > 9000 && az0 < 10700) { let A = 0; const R = b.rings[0], n = R.x.length; for (let i = 0, j = n - 1; i < n; j = i++) A += (R.x[j] - R.x[i]) * (R.z[j] + R.z[i]) / 2; A = Math.abs(A); flug = b.s === 9 || b.s === 12 || b.s === 11 && A > 1400; if ((b.s === 10 || b.s === 5) && A < 1400 && b.H < 8) { b.s = 11; b.roof = [] } if (flug && n === 4 && b.H < 9.5 && A < 190) { if (b.mn > 2) b.H = 6.4; else if (A < 60) { b.H = 3.2; const cx = (R.x[0] + R.x[1] + R.x[2] + R.x[3]) / 4, cz = (R.z[0] + R.z[1] + R.z[2] + R.z[3]) / 4; for (let i = 0; i < 4; i++) { const l = Math.hypot(R.x[i] - cx, R.z[i] - cz) || 1; R.x[i] = cx + (R.x[i] - cx) / l * .7; R.z[i] = cz + (R.z[i] - cz) / l * .7 } } } }
   const pal = PAL[palOf[b.s]], col = pal[Math.floor(hash(b.seed * 7919 + b.F) * pal.length)], old = isOld(b.s), st = ST[b.s]
   const stoff = b.mat & 15, r = hash(b.seed * 31 + 5), [cr, cg, cb] = b.wc ? rgb565(b.wc) : stoff === 1 ? [186 + 20 * r, 122 + 14 * r, 96 + 10 * r] as RGB : stoff === 5 ? [176 + 20 * r, 136 + 16 * r, 100 + 12 * r] as RGB : col.map(v => Math.min(255, v * (.93 + .12 * r))) as RGB
   const lift = Math.min(b.sl * .5, 1.4), yb = b.y0 + b.mn, y1 = b.y0 + lift + b.H, solid = b.mn < 2.2
@@ -207,7 +207,7 @@ function clipDiag(p: number[], x: number, z: number, upper: boolean) {
   return o
 }
 const area = (p: number[]) => { let a = 0; for (let i = 0, n = p.length / 2; i < n; i++) { const j = (i + 1) % n; a += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1] } return a / 2 }
-const lift = (l: number) => l === Surf.Asphalt || l === Surf.Setts ? 0 : l === Surf.Water ? -1.1 : l === Surf.Ballast ? .02 : CURB
+const lift = (l: number) => l === Surf.Asphalt || l === Surf.Setts ? 0 : l === Surf.Water ? -1.1 : l === Surf.Ballast ? .02 : l === Surf.Eis ? -.25 : CURB
 function nrm(x: number, z: number): RGB { const e = 6, a = hAt(x - e, z) - hAt(x + e, z), b = hAt(x, z - e) - hAt(x, z + e), l = Math.hypot(a, 2 * e, b); return [a / l, 2 * e / l, b / l] }
 function drape(m: Mesh, tri: number[], x0: number, z0: number, y: number, layer: number, cell = GRID) {
   let xa = Infinity, xb = -Infinity, za = Infinity, zb = -Infinity
@@ -229,7 +229,7 @@ let tops: Uint16Array | null = null
 function topTri(ax: number, az: number, ay: number, bx: number, bz: number, by: number, cx: number, cz: number, cy: number) {
   const S = tops!, k = (bx - ax) * (cz - az) - (bz - az) * (cx - ax); if (Math.abs(k) < 1e-6) return
   const j0 = Math.max(0, Math.floor((Math.min(az, bz, cz) + TM) / 2)), j1 = Math.min(TN - 1, Math.floor((Math.max(az, bz, cz) + TM) / 2)), i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) + TM) / 2)), i1 = Math.min(TN - 1, Math.floor((Math.max(ax, bx, cx) + TM) / 2))
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * 2 + 1 - TM, z = j * 2 + 1 - TM, u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / k, v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / k; if (u < -.001 || v < -.001 || u + v > 1.001) continue; const y = Math.max(1, Math.min(65535, Math.round((ay + (by - ay) * u + (cy - ay) * v - 100) * 100))), o = j * TN + i; if (y > S[o]) S[o] = y }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * 2 + 1 - TM, z = j * 2 + 1 - TM, u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / k, v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / k; if (u < -.001 || v < -.001 || u + v > 1.001) continue; const y = Math.max(1, Math.min(65535, Math.round((ay + (by - ay) * u + (cy - ay) * v - 100) / HS))), o = j * TN + i; if (y > S[o]) S[o] = y }
 }
 function raster(s: Uint8Array, t: number[], l: number) {
   const [x1, y1, x2, y2, x3, y3] = t, a = Math.max(0, Math.floor(Math.min(y1, y2, y3))), b = Math.min(CH - 1, Math.ceil(Math.max(y1, y2, y3)))
@@ -247,29 +247,37 @@ function ribbon(m: Mesh, xs: number[], zs: number[], off: number, w: number, x0:
 /** Häuser aus den Karten, die in einem eigens gebauten Wahrzeichen stecken: Mitte des umschließenden Rechtecks */
 const FREMD = [[-4459.1, 2589.6], [-643.9, 400.7], [-360.2, 294.2], [-351.4, 334], [-341.5, 338.6], [-1058.1, -247], [-201, -23.4]]
 function fremd(r: Ring, x0: number, z0: number) { const m = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2, x = m(r.x) + x0, z = m(r.z) + z0; return FREMD.some(f => Math.abs(f[0] - x) < .6 && Math.abs(f[1] - z) < .6) }
+/** Reiseziele: Häuser, an deren Stelle ein eigenes Modell steht (x, z, Radius) */
+let eis = false
+let fort: [number, number, number][] = []
+/** Flugplätze: entlang dieser Strecken [x, z, x, z, Abstand] wächst kein Baum */
+let frei: number[][] = [], nah: number[][] = []
+const kahl = (x: number, z: number) => { for (const s of nah) { const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(s[0] + dx * t - x, s[1] + dz * t - z) < s[4]) return true } return false }
+function weg(r: Ring, x0: number, z0: number) { const m = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2, x = m(r.x) + x0, z = m(r.z) + z0; return fort.some(f => Math.hypot(f[0] - x, f[1] - z) < f[2]) }
 function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Transferable[]] {
   const t0 = performance.now(), x0 = cx * CH, z0 = cz * CH, r = new Rd(dv, x0, z0), wall = new Mesh(), edges: number[] = [], shops: number[] = [], doors: number[] = [], fac: number[] = []
   tops = lod === 0 || lod === 3 ? new Uint16Array(TN * TN) : null
-  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (b.H > 100 && cx === 8 && cz === -3) continue; /* Praterturm: steht als bewegtes Fahrgeschäft da */ if (fremd(b.rings[0], x0, z0)) continue; if (lod !== 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops, doors, fac) }
+  for (let n = r.u16(); n > 0; n--) { const b = readBld(r); if (WIEN && b.H > 100 && cx === 8 && cz === -3) continue; /* Praterturm: steht als bewegtes Fahrgeschäft da */ if (WIEN ? fremd(b.rings[0], x0, z0) : fort.length && weg(b.rings[0], x0, z0)) continue; if (lod !== 2 || b.H > 7) building(wall, b, lod, x0, z0, edges, shops, doors, fac) }
   const out: ChunkOut = { cx, cz, lod, ms: 0 }, tr: Transferable[] = []
   const put = (k: 'wall' | 'ground' | 'mark' | 'rail' | 'water', m: Mesh) => { if (m.i.length) { const o = m.out(); out[k] = o; for (const v of Object.values(o)) tr.push(v.buffer as ArrayBuffer) } }
   put('wall', wall); if (tops) { out.tops = tops; tr.push(tops.buffer as ArrayBuffer); tops = null }
+  nah = frei.filter(s => Math.min(s[0], s[2]) - s[4] < x0 + CH && Math.max(s[0], s[2]) + s[4] > x0 && Math.min(s[1], s[3]) - s[4] < z0 + CH && Math.max(s[1], s[3]) + s[4] > z0)
   /** Ferne Bäume aus Baumkataster und Waldflächen */
   const far = (r: Rd, surf: Uint8Array) => {
-    const T: number[] = []; for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0; r.u8(); const v = r.u8(); if (t === 1) T.push(x, hAt(x, z), z, v) }
-    for (let j = 0; j < CH; j += 9) for (let i = 0; i < CH; i += 9) if (surf[j * CH + i] === Surf.Forest) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435), x = x0 + i + hash(h) * 9, z = z0 + j + hash(h + 1) * 9; T.push(x, hAt(x, z), z, 128 + hash(h + 4) * 127) }
+    const T: number[] = []; for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0; r.u8(); const v = r.u8(); if (t === 1 && !kahl(x, z)) T.push(x, hAt(x, z), z, v) }
+    for (let j = 0; j < CH; j += 9) for (let i = 0; i < CH; i += 9) if (surf[j * CH + i] === Surf.Forest) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435), x = x0 + i + hash(h) * 9, z = z0 + j + hash(h + 1) * 9; if (!kahl(x, z)) T.push(x, hAt(x, z), z, 128 + hash(h + 4) * 127) }
     if (T.length) { out.trees = new Float32Array(T); tr.push(out.trees.buffer as ArrayBuffer) }
   }
   if (lod === 0 || lod === 3) {
     const full = lod === 0, cell = full ? GRID : 32, g = new Mesh(), wa = new Mesh(), mk = new Mesh(), rl = new Mesh(), surf = new Uint8Array(CH * CH).fill(Surf.Side), props: number[] = [], zeb: number[] = []
     for (let n = r.u16(); n > 0; n--) {
-      const l = r.u8(), nr = r.u8(), P: number[] = [], ho: number[] = [], R: Ring[] = []
+      const l0 = r.u8(), l = eis && l0 === Surf.Water ? Surf.Eis : l0, nr = r.u8(), P: number[] = [], ho: number[] = [], R: Ring[] = []
       for (let i = 0; i < nr; i++) { const q = r.ring(); R.push(q); if (i) ho.push(P.length / 2); q.x.forEach((x, k) => P.push(x, q.z[k])) }
       const t = earcut(P, ho), y = lift(l)
       for (let i = 0; i < t.length; i += 3) { const T = [P[t[i] * 2], P[t[i] * 2 + 1], P[t[i + 1] * 2], P[t[i + 1] * 2 + 1], P[t[i + 2] * 2], P[t[i + 2] * 2 + 1]]; raster(surf, T, l); drape(l === Surf.Water ? wa : g, T, x0, z0, y, l, cell) }
-      if (full && (l <= 1 || l === Surf.Water)) for (const q of R) for (let i = 0, k = q.x.length; i < k; i++) {
+      if (full && (l <= 1 || l === Surf.Water || l === Surf.Eis)) for (const q of R) for (let i = 0, k = q.x.length; i < k; i++) {
         const j = (i + 1) % k, ax = q.x[i], az = q.z[i], bx = q.x[j], bz = q.z[j], on = (a: number, b: number) => (a < .03 && b < .03) || (a > CH - .03 && b > CH - .03); if (on(ax, bx) || on(az, bz)) continue
-        const w = Math.hypot(bx - ax, bz - az); if (w < .02) continue; const st = Math.ceil(w / 6), nx = -(bz - az) / w, nz = (bx - ax) / w, lo = y - .02, hi = CURB, L2 = l === 7 ? Surf.Side : Surf.Slabs; let pv = -1
+        const w = Math.hypot(bx - ax, bz - az); if (w < .02) continue; const st = Math.ceil(w / 6), nx = -(bz - az) / w, nz = (bx - ax) / w, lo = y - .02, hi = CURB, L2 = l === 7 || l === 16 ? Surf.Side : Surf.Slabs; let pv = -1
         // Außenring gegen UZS (y nach Süden): Normale zeigt zur Fahrbahn
         for (let s = 0; s <= st; s++) { const f = s / st, X = ax + (bx - ax) * f, Z = az + (bz - az) * f, h = hAt(X + x0, Z + z0), v = g.vert(X, h + lo, Z, nx, .2, nz, f * w, 0, L2); g.vert(X, h + hi, Z, nx, .2, nz, f * w, .3, L2); g.vert(X - nx * .16, h + hi + .004, Z - nz * .16, 0, 1, 0, f * w, .5, L2); if (pv >= 0) for (const o of [0, 1]) g.i.push(pv + o, pv + o + 1, v + o, pv + o + 1, v + o + 1, v + o); pv = v }
       }
@@ -284,11 +292,11 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
     }
     for (let n = r.u16(); n > 0; n--) { const q = r.ring(); if (full) for (const o of [-.7175, .7175]) { ribbon(rl, q.x, q.z, o, .07, x0, z0, .024, 0, 1e9, [150, 150, 155], 1); ribbon(mk, q.x, q.z, o + .055, .045, x0, z0, .02, 0, 1e9, [18, 18, 18]) } }
     out.decks = []
-    for (let n = r.u16(); n > 0; n--) { const c = r.u8(), w = r.u8() / 10, k = r.u16(), p = new Float32Array(k * 3); for (let i = 0; i < k; i++) { p[i * 3] = r.px() + x0; p[i * 3 + 2] = r.px() + z0; p[i * 3 + 1] = r.u16() / 50 + 100 } if (Math.abs(p[0] + 975.6) < .5 && Math.abs(p[2] - 29.6) < .5) continue; /* Rampe vor dem Parlament: liefe mitten durch die Säulen */ out.decks.push({ c, w, p }); deck(g, p, w, c, x0, z0) }
+    for (let n = r.u16(); n > 0; n--) { const c = r.u8(), w = r.u8() / 10, k = r.u16(), p = new Float32Array(k * 3); for (let i = 0; i < k; i++) { p[i * 3] = r.px() + x0; p[i * 3 + 2] = r.px() + z0; p[i * 3 + 1] = r.u16() / HY + 100 } if (WIEN && Math.abs(p[0] + 975.6) < .5 && Math.abs(p[2] - 29.6) < .5) continue; /* Rampe vor dem Parlament: liefe mitten durch die Säulen */ out.decks.push({ c, w, p }); deck(g, p, w, c, x0, z0) }
     if (!full) { put('ground', g); put('water', wa); put('mark', mk); far(r, surf); out.ms = performance.now() - t0; return [out, tr] }
-    for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0, a = r.u8() / 256 * 6.28318, v = r.u8(), s = surf[Math.min(CH - 1, Math.max(0, Math.floor(z - z0))) * CH + Math.min(CH - 1, Math.max(0, Math.floor(x - x0)))]; if (s === Surf.Water && t !== 14) continue; props.push(t, x, hAt(x, z) + (t === 14 || s <= 1 ? 0 : CURB), z, a, v) }
+    for (let n = r.u16(); n > 0; n--) { const t = r.u8(), x = r.px() + x0, z = r.px() + z0, a = r.u8() / 256 * 6.28318, v = r.u8(), s = surf[Math.min(CH - 1, Math.max(0, Math.floor(z - z0))) * CH + Math.min(CH - 1, Math.max(0, Math.floor(x - x0)))]; if ((s === Surf.Water || s === Surf.Eis) && t !== 14 || t === 1 && kahl(x, z)) continue; props.push(t, x, hAt(x, z) + (t === 14 || s <= 1 ? 0 : CURB), z, a, v) }
     // Wald- und Weinbergstreuung
-    for (let j = 0; j < CH; j += 7) for (let i = 0; i < CH; i += 7) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435); const x = Math.min(CH - 1, i + hash(h) * 7), z = Math.min(CH - 1, j + hash(h + 1) * 7), s = surf[Math.floor(z) * CH + Math.floor(x)]; if (s === Surf.Forest && hash(h + 2) < .85) props.push(1, x + x0, hAt(x + x0, z + z0), z + z0, hash(h + 3) * 6.28, 128 + hash(h + 4) * 127) }
+    for (let j = 0; j < CH; j += 7) for (let i = 0; i < CH; i += 7) { const h = (cx * 73856093) ^ (cz * 19349663) ^ (i * 83492791) ^ (j * 2654435); const x = Math.min(CH - 1, i + hash(h) * 7), z = Math.min(CH - 1, j + hash(h + 1) * 7), s = surf[Math.floor(z) * CH + Math.floor(x)]; if (s === Surf.Forest && hash(h + 2) < .85 && !kahl(x + x0, z + z0)) props.push(1, x + x0, hAt(x + x0, z + z0), z + z0, hash(h + 3) * 6.28, 128 + hash(h + 4) * 127) }
     for (let j = 0; j < CH; j += 2.4) for (let i = 0; i < CH; i += 1.6) { if (surf[Math.floor(j) * CH + Math.floor(i)] === Surf.Vine) props.push(19, i + x0, hAt(i + x0, j + z0), j + z0, 0, 0) }
     put('ground', g); put('water', wa); put('mark', mk); put('rail', rl)
     out.surf = surf; out.props = new Float32Array(props); out.edges = new Float32Array(edges); out.shops = new Float32Array(shops); out.doors = new Float32Array(doors); tr.push(out.doors.buffer as ArrayBuffer); out.fac = new Float32Array(fac); tr.push(out.fac.buffer as ArrayBuffer); out.zebra = new Float32Array(zeb); tr.push(out.zebra.buffer as ArrayBuffer, surf.buffer, out.props.buffer as ArrayBuffer, out.edges.buffer as ArrayBuffer, out.shops.buffer as ArrayBuffer); for (const d of out.decks) tr.push(d.p.buffer as ArrayBuffer)
@@ -325,7 +333,7 @@ function deck(g: Mesh, p: Float32Array, w: number, c: number, x0: number, z0: nu
 }
 self.onmessage = async (e: MessageEvent) => {
   const m = e.data
-  if (m.t === 'init') { base = m.base; index = m.regions; return }
+  if (m.t === 'init') { base = m.base; ordner = m.ordner; fort = m.fort ?? []; frei = m.frei ?? []; eis = !!m.eis; index = m.regions; setFormat(m.format); return }
   const k = `${Math.floor((m.cx - CX0) / 8)}_${Math.floor((m.cz - CZ0) / 8)}`
   try { const dv = (await region(k)).get(m.cx + ',' + m.cz); if (!dv) throw new Error('kein Chunk ' + m.cx + ',' + m.cz); H = m.h; hx = m.cx * CH / GRID - HM; hz = m.cz * CH / GRID - HM; const [o, tr] = build(m.cx, m.cz, m.lod, new DataView(dv.buffer, dv.byteOffset, dv.byteLength)); (self as any).postMessage(o, tr) }
   catch (err) { (self as any).postMessage({ err: String(err), cx: m.cx, cz: m.cz, lod: m.lod }) }

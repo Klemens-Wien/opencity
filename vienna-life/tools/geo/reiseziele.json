@@ -1,0 +1,8 @@
+{
+ "riviera": {"name": "Monaco und Côte d’Azur", "lon0": 7.4265, "lat0": 43.7385, "bb": [7.18, 43.636, 7.462, 43.768], "off": 120, "hs": 0.02, "meer": 0, "ga": [[-16030, 7430, 360], [-16420, 7760, 330]], "stil": "riviera", "grund": 4},
+ "engadin": {"name": "St. Moritz und Engadin", "lon0": 9.8395, "lat0": 46.4975, "bb": [9.77, 46.455, 9.925, 46.565], "off": -1582, "hs": 0.025, "hy": 40, "ga": [[3070, -3720, 260]], "stil": "alpen", "grund": 4},
+ "zuerich": {"name": "Zürich", "lon0": 8.54, "lat0": 47.372, "bb": [8.478, 47.325, 8.602, 47.487], "off": -290, "hs": 0.01, "stil": "zuerich", "grund": 4},
+ "dubai": {"name": "Dubai", "lon0": 55.2744, "lat0": 25.1972, "bb": [55.105, 25.04, 55.4, 25.275], "off": 120, "hs": 0.01, "meer": 0, "stil": "dubai", "grund": 9},
+ "london": {"name": "London", "lon0": -0.1276, "lat0": 51.508, "bb": [-0.205, 51.478, 0.075, 51.535], "off": 110, "hs": 0.01, "stil": "london", "grund": 4},
+ "paris": {"name": "Paris", "lon0": 2.3212, "lat0": 48.8656, "bb": [2.262, 48.832, 2.46, 48.98], "off": 90, "hs": 0.01, "stil": "paris", "grund": 4}
+}

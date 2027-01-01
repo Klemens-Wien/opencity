@@ -1,6 +1,8 @@
 import sys,re,io,requests,concurrent.futures as cf,pyarrow.parquet as pq,pyarrow as pa,pyarrow.compute as pc,os
 R='2026-12-16.0';B='https://overturemaps-us-west-2.s3.amazonaws.com/'
-BB=(16.150,48.073,16.628,48.2905)
+ZIEL=sys.argv[3] if len(sys.argv)>3 else None      # Reiseziel aus reiseziele.json; ohne Angabe Wien
+import json
+BB=tuple(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'reiseziele.json')))[ZIEL]['bb']) if ZIEL else (16.150,48.073,16.628,48.2905)
 s=requests.Session();a=requests.adapters.HTTPAdapter(pool_maxsize=32,max_retries=4);s.mount('https://',a)
 class F(io.RawIOBase):
     def __init__(f,u,n):f.u,f.n,f.p=u,n,0
@@ -39,4 +41,4 @@ fs=[x for x in ls(f'release/{R}/theme={th}/type={ty}/') if x[1]>0]
 with cf.ThreadPoolExecutor(24) as ex:
     hs=[h for h in ex.map(hit,fs) if h[2]]
     ts=list(ex.map(lambda a:rd(*a),[(k,z,g) for k,z,gs in hs for g in gs]))
-t=pa.concat_tables(ts,promote_options='permissive');pq.write_table(t,f'{os.path.dirname(os.path.abspath(__file__))}/{ty}.parquet');print(ty,len(fs),len(ts),t.num_rows)
+t=pa.concat_tables(ts,promote_options='permissive');pq.write_table(t,f'{os.environ.get("GEO",os.path.dirname(os.path.abspath(__file__)))}/{ty}.parquet');print(ty,len(fs),len(ts),t.num_rows)

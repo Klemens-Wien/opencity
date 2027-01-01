@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { WELT, DAHEIM } from '../reise/ziel'
 import { U, NOISE } from '../render/materials'
 import { Precip } from './precip'
 import { WEATHER, coverAt, flora, temperature, weatherStep, type Cover, type WP, type Weather } from './weather'
@@ -50,8 +51,8 @@ export class Sky {
     const T = WEATHER[this.weather], c = this.cur, go = (k: keyof WP, r: number, to = T[k]) => { const d = to - c[k], m = dt * r; c[k] += Math.abs(d) < m ? d : Math.sign(d) * m }
     go('cloud', 1 / 55); go('dark', 1 / 60); go('wind', 1 / 28); go('bolt', 1 / 20); c.fog += (T.fog - c.fog) * (1 - Math.exp(-dt / 26)); const shut = sm(c.cloud, .82, .97); go('rain', 1 / 38, T.rain * shut); go('snow', 1 / 45, T.snow * shut)
     this.temp = temperature(this.day, this.hour, c)
-    // Sonnenstand für Wien, wahre Ortszeit ~ MESZ - 1 h
-    const lat = 48.2 * Math.PI / 180, dec = -23.44 * Math.PI / 180 * Math.cos(2 * Math.PI * (this.day + 10) / 365), mesz = this.day > 88 && this.day < 298 ? 13 : 12, H = (this.hour - mesz) * 15 * Math.PI / 180
+    // Sonnenstand nach Breite und Länge des Ortes, wahre Ortszeit ~ MESZ - 1 h
+    const lat = WELT.lat * Math.PI / 180, dec = -23.44 * Math.PI / 180 * Math.cos(2 * Math.PI * (this.day + 10) / 365), mesz = this.day > 88 && this.day < 298 ? 13 : 12, H = (this.hour - mesz - (DAHEIM ? 0 : WELT.zone - (mesz > 12 && WELT.zone ? 1 : 0) - (WELT.lon - 16.37) / 15)) * 15 * Math.PI / 180
     const sy = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H), az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)), q = Math.sqrt(1 - sy * sy)
     this.sunDir.set(-Math.sin(az) * q, sy, Math.cos(az) * q); weatherStep(this.cover, c, this.temp, Math.max(0, sy) * (1 - c.cloud * .8), dt)
     let i = 0; while (i < KEY.length - 2 && sy > KEY[i + 1][0]) i++

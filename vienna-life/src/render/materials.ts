@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { CSM } from 'three/examples/jsm/csm/CSM.js'
+import { WELT, DAHEIM, KARTEN } from '../reise/ziel'
 import { CH, CX0, CX1, CZ0, CZ1 } from '../world/format'
 /** Von allen Weltmaterialien geteilte Uniforms. */
 export const U = {
@@ -30,7 +31,9 @@ vec4 ssr(vec3 P,vec3 R,float blur){ if(uSSR<.5||R.y<-.2) return vec4(0.); float 
 /** Fügt die Spiegelung in das gerichtete Umgebungslicht ein; w = Weltposition, gate = Bedingung */
 const REFL = (w: string, gate: string) => `#include <lights_fragment_maps>\n#if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)\nif(${gate}){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); vec4 sr=ssr(${w},rW,material.roughness*7.); radiance=mix(radiance,sr.rgb,sr.a); }\n#endif`
 /** Schneeauflage auf nach oben gerichteten Flächen beliebiger Materialien */
-const SNOWCAP = `{ float sU=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz); float sK=smoothstep(.38,.74,sU)*smoothstep(.05,.55,uSnow); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),sK); roughnessFactor=mix(roughnessFactor,.82,sK); metalnessFactor*=1.-sK; float wK=uWet*(1.-sK)*smoothstep(-.1,.5,sU+.35); diffuseColor.rgb*=1.-.22*wK; roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.32),wK*.7); }\n#include <lights_physical_fragment>`
+/** Schnee im Hochgebirge etwas dunkler, sonst überstrahlt er in der Höhensonne */
+const SCHNEE = WELT.id === 'engadin' ? ['.34,.385,.46', '.32,.365,.44'] : ['.80,.84,.90', '.72,.76,.82']
+const SNOWCAP = `{ float sU=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz); float sK=smoothstep(.38,.74,sU)*smoothstep(.05,.55,uSnow); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${SCHNEE[0]}),sK); roughnessFactor=mix(roughnessFactor,.82,sK); metalnessFactor*=1.-sK; float wK=uWet*(1.-sK)*smoothstep(-.1,.5,sU+.35); diffuseColor.rgb*=1.-.22*wK; roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.32),wK*.7); }\n#include <lights_physical_fragment>`
 type Shader = THREE.WebGLProgramParametersWithUniforms
 let csm: CSM | null = null
 const all = new Set<THREE.Material>()
@@ -90,7 +93,7 @@ precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNig
       .replace('#include <map_fragment>', `${CUT}
 vec4 tx=texture(tA,vec3(vF,vD.x)); fN=texture(tN,vec3(vF,vD.x)); fNg=normalize(vWN); float fl=step(.985,abs(fNg.y));
 fT=fl>.5?vec3(1,0,0):normalize(vec3(-fNg.z,0.,fNg.x)); fB=cross(fT,fNg); fGlass=vD.x>33.5?0.:smoothstep(.35,.65,fN.b); fEm=vec3(0.);
-vec3 alb=mix(tx.rgb,tx.rgb*vCol,tx.a);
+vec3 alb=mix(tx.rgb,tx.rgb*vCol,tx.a);${WELT.id === 'riviera' || WELT.id === 'dubai' ? ' if(vD.x>13.5&&vD.x<19.5) alb=min(alb*1.75,vec3(.80,.77,.71)); if(vD.x>36.5) alb=min(alb*1.5,vec3(.62,.58,.52));' : ''}
 if(vD.x>33.5&&vD.z>2.5){ int dl=int(vD.x+.5)-34; vec3 dm=dl==0?vec3(.169,.029,.012):dl==1?vec3(.027,.021,.019):dl==2?vec3(.09,.243,.175):dl==3?vec3(.151,.157,.166):vec3(.184,.179,.16); vec3 rt=tx.rgb/dm; alb=vCol*.8*clamp(mix(vec3(dot(rt,vec3(.4,.4,.2))),rt,.35),.25,2.2); } float dirt=fbm(vWP.xz*.35+vWP.y*.22+vD.y); alb*=mix(1.,.80+.30*dirt,step(vD.x,33.5)*.8); if(vD.x>20.5&&vD.x<23.5) alb=max(alb,vec3(.035,.03,.028));
 vec3 V=normalize(vWP-cameraPosition); float dist=length(vWP-cameraPosition);
 if(fGlass>.02 && vD.x<33.5){
@@ -119,7 +122,9 @@ if(fGlass>.1){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),
   }, 'fac' + q, true)
 }
 /** Kachelgröße je Bodenlayer in Metern */
-const GS = [4, 3, 4, 5, 4, 4, 3, 8, 6, 4, 4, 4, 3, 4, 5]
+const GS = [4, 3, 4, 5, 4, 4, 3, 8, 6, 4, 4, 4, 3, 4, 5, 7, 6]
+/** Felsige Hänge in den Bergen, Sand und Wasserfarbe nach Ort */
+const BERG = WELT.id === 'engadin' || WELT.id === 'riviera', WASSER = WELT.id === 'riviera' ? ['.060,.235,.235', '.006,.040,.085', '.008,.050,.095'] : WELT.id === 'dubai' ? ['.085,.300,.290', '.010,.085,.115', '.012,.095,.120'] : WELT.id === 'engadin' ? ['.10,.13,.12', '.016,.045,.055', '.020,.050,.055'] : ['.105,.098,.058', '.020,.040,.036', '.030,.044,.032']
 export function groundMaterial(a: THREE.Texture, n: THREE.Texture) {
   return lit(new THREE.MeshStandardMaterial({ roughness: 1 }), s => {
     Object.assign(s.uniforms, U, { tA: { value: a }, tN: { value: n } })
@@ -128,11 +133,11 @@ attribute vec4 aD; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; vary
 vF=uv; vD=aD; vWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray; uniform sampler2DArray tA,tN; uniform float uNight,uWet,uRain,uTime,uPud,uSnow,uFrost,uDry; uniform vec4 uFlora,uWind; uniform vec3 uGlow; varying vec2 vF; flat varying vec4 vD; varying vec3 vWN; varying vec3 vWP; vec4 fN,tx; vec3 fNg; float pud,fr,sno; vec2 mN;${CLIP}${NOISE}${SSR}
-const float GS[15]=float[15](${GS.map(v => v.toFixed(1)).join(',')});`)
+const float GS[17]=float[17](${GS.map(v => v.toFixed(1)).join(',')});`)
       .replace('#include <map_fragment>', `${CUT}
-int ly=int(vD.x+.5); float gs=GS[ly],lt=ly==13?0.:ly==14?3.:vD.x; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition),flt=step(.8,fNg.y); mN=vec2(0.);
+int ly=int(vD.x+.5); float gs=GS[ly],lt=ly==13?0.:ly==14?3.:ly==15?6.:vD.x; vec2 g=vF/gs; fNg=normalize(vWN); float dist=length(vWP-cameraPosition),flt=step(.8,fNg.y); mN=vec2(0.);
 tx=texture(tA,vec3(g,lt)); fN=texture(tN,vec3(g,lt)); bool gras=ly==4||ly==5||ly==10; bool str=ly<=1||ly>=13;
-float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,vD.x)); vec4 n2=texture(tN,vec3(g2,vD.x)); tx=mix(tx,t2,.45); fN.zw=mix(fN.zw,n2.zw,.4);}
+float org=(ly==0||(ly>=4&&ly!=7))?1.:0.; if(org>.5){ vec2 g2=mat2(.8,.6,-.6,.8)*g*.37+.31; vec4 t2=texture(tA,vec3(g2,lt)); vec4 n2=texture(tN,vec3(g2,lt)); tx=mix(tx,t2,.45); fN.zw=mix(fN.zw,n2.zw,.4);}
 float m1=fbm(vF*.045),m2=fbm(vF*.31); vec3 alb=tx.rgb*(.62+.5*(m1+.5*m2));
 if(ly==0){ // Asphalt: Gesteinskörnung, Flickstellen mit Vergussnaht, Risse, Ölflecken
   float gl=dot(alb,vec3(.33)); alb=mix(alb,gl*vec3(.94,.98,1.06),.9)*.82; vec2 pc=vF*vec2(.105,.082)+.35*vn(vF*.05),pi=floor(pc),pf=fract(pc); float ph=h21(pi+3.),on=step(.80,ph); vec2 pe=min(pf-.12,.62+.25*h21(pi)-pf); float ed=min(pe.x,pe.y)*9.; float ins=on*smoothstep(.0,.03,ed); alb*=1.-.26*ins*(.6+.4*h21(pi+9.)); alb*=1.-.55*on*smoothstep(.07,.02,abs(ed));
@@ -146,14 +151,15 @@ else if(ly==14){ float gl=dot(alb,vec3(.33)); alb=vec3(gl)*vec3(1.10,1.08,1.03)*
 if(gras||ly==11||ly==8){ // Pflanzenflächen folgen der Jahreszeit
   float gl=dot(alb,vec3(.3,.55,.15)); vec3 dryc=gl*vec3(1.55,1.22,.62); alb=mix(alb,vec3(gl)*vec3(.86,1.12,.42),.4); alb=mix(alb,dryc,clamp(uDry*.72+smoothstep(.5,.8,fbm(vF*.021+4.))*.35,0.,.9)); alb*=1.+.22*uFlora.w; alb*=.8+.42*smoothstep(.25,.75,vn(vF*.9))*(.6+.8*vn(vF*4.1)); if(ly==8) alb=mix(alb,gl*vec3(1.3,.95,.6),uDry*.6);
   if(ly==4&&uFlora.w>.02){ float fl=step(.965,h21(floor(vF*7.)))*smoothstep(.55,.75,vn(vF*.12+5.)); alb=mix(alb,mix(vec3(.8,.62,.05),vec3(.85),step(.5,h21(floor(vF*7.)+4.))),fl*uFlora.w*(1.-smoothstep(9.,30.,dist))); } }
-if(vD.y>.5) alb=vec3(.12,.13,.135);
+${DAHEIM ? '' : `{ float fk=ly==15?1.:${BERG ? '(gras||ly==6)?smoothstep(.80,.66,fNg.y):0.' : '0.'}; if(fk>.01){ vec3 w3=vWP; float sch=fbm(vec2(w3.y*.55+fbm(w3.xz*.05)*7.,w3.x*.05+w3.z*.06)),kl=fbm(w3.xz*.22+w3.y*.3),ri=smoothstep(.06,.0,abs(vn(w3.xz*.16+vec2(w3.y*.35,0.))-.5)); vec3 fe=mix(vec3(.20,.185,.165),vec3(.40,.375,.335),sch*.65+kl*.35)*(.75+.45*vn(w3.xz*1.7+w3.y)); fe*=1.-.45*ri; alb=mix(alb,fe,fk); } }`}
+if(vD.y>.5) alb=vec3(.12,.13,.135);${WELT.id === 'engadin' ? ` if(ly==16){ float r1=abs(fbm(vWP.xz*.07+3.)-.5),r2=abs(vn(vWP.xz*.45+fbm(vWP.xz*.2)*3.)-.5); alb=mix(vec3(.10,.19,.23),vec3(.20,.32,.36),fbm(vWP.xz*.25)); alb=mix(alb,vec3(.62,.72,.76),smoothstep(.022,.0,r1)*.8+smoothstep(.03,.0,r2)*.35); tx.a=.10; }` : ''}
 if(uFlora.y>.02&&vD.y<.5&&flt>.5&&dist<130.){ // Herbstlaub sammelt sich in Flecken und am Rand
   vec2 lq=vF*(str?7.:8.5)+vn(vF*2.)*1.5,li=floor(lq),lf=fract(lq)-.5; float lh=h21(li); float a=lh*6.28; lf=mat2(cos(a),-sin(a),sin(a),cos(a))*(lf-.2*vec2(h21(li+1.)-.5,h21(li+2.)-.5)); float shp=1.-smoothstep(.2,.3,abs(lf.y)*1.9+lf.x*lf.x*1.4+.04*sin(lf.x*40.)); float am=(str?.16:ly==2?.2:ly==3?.42:.62)*uFlora.y; float cv=step(1.-am*smoothstep(.28,.68,fbm(vF*.16+7.))*1.5,h21(li+5.)); vec3 lc=mix(mix(vec3(.40,.19,.04),vec3(.52,.36,.06),h21(li+7.)),vec3(.30,.08,.03),step(.78,h21(li+8.))); float lk=shp*cv*(1.-smoothstep(40.,130.,dist)); alb=mix(alb,lc*(.7+.5*h21(li+3.)),lk); alb=mix(alb,vec3(.24,.14,.05),am*.35*smoothstep(35.,120.,dist)*smoothstep(.3,.65,fbm(vF*.16+7.))); }
 float low=fbm(vF*.17+3.)+.07*(1.-fN.a)*(1.-smoothstep(6.,30.,dist))+.10*vn(vF*.9); float hard=(org>.5&&ly!=0)?.0:1.; pud=uPud*smoothstep(.60-.20*uPud,.66-.15*uPud,low)*hard*flt*step(vD.y,.5); if(hard<.5) pud=uPud*.55*smoothstep(.62,.74,low)*flt*step(vD.y,.5);
-sno=0.; if(uSnow>.01&&vD.y<.5){ float nz=fbm(vF*.55)+.35*vn(vF*3.1)-.15; float need=str?.62:ly==2?.34:ly==3?.30:.02; float cv=smoothstep(need,need+.34,uSnow*(1.12+.25*nz)-.35*(1.-nz)*(str?.55:.25)); sno=cv*smoothstep(.35,.7,fNg.y); if(str) sno*=.86; }
+sno=0.; if(uSnow>.01&&vD.y<.5){ float nz=fbm(vF*.55)+.35*vn(vF*3.1)-.15; float need=str?.62:ly==2?.34:ly==3?.30:.02; float cv=smoothstep(need,need+.34,uSnow*(1.12+.25*nz)-.35*(1.-nz)*(str?.55:.25)); ${WELT.id === 'engadin' ? 'if(str) cv*=smoothstep(.42,.72,nz)*.8; else if(ly==2||ly==3) cv*=.35+.65*smoothstep(.30,.60,nz); if(ly==16) cv=smoothstep(.34,.60,fbm(vWP.xz*.018)+.18*fbm(vWP.xz*.3)); if(ly==13||ly==14) cv*=.25*smoothstep(.4,.7,nz);' : ''} sno=cv*smoothstep(${WELT.id === 'engadin' ? '.60,.80' : '.35,.7'},fNg.y${WELT.id === 'engadin' ? '+.16*(fbm(vWP.xz*.09)-.5)' : ''}); if(str) sno*=.86; }
 float wt=uWet*(1.-sno*.8); fr=mix(tx.a,mix(ly==0?.40:.36,.035,pud),wt*(hard<.5?.35:.93)); alb*=mix(1.,mix(.50,.36,pud),wt*(hard<.5?.4:1.)); diffuseColor.rgb=alb*mix(1.,fN.b,.72);
 if(uFrost>.02&&gras) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.57,.60),uFrost*.5*(1.-sno)*smoothstep(.3,.8,vn(vF*3.)));
-if(sno>.001){ float tr=str?1.:(ly==2||ly==3)?.45:0.; vec3 sc=mix(vec3(.80,.845,.91),vec3(.40,.385,.37),tr*(.35+.5*vn(vF*.7+3.))*(.6+.4*uWet)); sc*=.93+.1*vn(vF*5.); sc+=.5*step(.9965,h21(floor(vF*55.)))*(1.-smoothstep(3.,14.,dist))*(1.-tr); diffuseColor.rgb=mix(diffuseColor.rgb,sc,sno); fr=mix(fr,.86-.35*tr*uWet,sno); pud*=1.-sno; }
+if(sno>.001){ float tr=str?1.:(ly==2||ly==3)?.45:0.; vec3 sc=mix(vec3(${SCHNEE[0]}),vec3(.40,.385,.37),tr*(.35+.5*vn(vF*.7+3.))*(.6+.4*uWet)); sc*=.93+.1*vn(vF*5.); sc+=.5*step(.9965,h21(floor(vF*55.)))*(1.-smoothstep(3.,14.,dist))*(1.-tr); diffuseColor.rgb=mix(diffuseColor.rgb,sc,sno); fr=mix(fr,.86-.35*tr*uWet,sno); pud*=1.-sno; }
 if(ly==3&&fNg.y<.5&&vF.y<.3){ float al=smoothstep(.26,.02,vF.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.055,.028),al*.75); fr=mix(fr,.25,al*.6); }`)
       .replace('#include <normal_fragment_maps>', `
 { vec2 nn=(fN.xy*2.-1.)*(1.-pud)*(1.-.8*sno)*mix(1.25,.2,smoothstep(20.,160.,dist))+mN*(1.-pud)*(1.-sno); if(sno>.02&&dist<60.){ float e=.12; float a0=fbm(vF*1.4); nn+=vec2(a0-fbm(vF*1.4+vec2(e,0.)),a0-fbm(vF*1.4+vec2(0.,e)))*1.9*sno; }
@@ -169,12 +175,20 @@ vec3 t=abs(fNg.y)>.7?normalize(vec3(1.,-fNg.x/fNg.y,0.)):normalize(vec3(-fNg.z,0
 export function farMaterial(map: THREE.Texture) {
   return lit(new THREE.MeshStandardMaterial({ roughness: .95, map }), s => {
     Object.assign(s.uniforms, U)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tMask; uniform float uNight,uTime,uSnow,uDry; uniform vec4 uFlora; uniform vec3 uGlow; varying vec3 vWP;${NOISE}\nfloat wat;`)
-      .replace('#include <map_fragment>', `if(texture2D(tMask,vMapUv).r>.5) discard;\n#include <map_fragment>\nwat=smoothstep(1.35,1.6,diffuseColor.b/max(.001,diffuseColor.r)); diffuseColor.rgb*=.75+.5*fbm(vWP.xz*.06); { float gr=smoothstep(1.02,1.25,diffuseColor.g/max(.001,diffuseColor.r)); float gl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,gl*vec3(.92,1.08,.60),gr*.6); diffuseColor.rgb=mix(diffuseColor.rgb,gl*mix(vec3(1.35,1.02,.62),vec3(1.7,.95,.35),uFlora.y),gr*max(uDry*.6,uFlora.y*.7)); diffuseColor.rgb*=.78; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),uSnow*(1.-wat)*(.55+.3*gr)); } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.045,.038),wat);`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vWN;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWN; uniform sampler2D tMask; uniform float uNight,uTime,uSnow,uDry; uniform vec4 uFlora; uniform vec3 uGlow; varying vec3 vWP;${NOISE}\nfloat wat;`)
+      .replace('#include <map_fragment>', `if(texture2D(tMask,vMapUv).r>.5) discard;\n#include <map_fragment>\nwat=smoothstep(1.35,1.6,diffuseColor.b/max(.001,diffuseColor.r)); diffuseColor.rgb*=.75+.5*fbm(vWP.xz*.06); { float gr=smoothstep(1.02,1.25,diffuseColor.g/max(.001,diffuseColor.r)); float gl=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,gl*vec3(.92,1.08,.60),gr*.6); diffuseColor.rgb=mix(diffuseColor.rgb,gl*mix(vec3(1.35,1.02,.62),vec3(1.7,.95,.35),uFlora.y),gr*max(uDry*.6,uFlora.y*.7)); diffuseColor.rgb*=.78; ${BERG ? 'float ny=normalize(vWN).y,fk=smoothstep(.80,.64,ny+.1*(vn(vWP.xz*.02)-.5))*(1.-wat); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.17,.155,.14),vec3(.36,.335,.30),fbm(vec2(vWP.y*.09,vWP.x*.01+vWP.z*.012))),fk);' : 'float fk=0.;'} ${WELT.id === 'engadin' ? 'float wd=smoothstep(.088,.062,gl); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.020,.032,.020),wd);' : ''} diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${SCHNEE[1]}),uSnow*(1.-wat)*(1.-fk*.8)*(${WELT.id === 'engadin' ? 'mix(.97,.10+.12*fbm(vWP.xz*.03),wd)' : '.55+.3*gr'})); } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${DAHEIM ? '.03,.045,.038' : WELT.id === 'engadin' ? '.56,.64,.69' : WASSER[1]}),wat);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.95,.12,wat);')
       .replace('#include <emissivemap_fragment>', `{ float r=smoothstep(.62,.12,abs(diffuseColor.r-diffuseColor.b)/max(.02,diffuseColor.r))*smoothstep(1.2,1.,diffuseColor.g/max(.02,diffuseColor.r)); totalEmissiveRadiance+=uGlow*uNight*(.25+.75*r)*(.004+.05*dot(diffuseColor.rgb,vec3(.33)))*(1.-wat); }`)
   }, 'far')
+}
+/** Gelände bis zum Horizont: Farbe aus Höhe, Hangneigung und Schnee */
+export function fernMaterial() {
+  const off = KARTEN[WELT.id]?.off ?? 0
+  return lit(new THREE.MeshStandardMaterial({ roughness: .97 }), s => {
+    Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vWN;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWN=normal; vWP=(modelMatrix*vec4(transformed,1.)).xyz;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP,vWN; uniform float uSnow;${NOISE}`).replace('#include <map_fragment>', `float hm=vWP.y-(${off.toFixed(1)}),ny=normalize(vWN).y,f1=fbm(vWP.xz*.0011),f2=fbm(vWP.xz*.006); float wald=smoothstep(.44,.56,f2+.25*f1)*(1.-smoothstep(1900.,2200.,hm+300.*(f1-.5))); vec3 c=mix(vec3(.105,.125,.045),vec3(.17,.155,.075),f1); c=mix(c,vec3(.030,.050,.022),wald); float fe=smoothstep(.90,.74,ny+.10*(f2-.5))+smoothstep(2100.,2600.,hm+500.*(f2-.5))*.7; c=mix(c,mix(vec3(.16,.15,.135),vec3(.34,.32,.29),f2),clamp(fe,0.,1.)); float sn=max(uSnow*smoothstep(${WELT.id === 'engadin' ? '900.,1400.' : '300.,900.'},hm),smoothstep(1900.,2450.,hm+500.*(f2-.5)))*smoothstep(.62,.84,ny+.18*(f2-.5)); c=mix(c,vec3(${SCHNEE[1]}),sn*(1.-wald*.86)); diffuseColor.rgb=c;`)
+  }, 'fern')
 }
 const [WX, WZ, WW, WH] = [CX0 * CH, CZ0 * CH, (CX1 - CX0) * CH, (CZ1 - CZ0) * CH]
 export function waterMaterial() {
@@ -187,7 +201,7 @@ uniform float uTime,uRain,uNight,uSnow; uniform vec4 uWind; uniform sampler2D tF
 float wH(vec2 p,vec2 w,float k){ vec2 q=vec2(dot(p,w),dot(p,vec2(-w.y,w.x))*.45); float h=(vn(q*.55)+.55*vn(q*1.25+4.)+.3*vn(q*2.7+9.))*k; return h; }
 vec2 grad(vec2 p,vec2 w,float k,float e){ float a=wH(p,w,k); return vec2(wH(p+vec2(e,0.),w,k)-a,wH(p+vec2(0.,e),w,k)-a)/e; }`)
       .replace('#include <map_fragment>', `vec3 fl=texture2D(tFlow,(vWP.xz-vec2(${WX}.,${WZ}.))/vec2(${WW}.,${WH}.)).rgb; vec2 fv=(fl.rg*255.-128.)/127.; float spd=length(fv); wd=fl.b*60.; float dist=length(vWP-cameraPosition);
-float dp=1.-exp(-wd*.16); vec3 shal=vec3(.105,.098,.058),deep=mix(vec3(.020,.040,.036),vec3(.030,.044,.032),smoothstep(.1,.5,spd)); float sed=fbm(vWP.xz*.018-fv*uTime*.05)*.6+.7; diffuseColor.rgb=mix(shal,deep*sed,dp);
+float dp=1.-exp(-wd*.16); vec3 shal=vec3(${WASSER[0]}),deep=mix(vec3(${WASSER[1]}),vec3(${WASSER[2]}),smoothstep(.1,.5,spd)); float sed=fbm(vWP.xz*.018-fv*uTime*.05)*.6+.7; diffuseColor.rgb=mix(shal,deep*sed,dp);
 // Schaumstreifen in der Strömung und ein schmaler Saum am Ufer
 vec2 fd=spd>.02?fv/spd:vec2(1.,0.); vec2 q=vec2(dot(vWP.xz,fd)-uTime*spd*1.5,dot(vWP.xz,vec2(-fd.y,fd.x))); float st=vn(q*vec2(.11,.7))*vn(q*vec2(1.7,3.9)+7.)*(.6+.6*vn(q*vec2(6.,9.))); foam=smoothstep(.62,.86,st)*.14*smoothstep(.2,.7,spd)*(1.-smoothstep(30.,110.,dist)); foam+=smoothstep(3.2,.0,wd+1.6*vn(vWP.xz*1.7+uTime*.35))*.30*(.25+uWind.z+spd*.5); foam=min(foam,.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.58,.55),foam);`)
       .replace('#include <normal_fragment_maps>', `{ vec2 w=normalize(uWind.xy+1e-3); float amp=.10+.34*uWind.z; float far=1./(1.+dist*.0075); vec2 n=vec2(0.);

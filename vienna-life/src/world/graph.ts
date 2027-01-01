@@ -1,3 +1,4 @@
+import { WELT } from '../reise/ziel'
 import { bin } from '../core/assets'
 export interface Edge { a: number; b: number; c: number; one: boolean; w: number; name: string; p: number[]; h?: number[]; len: number; cum: number[]; /** Flugbetriebsfläche: keine Passanten, kein Straßenverkehr */ air?: boolean }
 export const C = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, residential: 5, living: 6, unclassified: 7, service: 8, tram: 9, ped: 10 }
@@ -5,7 +6,7 @@ export const LIMIT = [130, 80, 50, 50, 50, 30, 20, 50, 15, 45, 0]
 /** Straßennetz mit räumlichem Index, Ampelphasen und Routenplanung. */
 export class Graph {
   nodes: number[][] = []; edges: Edge[] = []; adj: number[][] = []; signals = new Set<number>(); private cell = new Map<number, number[]>(); private axis = new Map<number, number>()
-  async load() { this.set(JSON.parse(new TextDecoder().decode(await bin('world/roads.bin')))) }
+  async load() { this.set(JSON.parse(new TextDecoder().decode(await bin(WELT.ordner + '/roads.bin')))) }
   set(d: any) {
     this.nodes = d.nodes; this.signals = new Set(d.signals); this.adj = this.nodes.map(() => [])
     this.edges = d.edges.map((e: any[], i: number) => { const p = e[6] as number[], cum = [0]; for (let k = 2; k < p.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1])); this.adj[e[0]].push(i); if (e[1] !== e[0]) this.adj[e[1]].push(i); return { a: e[0], b: e[1], c: e[2], one: !!e[3], w: e[4], name: d.names[e[5]] ?? '', p, h: e[7], len: cum[cum.length - 1], cum } })

@@ -1,6 +1,6 @@
 """Schritt 1: Gebäude klassifizieren, Höhen schätzen, Feuermauern erkennen, Dachstühle bauen."""
 from common import *
-import json, pickle, subprocess, hashlib, multiprocessing as mp, sys, re
+import ziele, json, pickle, subprocess, hashlib, multiprocessing as mp, sys, re
 from collections import defaultdict
 from shapely import STRtree
 B = load('building'); PT = load('building_part')
@@ -10,7 +10,7 @@ pidx = defaultdict(list)
 for p in PT: pidx[p['building_id']].append(p)
 nm = lambda b: ((b['names'] or {}).get('primary') or '')
 # Eigene Landmarken: Bauteile kommen als Rohdaten in landmarks.json
-LM = {'Stephansdom':'steph','Wiener Staatsoper':'oper','Karlskirche':'karl','Hofburg':'hofburg','Rathaus':'rathaus','Parlament':'parlament','Burgtheater':'burg','Votivkirche':'votiv','Oberes Belvedere':'belvo','Unteres Belvedere':'belvu','Secession':'secession','Kunsthistorisches Museum':'khm','Naturhistorisches Museum':'nhm','Peterskirche':'peter','Donauturm':'donauturm','DC Tower 1':'dc','Millennium Tower':'millennium','Gloriette':'gloriette','Schloss Schönbrunn':'schoenbrunn','Haas-Haus':'haas'}
+LM = {} if ZIEL else {'Stephansdom':'steph','Wiener Staatsoper':'oper','Karlskirche':'karl','Hofburg':'hofburg','Rathaus':'rathaus','Parlament':'parlament','Burgtheater':'burg','Votivkirche':'votiv','Oberes Belvedere':'belvo','Unteres Belvedere':'belvu','Secession':'secession','Kunsthistorisches Museum':'khm','Naturhistorisches Museum':'nhm','Peterskirche':'peter','Donauturm':'donauturm','DC Tower 1':'dc','Millennium Tower':'millennium','Gloriette':'gloriette','Schloss Schönbrunn':'schoenbrunn','Haas-Haus':'haas'}
 hsh = lambda s: int(hashlib.md5(s.encode()).hexdigest()[:8], 16)
 fl = lambda v, d=None: d if v is None else float(v)
 out = []; lms = []
@@ -52,7 +52,7 @@ big = (A > 120) & np.array([o['cls'] not in SMALL for o in out])
 kn = np.where(big & ~np.isnan(F))[0]; tree = cKDTree(C[kn])
 d, ii = tree.query(C, k=6); w = 1/(d+15); nb = (F[kn][ii]*w).sum(1)/w.sum(1)
 dens = np.array([len(x) for x in cKDTree(C[big]).query_ball_point(C, 90)])
-inner = np.array([(-2900 < x < 2300 and -2700 < z < 2500 and not (x>1200 and z<-900)) for x,z in C])
+inner = np.zeros(len(C),bool) if ZIEL else np.array([(-2900 < x < 2300 and -2700 < z < 2500 and not (x>1200 and z<-900)) for x,z in C])
 def stil(o, f, a, u, core):
     """Fassadenstil aus amtlicher Bauzeit und Haustyp; None, wenn beides fehlt"""
     j, t = o.get('jahr'), o.get('typ') or ''; W = t[:2]
@@ -109,9 +109,11 @@ for i,o in enumerate(out):
     amt = None if c in SMALL and a < 90 or s == 'glass' and f >= 13 or c in ('church','chapel','cathedral','greenhouse') else stil(o, f, a, u, core)
     if amt: s = amt
     if f == 1 and a > 900 and s not in ('stone',): s='indus' if u<.6 else 'office'
-    air = C[i][0] > 11500 and C[i][1] > 8200                       # Flughafen: Glas für Terminals und Piers, hohe Hangars
+    if ZIEL and s not in ('stone','green','shed'): s = ziele.stil(W['stil'], o, f, a, u, C[i], h)
+    air = not ZIEL and C[i][0] > 11500 and C[i][1] > 8200                       # Flughafen: Glas für Terminals und Piers, hohe Hangars
     if air and (c == 'transportation' or re.search('Terminal|Pier|Office Park|General Aviation', o['name'])): s = 'glass'
     if air and (c == 'hangar' or 'hangar' in o['name'].lower()) and not h: s = 'indus'; h = 19 if a > 3500 else 11
+    if ZIEL and (c in('hangar','transportation') and a>600 or re.search('Terminal|Hangar',o['name'])): s = 'indus' if c=='hangar' or 'angar' in o['name'] else 'glass'
     old = s in ('rich','plain','baroque','bieder','jugend','stone')
     est = 4.7+4.0*(f-1)+.5 if old else {'glass':3.7*f+1,'office':3.6*f+.8,'indus':max(5.5,4.2*f),'shed':2.8,'green':4}.get(s, 3.05*f+.6)
     hh = h if (h and (o['part'] or not o['f'])) else est
@@ -120,6 +122,7 @@ for i,o in enumerate(out):
     if s == 'stone' and h is None and not o['part']: hh = 14
     if old and not o['part'] and s!='stone': hh = est
     if ha and not (o['part'] and fl(o['h'])): hh = ha
+    if ZIEL: ziele.farbe(W['stil'], o, s, f, a, r)
     if not o.get('rc') and o.get('luft'): o['rc'] = o['luft']
     o.update(s=STY[s], F=f, H=max(2.4, min(hh, 260)), old=old, seed=int(r.integers(256)))
 # Feuermauern
@@ -169,6 +172,7 @@ FLAT={9,8,11,15}
 lines=[];idx=[]
 for i,o in enumerate(out):
     rs=o['rs']; o['roof']=None
+    if ZIEL and rs is None and not o['part']: rs = o['rs'] = ziele.dachform(W['stil'], o)
     want = rs in ('gabled','hipped','mansard','half_hipped','gambrel','saltbox',*SPITZ) or (rs is None and not o['part'] and (o['old'] or o['s'] in (6,10,5) or (o['s']==12 and o['g'].area<60 and o['seed']<128)) and o['F']<=8)
     if o['s']==5 and rs is None and o['seed']<90: want=False
     if not want or len(o['g'].exterior.coords)>90: continue
