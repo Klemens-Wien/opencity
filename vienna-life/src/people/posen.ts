@@ -61,11 +61,28 @@ export const HALT: Record<string, Haltung> = {
   lehneL(W) { const l = at(W, 7); arm(W, false, V(l.x + .38, l.y - .1, l.z - .17), V(.2, -.5, -1)); rot(W, 5, 5, 5, Z, -.08) },
   lehneR(W) { const s = at(W, 16); arm(W, true, V(s.x - .38, s.y - .1, s.z - .17), V(-.2, -.5, -1)); rot(W, 5, 5, 5, Z, .08) },
   anL(W) { rot(W, 2, 23, 2, Z, -.07); rot(W, 5, 5, 5, Z, -.2) }, anR(W) { rot(W, 2, 23, 2, Z, .07); rot(W, 5, 5, 5, Z, .2) },
+  /** Hält der anderen Person die Hand zum Handkuss hin */
+  reicht(W, h, t) { const k = h / 1.75; arm(W, true, V(-.04, 1.2 * k + Math.sin(t * 2) * .004, .43), V(-1, -.6, 0)); arm(W, false, V(.19, at(W, 0).y - .03, .05), V(.6, 0, -1)) },
+  /** Hebt beide Hände vor den Mund: überrascht */
+  staunt(W) { const k = at(W, 5); arm(W, false, V(.1, k.y - .1, k.z + .12), V(.45, -1, .15)); arm(W, true, V(-.1, k.y - .1, k.z + .12), V(-.45, -1, .15)) },
+  /** Hält sich die Augen zu */
+  blind(W) { const k = at(W, 5); arm(W, false, V(.105, k.y - .01, k.z + .14), V(.5, -1, .15)); arm(W, true, V(-.105, k.y - .01, k.z + .14), V(-.5, -1, .15)) },
+  /** Hält ein Paket vor dem Bauch hin */
+  gibt(W, h) { const k = h / 1.75; arm(W, false, V(.11, 1.06 * k, .36), V(1, -.8, -.3)); arm(W, true, V(-.11, 1.06 * k, .36), V(-1, -.8, -.3)); rot(W, 5, 5, 5, X, .1) },
   /** Hebt das Glas */
   prost(W, h, t) { const k = h / 1.75, s = at(W, 16); arm(W, true, V(-.1, s.y - .02 + Math.sin(t * 2) * .01, s.z + .4 * k), V(-1, -.7, 0)) },
   /** Winkt mit erhobener Hand; t in Sekunden */
   winkt(W, h, t) { const s = at(W, 16); arm(W, true, V(s.x - .22 + Math.sin(t * 9) * .09, h * 1.03, .16), V(-1, -.5, 0)) },
   lenkt(W, _h, t) { const s = at(W, 16), l = at(W, 7), d = Math.max(-.09, Math.min(.09, t * .12)); arm(W, false, V(.16, l.y - .24 - d, l.z + .43), V(.8, -1, 0)); arm(W, true, V(-.16, s.y - .24 + d, s.z + .43), V(-.8, -1, 0)) }
+}
+/** Stellgrößen einer zärtlichen Haltung; die Szene regelt sie laufend nach, bis sich die Lippen wirklich treffen */
+export interface Zartheit { /** Nach vorne beugen */ bug: number; /** Kopf nicken, neigen, drehen */ nick: number; neig: number; dreh: number; /** Auf die Zehenspitzen, in Metern */ zeh: number; /** In die Knie, in Metern */ tief: number; /** Schulterhöhe und Abstand der anderen Person */ schulter: number; weit: number; /** Ziel der rechten Hand in eigenen Koordinaten */ hand: THREE.Vector3 | null; /** Arme heben, 0..1 */ arm: number; arme: 'taille' | 'nacken' | 'offen' }
+export const zart = (arme: Zartheit['arme']): Zartheit => ({ bug: .08, nick: .05, neig: 0, dreh: 0, zeh: 0, tief: 0, schulter: 1.4, weit: .4, hand: null, arm: 1, arme })
+/** Nah beieinander stehen und sich küssen: Arme um die Taille oder um den Nacken */
+export const kuss = (P: Zartheit): Haltung => (W, h, t) => {
+  const a = Math.sin(t * 1.4) * .008, L = at(W, 26), R = at(W, 30); shift(W, V(0, P.zeh - P.tief, 0)); leg(W, false, V(L.x, L.y + P.zeh * .9, L.z + .02), V(.12, 0, 1)); leg(W, true, V(R.x, R.y + P.zeh * .9, R.z - .03), V(-.12, 0, 1)); if (P.zeh > .005) for (const r of [false, true]) foot(W, r, V(0, -.62 - P.zeh * 5, .78 - P.zeh * 4)); else { foot(W, false, FOOT); foot(W, true, FOOT) }
+  rot(W, 1, 23, 1, X, P.bug * .55 + a); rot(W, 3, 23, 3, X, P.bug * .45); rot(W, 4, 5, 4, X, P.nick * .4); rot(W, 5, 5, 5, X, P.nick * .6); rot(W, 5, 5, 5, Y, P.dreh); rot(W, 5, 5, 5, Z, P.neig); const k = h / 1.75, w = Math.min(.48, P.weit), l0 = at(W, 9), r0 = at(W, 18), zu = (r: boolean, to: THREE.Vector3, hint: THREE.Vector3) => arm(W, r, (r ? r0 : l0).clone().lerp(to, P.arm), hint)
+  if (P.arme === 'taille') { zu(false, V(.02, 1.13 * k, w + .07), V(1, -.35, .1)); zu(true, V(-.03, 1.05 * k, w + .07), V(-1, -.35, .1)) } else if (P.arme === 'nacken') { zu(false, V(.12, P.schulter + .15, w - .06), V(1, -.5, 0)); zu(true, V(-.12, P.schulter + .14, w - .07), V(-1, -.5, 0)) } else if (P.hand) { zu(true, P.hand, V(-1, -.5, 0)); arm(W, false, V(.19, at(W, 0).y - .03, -.06), V(.6, 0, -1)) }
 }
 /** Zielhaltung als Überlagerung: Hände an die Ausrüstung, Oberkörper leicht eingedreht. pitch > 0 zeigt nach oben. Liefert die Lage der rechten Hand. */
 export function aimPose(W: Ws, kind: 1 | 2, pitch: number, low: number) {

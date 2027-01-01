@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import * as S from '../src/game/state'
 import * as M from '../src/game/liebe'
 import { HARMONIE, MELODIE, TAKTE, quote, schritte, urteil } from '../src/game/walzer'
+import { byId } from '../src/vehicles/data'
 import { AVATARS } from '../src/people/people'
 const neu = (sucht: M.Liebe['sucht'] = 'f') => { const s = S.newState('Test Person'); s.bank = 1e8; M.liebe(s).sucht = sucht; return s }
 test('Alle Personen sind erwachsen, eindeutig und haben ein vorhandenes Aussehen', () => { expect(new Set(M.PERSONEN.map(p => p.id)).size).toBe(M.PERSONEN.length); expect(new Set(M.PERSONEN.map(p => p.av)).size).toBe(M.PERSONEN.length); for (const p of M.PERSONEN) { expect(p.alter, p.n).toBeGreaterThanOrEqual(25); expect(AVATARS, p.n).toContain(p.av); expect(p.av).not.toMatch(/Child/); expect(p.mag).not.toContain(p.nicht); for (const o of p.ort) expect(M.treff(o), o).toBeTruthy(); expect(M.GESCHENKE.some(g => g.id === p.gesch)).toBe(true) } })
@@ -21,4 +22,22 @@ test('Einladung nach Hause: schon beim ersten Treffen, ein Nein kostet nichts', 
 })
 test('Abend daheim: jeder Raum, jeder Film und jedes Gericht ist vollständig', () => {
   for (const p of M.PERSONEN) { for (const r of Object.keys(M.RAUM)) expect(M.raumWert(p, r)).toBeGreaterThan(0); for (let i = 0; i < M.FILME.length; i++) expect(M.filmWert(p, i)).toBeGreaterThanOrEqual(0); const F = M.tiefe(2); expect(new Set(F.map(f => f.t)).size).toBe(2); for (const f of [...F, M.begruessung({ dates: 0 } as M.Bez)]) for (const o of f.O) expect(Number.isFinite(M.wirkung(p, o))).toBe(true) } for (const g of M.GERICHTE) expect(g.schritte.length).toBeGreaterThan(1)
+})
+
+test('Nähe: hängt an Zuneigung und Stimmung, nie an Geschenken; ein Nein kostet nichts', () => {
+  const s = neu(), b = M.herz(s, 'mei', () => 0)!; b.sym = 20; for (const k of M.ZART) expect(M.magNaehe(b, k.id), k.id).toBe(k.ab <= 20); expect(b.sym).toBe(20)
+  expect(M.magNaehe(b, 'mund', 14)).toBe(true); expect(M.magNaehe(b, 'arm', -12)).toBe(false); s.home = 'graben'; for (let i = 0; i < 4; i++) { s.day++; M.autoSchenken(s, b, 'linders', 1) } expect(b.sym).toBeGreaterThan(36); expect(M.magNaehe(b, 'mund')).toBe(false)
+  b.sym = 60; b.gp = 0; expect(M.naehe(s, b, 'mund')).toEqual({ plus: 7, erster: true }); expect(M.naehe(s, b, 'mund')).toEqual({ plus: 0, erster: false }); s.day++; expect(M.naehe(s, b, 'mund').plus).toBe(3); expect(b.kuss).toBe(s.day - 1)
+  for (const k of M.ZART) { expect(k.ja.length).toBeGreaterThan(0); if (k.ab) expect(k.nein.length).toBeGreaterThan(5) }
+})
+test('Große Geschenke: Auto, Haus, Luxus und Kleid, erst privat, als Paar gemeinsam', () => {
+  const s = neu(), b = M.herz(s, 'mei', () => 0)!; s.home = s.own[0] ?? (s.own.push('graben'), 'graben'); const g0 = S.money(s), n0 = S.belegt(s)
+  expect(M.autoSchenken(s, b, 'linders', 0xff0000)).toBeTypeOf('number'); expect(S.money(s)).toBe(g0 - 46900); expect(s.cars.some(c => c.fuer)).toBe(false)
+  expect(M.heimSchenken(s, b, 'ph_loft')).toBeTypeOf('number'); expect(s.own).not.toContain('ph_loft'); expect(M.heimSchenken(s, b, 'ph_loft')).toBeTypeOf('string')
+  M.zusammen(s, b); const c = s.cars.find(c => c.fuer === b.id)!; expect(c.id).toBe('linders'); expect(c.color).toBe(0xff0000); expect(S.belegt(s)).toBe(n0); expect(S.sellCar(s, c.uid)).toBe(0); expect(s.own).toContain('ph_loft'); expect(S.sellProp(s, 'ph_loft')).toBeTypeOf('string')
+  M.gemeinsam(s, b); expect(s.cars.filter(c => c.fuer).length).toBe(1)
+  const e = S.buyCar(s, byId('isarx'), 1); if (typeof e === 'string') throw new Error(e); expect(M.autoSchenken(s, b, 'isarx', 1, e.uid)).toBeTypeOf('number'); expect(e.fuer).toBe(b.id); expect(M.autoSchenken(s, b, 'isarx', 1, e.uid)).toBeTypeOf('string')
+  for (const L of M.LUXUS) { expect(M.luxusSchenken(s, b, L.id)).toBeTypeOf('number'); expect(M.luxusSchenken(s, b, L.id)).toBeTypeOf('string') } expect(new Set(M.LUXUS.map(l => l.th)).size).toBe(Object.keys(M.THEMA).length)
+  expect(M.kleidSchenken(s, b, 2)).toBeTypeOf('number'); expect(b.kleid).toBe(2); s.home = 'ph_loft'; JSON.parse(JSON.stringify(s))
+  M.trennen(s, b); expect(s.cars.some(c => c.fuer)).toBe(false); expect(s.own).not.toContain('ph_loft'); expect(s.own).toContain(s.home); s.bank = 0; s.cash = 0; expect(M.kleidSchenken(s, b, 1)).toBeTypeOf('string'); expect(M.luxusSchenken(s, M.herz(s, 'hanna', () => 0)!, 'boot')).toBeTypeOf('string')
 })
