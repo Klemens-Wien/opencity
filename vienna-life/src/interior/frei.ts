@@ -4,15 +4,14 @@ import { balu, counter, lounger, monitor, pool, poolMat, siteDef, type SiteDef }
 import { PI, baum, becken, buchs, em, fahne, farbe, hecken, rng, schrift, stoff, Strahlen, zypresse } from './teile'
 import { lit, std, U } from '../render/materials'
 import { CRAFT } from '../air/data'
+import { rotorsalon } from './rotorsalon'
+import { leuchten, teil } from './licht'
+export { leuchten, teil }
 import { ownLivery, staticCraft } from '../air/model'
 /** Freistehende Orte: gläserne Autohäuser, Hubschrauberplätze, Baustellen und das Skyline Resort */
 const ASPH: Mat = { l: 8, c: 0x4a4c50, r: .85, s: 4 }, PLATTE: Mat = { l: 8, c: 0xb9b6ae, r: .75, s: 2.4 }, LACKW = farbe(0xeef0f2, .25), DKL = farbe(0x15171b, .3)
-/** Leuchtlinien, die nachts aufdrehen; viele Quader in einem Zeichenaufruf */
-export function leuchten(s: Site, B: [number, number, number, number, number, number, number?][], c: number, tag = .5, nacht = 2.6) { const m = lit(new THREE.MeshStandardMaterial({ color: 0x222222, emissive: c, roughness: .5 }), undefined, 'leuchtlinie'); m.onBeforeRender = () => { m.emissiveIntensity = tag + (nacht - tag) * U.uNight.value }; const I = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, B.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); B.forEach((b, i) => I.setMatrixAt(i, M.compose(new THREE.Vector3(b[0], b[1], b[2]), Q.setFromAxisAngle(Y, b[6] ?? 0), new THREE.Vector3(b[3], b[4], b[5])))); I.frustumCulled = false; s.extras.push(I); return I }
-/** Bewegliches Bauteil mit eigenem Ursprung */
-export function teil(s: Site, x: number, y: number, z: number, f: (t: Site) => void, in_?: THREE.Object3D) { const t = new Site('teil', 0, 0, 0, 0); t.amb = .95; f(t); t.finish(); const G = t.group; G.position.set(x, y, z); G.rotation.set(0, 0, 0); if (in_) in_.add(G); else s.extras.push(G); return G }
 /** Glaswand in Feldern mit schlanken Pfosten; frei = Öffnung [von, bis] entlang der Wand */
-function glaswand(s: Site, x0: number, z0: number, x1: number, z1: number, h: number, feld: number, m: MK | Mat, frei?: [number, number], y = 0) {
+export function glaswand(s: Site, x0: number, z0: number, x1: number, z1: number, h: number, feld: number, m: MK | Mat, frei?: [number, number], y = 0) {
   const ax = Math.abs(x1 - x0) > Math.abs(z1 - z0), a = ax ? x0 : z0, b = ax ? x1 : z1, c = ax ? z0 : x0, n = Math.round((b - a) / feld), w = (b - a) / n; for (let i = 0; i <= n; i++) { const p = a + i * w; if (!frei || p <= frei[0] + .01 || p >= frei[1] - .01) ax ? s.box(m, p, y, c, .07, h, .16) : s.box(m, c, y, p, .16, h, .07) } for (let i = 0; i < n; i++) { const p = a + (i + .5) * w; if (frei && p > frei[0] && p < frei[1]) { ax ? s.glass(p, y + 3, c, w - .08, h - 3, .04).box(m, p, y + 2.95, c, w, .1, .2) : 0; continue } ax ? s.glass(p, y, c, w - .08, h, .04) : s.glass(c, y, p, .04, h, w - .08) } const S = (u: number, v: number) => ax ? s.box(m, (u + v) / 2, y, c, v - u, .1, .18).block(u, v, c - .12, c + .12, y, y + h) : s.box(m, c, y, (u + v) / 2, .18, .1, v - u).block(c - .12, c + .12, u, v, y, y + h); if (frei) { S(a, frei[0]); S(frei[1], b) } else S(a, b); ax ? s.box(m, (a + b) / 2, y + h - .12, c, b - a, .14, .2) : s.box(m, c, y + h - .12, (a + b) / 2, .2, .14, b - a)
 }
 /** Treppe in z-Richtung samt begehbarer Schräge und Glasgeländer */
@@ -54,7 +53,7 @@ export const arena = (s: Site, D: SiteDef) => {
 const heliplatz = (nr: number) => (s: Site, D: SiteDef) => {
   const w = D.w, d = D.d, a = -w / 2, b = w / 2, G = farbe(0xf2c230, .7); s.outdoor = true; s.amb = .95; s.marks.in = { x: 0, z: 1.6, yaw: 0 }; s.floor(PLATTE, a, b, 0, d, .02, .8); hecken(s, 0, d - .4, w - 1, .6, 1); for (const u of [-1, 1]) hecken(s, u * (b - .4), d / 2 + 4, .6, d - 9, 1); for (let i = 0; i < 3; i++) fahne(s, a + 2 + i * 1.7, 1.2, 7, [0x1d6fb8, 0xe9ebec, 0xd8322a][i], 'ROTORHAUS')
   const pad = (x: number, z: number, r: number, H = false) => { s.cyl({ l: 8, c: 0x3b3e44, r: .85, s: 4 }, x, .02, z, r, .05, r, 48).lathe('weiss', x, .07, z, [[r - .5, 0], [r - .5, .006], [r - .25, .006], [r - .25, 0]], 64); const L: [number, number, number, number, number, number][] = []; for (let i = 0; i < 16; i++) { const t = i * PI / 8; L.push([x + Math.cos(t) * (r - .1), .11, z + Math.sin(t) * (r - .1), .16, .08, .16]) } leuchten(s, L, H ? 0x4affa0 : 0xffd24a, .5, 3); if (H) { for (const u of [-1.1, 1.1]) s.box('weiss', x + u, .072, z, .45, .006, 3.6); s.box('weiss', x, .072, z, 2.2, .006, .45) } }
-  const V: [number, number, number, number, number][] = nr === 1 ? [[-15, 31, 3.5, 3, 0], [0, 32, PI, 4, 1], [15, 31, 2.8, 3, 3], [16.4, 13, 2.4, 3, 2]] : [[-15, 31, 3.5, 3, 1], [0, 32, PI, 4, 0], [15, 31, 2.8, 3, 2], [16.4, 13, 2.4, 3, 0]]
+  const V: [number, number, number, number, number][] = nr === 1 ? [[-15, 31, 3.5, 3, 0], [0, 32, PI, 4, 1], [15, 31, 2.8, 3, 3], [16.4, 13, 2.4, 3, 2]] : [[-15, 31, 3.5, CRAFT.findIndex(c => c.id === 'orchidee'), 2], [0, 32, PI, 4, 0], [15, 31, 2.8, 3, 2], [16.4, 13, 2.4, 3, 0]]
   V.forEach(([x, z, y, m, c], i) => { const M = CRAFT[m], big = m === 4; pad(x, z, big ? 7.2 : 6); const G = staticCraft(M, ownLivery(M, M.col[c % M.col.length], '')); G.position.set(x, .07, z); G.rotation.y = y; s.extras.push(G); s.block(x - 1.4, x + 1.4, z - 2.6, z + 2.6, 0, 3); s.masse.push({ x0: x - 2, x1: x + 2, z0: z - 3, z1: z + 3, y: 3.4 }); const X = x - Math.sin(y + .5) * -4.6, Z = z + Math.cos(y + .5) * 4.6; s.box('schwarz', X, .06, Z, .8, 1, .06, { rx: -.3 }).box(em(0xcfe4f4, .5), X, .1, Z - .03, .72, .88, .04, { rx: -.3 }).use(X, Z - .6, `${M.maker} ${M.name} ansehen`, 'helikauf', { m: M.id, c: M.col[c % M.col.length] }, 2.4) })
   pad(2.6, 13.6, 6.4, true); s.marks.pad = { x: 2.6, z: 13.6, yaw: PI }; s.use(-3.4, 8, 'Hubschrauber-Probeflug', 'heliprobe', undefined, 1.8).box('schwarz', -3.4, .02, 8.6, .5, 1.1, .4, { r: .03, solid: true }).box(em(0x4affa0, .9), -3.4, .9, 8.38, .36, .2, .02)
   // Verkaufspavillon mit Dachterrasse
@@ -123,7 +122,7 @@ export const resort = (s: Site, D: SiteDef) => {
 const O = (id: string, name: string, w: number, d: number, h: number, build: SiteDef['build'], adr: string, o: Partial<SiteDef> = {}): SiteDef => ({ id, place: id, name, kind: 'laden', w, d, h, build, adr, plot: true, ...o })
 export const FREI: SiteDef[] = [
   O('s_kristall', 'Kristallhaus Automobile', 48, 40, 8, kristall, '1100 Wien, beim Hauptbahnhof', { place: 'kristall', kind: 'salon', fern: 640 }), O('s_arena', 'Arena Supersport', 46, 38, 7, arena, '1030 Wien, Landstraße', { place: 'arena', kind: 'salon', fern: 600 }),
-  O('heli1', 'Rotorhaus Donau', 46, 42, 4, heliplatz(1), '1020 Wien, an der Donau', { fern: 600 }), O('heli2', 'Rotorhaus West', 46, 42, 4, heliplatz(2), '1130 Wien, Westeinfahrt', { fern: 600 }),
+  O('heli1', 'Rotorsalon Donau', 46, 42, 9, rotorsalon, '1020 Wien, an der Donau', { fern: 600 }), O('heli2', 'Rotorhaus West', 46, 42, 4, heliplatz(2), '1130 Wien, Westeinfahrt', { fern: 600 }),
   O('s_bau2', 'Baustelle Nordpark', 40, 34, 20, bauplatz('bau2', 5, 'WOHNEN AM NORDPARK', 0x1f5a8a), '1200 Wien', { place: 'bau2', fern: 700 }), O('s_bau3', 'Baustelle Südtor', 40, 34, 20, bauplatz('bau3', 4, 'BÜROHAUS SÜDTOR', 0xa8541c), '1100 Wien', { place: 'bau3', fern: 700 }), O('s_bau4', 'Baustelle Donaukante', 40, 34, 20, bauplatz('bau4', 6, 'DONAUKANTE TURM B', 0x2a7a5a), '1220 Wien', { place: 'bau4', fern: 700 }),
   O('resort', 'Skyline Resort', 56, 62, 52, resort, '1020 Wien, an der Donau', { fern: 1300 })
 ]

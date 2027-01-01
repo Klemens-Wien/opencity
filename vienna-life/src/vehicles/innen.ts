@@ -8,7 +8,8 @@ import type { CarModel } from './data'
  *  Alle Teile eines Materials landen in einer Geometrie. Leder, Steppung, Holz und Carbon entstehen im Shader aus der Lage im Wagen. */
 type V3 = THREE.Vector3; const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), PI = Math.PI
 export const INT = [
-  { a: 0x2b2e33, b: 0x1d1f23, w: 0x3b4046, st: 0x6f7780, amb: 0xbfd4ff, art: 'stoff', zier: 'glatt', him: 0x8f9296 }, { a: 0xb9a383, b: 0x2a211c, w: 0x44291a, st: 0xe8dcc4, amb: 0xffc27a, art: 'raute', zier: 'holz', him: 0xb8ac98 }, { a: 0x1a1b1e, b: 0x141517, w: 0x2a2c2f, st: 0xc01a22, amb: 0xff3a24, art: 'pfeife', zier: 'carbon', him: 0x2a2b2e }, { a: 0x6b4029, b: 0x1d1512, w: 0x4a2c1a, st: 0xe0bb80, amb: 0xffb45e, art: 'raute', zier: 'holz', him: 0xa89880 }, { a: 0xe6dccb, b: 0x231a16, w: 0x3a2015, st: 0xc9a25a, amb: 0xffc98a, art: 'raute', zier: 'holz', him: 0x14151f }
+  { a: 0x2b2e33, b: 0x1d1f23, w: 0x3b4046, st: 0x6f7780, amb: 0xbfd4ff, art: 'stoff', zier: 'glatt', him: 0x8f9296 }, { a: 0xb9a383, b: 0x2a211c, w: 0x44291a, st: 0xe8dcc4, amb: 0xffc27a, art: 'raute', zier: 'holz', him: 0xb8ac98 }, { a: 0x1a1b1e, b: 0x141517, w: 0x2a2c2f, st: 0xc01a22, amb: 0xff3a24, art: 'pfeife', zier: 'carbon', him: 0x2a2b2e }, { a: 0x6b4029, b: 0x1d1512, w: 0x4a2c1a, st: 0xe0bb80, amb: 0xffb45e, art: 'raute', zier: 'holz', him: 0xa89880 }, { a: 0xe6dccb, b: 0x231a16, w: 0x3a2015, st: 0xc9a25a, amb: 0xffc98a, art: 'raute', zier: 'holz', him: 0x14151f },
+  { a: 0x274a86, b: 0x12151c, w: 0x2a2c2f, st: 0xdfe6ee, amb: 0x9fc4ff, art: 'raute', zier: 'carbon', him: 0x1a2336 }, { a: 0x9a5a30, b: 0x19130f, w: 0x2a1a10, st: 0xf0d8b0, amb: 0xffc890, art: 'raute', zier: 'carbon', him: 0x2a1d14 }
 ] as const
 /** Streulicht im Fahrgastraum: Scheiben lassen Himmelslicht herein, das die Schattenkarte nicht kennt */
 export const FILL = 'diffuseColor.rgb*uAmb*.42'

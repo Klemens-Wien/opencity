@@ -1,4 +1,6 @@
+import { wandprunk, wohnprunk } from './decke'
 import * as THREE from 'three'
+import { dachflaeche, glaslift, landeplatz, pult, windsack } from './heli'
 import type { Site, MK, Mat } from './build'
 import { balu, cloth, counter, lounger, monitor, pool, shell, type SiteDef } from './sites'
 import { PI, baum, buchs, em, farbe, hecken, rng, schrift, stoff } from './teile'
@@ -139,8 +141,12 @@ export const residenz = (k: string) => (s: Site, D: SiteDef) => {
   balu(s, a, .1, b, .1, 0); balu(s, a + .05, 0, a + .05, t, 0); balu(s, b - .05, 0, b - .05, t, 0); s.floor(S.holz, Math.min(X(-9.6), X(9.6)), Math.max(X(-9.6), X(9.6)), 5.4, t - .1, .03, .03); pool(s, X(-5.4), 3, 7, 2.9, 0); for (const u of [-.6, .7, 2]) lounger(s, X(u), 2, PI, 0)
   s.geo(new THREE.CylinderGeometry(1.15, 1.15, .72, 44), S.holz, X(8), .36, 2.1).geo(new THREE.TorusGeometry(1.06, .12, 12, 52).rotateX(PI / 2), 'lack', X(8), .74, 2.1).cyl('wasser', X(8), .68, 2.1, 1, .02, 1, 44).cyl({ l: 5, c: 0x7fe0ff, e: 1.1, r: 1 }, X(8), .67, 2.1, .3, .02, .3, 24).block(X(8) - 1.1, X(8) + 1.1, 1, 3.2, 0, .8).use(X(6.5), 2.6, 'In den Whirlpool', 'swim', undefined, 1.2)
   s.sofa(X(5), 6.6, PI, 2.6, 'stoffC', .03).sofa(X(3.1), 5.4, Y(PI / 2), 1.7, 'stoffC', .03).sofa(X(6.9), 5.4, Y(-PI / 2), 1.7, 'stoffC', .03).box('nero', X(5), .03, 5.1, 1.3, .34, .8, { r: .03, solid: true }); for (let i = 0; i < 5; i++) s.lathe(em(i % 2 ? 0xff7a1a : 0xffb347, 3), X(4.6 + i * .2), .37, 5.1, [[.05, 0], [.05, .06], [.015, .18], [0, .24]], 8); s.lamp(X(5), .9, 5.1, 7, 0xff9448, 5).use(X(5), 5.9, 'Hinsetzen', 'sit', { x: X(5), z: 6.55, yaw: PI, y: .03 }, 1.1)
-  s.table(X(-6), 6.3, 2.4, 1, 'nuss', .75, .03); for (const u of [-.8, 0, .8]) for (const v of [-.8, .8]) s.chair(X(-6 + u), 6.3 + v, v > 0 ? PI : 0, 'stoffC', 'nuss', .03); for (const [x, z] of [[-9.4, .7], [9.4, .6], [9.4, 7], [-9.4, 7]]) { s.box('nero', X(x), 0, z, .9, .6, .9, { solid: true }); baum(s, X(x), z, 2.6, .5) } hecken(s, X(4.4), .55, 4.6, .5, .85); buchs(s, X(-1.4), t - .5, 'kugel', .03); buchs(s, X(-3.6), t - .5, 'kugel', .03)
+  s.table(X(-6), 6.3, 2.4, 1, 'nuss', .75, .03); for (const u of [-.8, 0, .8]) for (const v of [-.8, .8]) s.chair(X(-6 + u), 6.3 + v, v > 0 ? PI : 0, 'stoffC', 'nuss', .03); for (const [x, z] of [[-9.4, .7], [9.4, .6], [-9.4, 7]]) { s.box('nero', X(x), 0, z, .9, .6, .9, { solid: true }); baum(s, X(x), z, 2.6, .5) } hecken(s, X(4.4), .55, 4.6, .5, .85); buchs(s, X(-1.4), t - .5, 'kugel', .03); buchs(s, X(-3.6), t - .5, 'kugel', .03)
+  // ---------- Helikopterplatz am Dach ----------
+  const y = h + .42; dachflaeche(s, a - .3, b + .3, 5.95, 22.1, y); s.floor(S.holz, a - .2, b + .2, 6.05, 22, y + .02, .03); landeplatz(s, 0, 14.5, y + .02, 5.9, X(1) * PI / 2, { text: D.name.toUpperCase().slice(0, 22) }); glaslift(s, X(9.45), 6.75, 0, y + .02, [X(9.1), 5.3, PI], [X(7.9), 7.4, 0], m === 'gold' ? 'gold' : 'schwarz', 'Dachterrasse'); pult(s, X(-7.6), 8, y + .02, PI); windsack(s, X(-9.6), 21.4, y, 3); s.lamp(0, y + 3.4, 14.5, 16, 0xf4f8ff, 13); for (const [x, z] of [[-9.3, 7], [9.3, 21], [6.9, 21.2]]) { s.box('nero', X(x), y, z, .7, .6, .7, { solid: true }); buchs(s, X(x), z, 'kugel', y + .6) } s.sofa(X(-8.9), 18.6, Y(PI / 2), 2.2, 'stoffC', y + .02).round(X(-7.9), 18.6, .35, 'nero', .4, 'gold', y + .02); s.raeume.push({ x0: a, x1: b, z0: 7.6, z1: 22, name: 'Helikopterplatz', text: 'Ihr eigener Landeplatz am Dach, mit Randfeuer, Windsack und Glaslift.', y })
   for (const u of [-8.8, -2.4, 3.6, 8.4]) s.lamp(X(u), 2.3, 6.4, 5, 0xffd9a8, 6); R(a, b, 0, t, 'Dachterrasse', 'Und das Beste zum Schluss: Pool, Whirlpool und ganz Wien zu Ihren Füßen.')
+  wandprunk(s, /Diele|Salon|^Schlaf/, !S.stuck, S.stuck ? 'creme' : k === 'loft' ? 'beton' : 'marmor', h - .1)
+  wohnprunk(s, r => /terrasse|Helikopter/.test(r.name) ? 0 : h, S.stuck ? 'creme' : 'weiss', S.stuck ? 0xffdcae : 0xfff0dc)
 }
 /** Rasch aufgestellter Eingang für ganz gewöhnliche Häuser */
 export const foyerArt = (look: string, seed: number): Foyer => look === 'altbau' ? seed % 5 === 0 ? 'palais' : 'altbau' : look === 'gemeinde' ? 'gemeinde' : look === 'buero' ? 'modern' : seed % 4 === 0 ? 'modern' : 'neubau'

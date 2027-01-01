@@ -81,4 +81,6 @@ const strasse = (kind: number): Bau => (s, { w, d, h }) => {
 }
 const DAZU: Record<string, Bau> = { cafe: cafeP(false), restaurant: cafeP(true), mode: modeP, super: superP, moebel: moebelP, galerie: galP }
 /** Baut den Laden und richtet ihn danach ein */
-export const pracht = (art: string | number, f: SiteDef['build']): SiteDef['build'] => (s, D) => { f(s, D); (typeof art === 'number' ? strasse(art) : DAZU[art])(s, D) }
+/** Wird von orte.ts gesetzt, damit sich die Module nicht im Kreis laden */
+export const ZUSATZ: { bau?: (art: string | number) => Bau } = {}
+export const pracht = (art: string | number, f: SiteDef['build']): SiteDef['build'] => (s, D) => { f(s, D); (typeof art === 'number' ? strasse(art) : DAZU[art])(s, D); ZUSATZ.bau?.(art)(s, D) }
