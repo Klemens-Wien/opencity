@@ -20,6 +20,8 @@ npm run build    # fertige Fassung nach dist/
 - **Weitere Geschäfte:** Veranstaltungen, Auktionshaus mit Bietgefecht, Weingut mit Heurigem.
 - **Abendauktion:** Auktionssaal mit Publikum, Pult und täglich neuen Losen; mitbieten, überbieten oder eigene Stücke einliefern.
 - **Motorräder:** acht erfundene Modelle vom Roller bis zur Sammlermaschine mit Schräglage, Helmwahl, Sozius, Sturz, eigenem Händler und Platz in der Villengarage.
+- **Hund:** Acht Rassen, aus dem Tierheim oder von der Züchterin. Läuft mit, holt den Ball, frisst, lernt Kunststücke, fährt im Auto mit, gräbt Fundstücke aus und hilft beim Kennenlernen. Wartet auf Wunsch daheim.
+- **Leben zu zweit:** Überraschungen, Frühstück, Streit und Versöhnung, Essen bei der Familie und eine Nacht unter Sternen. Die Kapitel kommen von selbst, je nachdem, wie es zwischen euch läuft.
 - **Strandclubs:** Liegen, Cabanas, Bar, Volleyball, Jahreskarte und eigenes Strandfest in Wien, Monaco und Dubai.
 - **Dubai:** Mall mit Aquarium, Tauchgang, Eisbahn, Goldhandel und eigenem Geschäft; Metro mit zwei Linien und 37 Stationen nach echtem Streckenverlauf.
 - **Personalräume:** Jede Villa hat ein Personalgeschoß mit Küche, Büro, Aufenthaltsraum und Zimmern; Dienstplan, Ausbau, Uniform und Prämien beeinflussen Laune und Leistung.
