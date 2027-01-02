@@ -1,3 +1,4 @@
+import { FEHLT } from '../reise/ziel'
 import { HIER, AUSWAERTS } from '../reise/leben'
 import type { State } from './state'
 import type { Look } from '../people/look'
@@ -167,7 +168,7 @@ export const ANTRAG = { sym: 60, dates: 3 }
 export type OrtStil = 'garten' | 'strand' | 'alpen' | 'wueste' | 'yacht' | 'palast'
 /** Hochzeitsorte. blick: was hinter dem Blumenbogen zu sehen ist, h: Uhrzeit der Trauung */
 export interface Hochzeitsort { id: string; welt: string; name: string; x: number; z: number; blick: [number, number]; h: number; stil: OrtStil; preis: number; text: string; gaeste: number }
-export const HOCHZEITEN: Hochzeitsort[] = [
+export const HOCHZEITEN: Hochzeitsort[] = ([
   { id: 'rathaus', welt: 'wien', name: 'Standesamt im Rathaus', x: -1010, z: -240, blick: [0, 0], h: 14, stil: 'palast', preis: 1800, text: 'Festsaal, ein paar Blumen, die engsten Leute.', gaeste: 4 },
   { id: 'karl', welt: 'wien', name: 'Vor der Karlskirche', x: -60, z: 1080, blick: [-60, 1200], h: 15, stil: 'garten', preis: 24000, text: 'Am Teich, mit Musik und Blumenbogen.', gaeste: 8 },
   { id: 'belvedere', welt: 'wien', name: 'Garten von Schloss Belvedere', x: 544, z: 1764, blick: [586, 1862], h: 16, stil: 'garten', preis: 85000, text: 'Zwischen Brunnen und Barockschloss.', gaeste: 10 },
@@ -183,7 +184,7 @@ export const HOCHZEITEN: Hochzeitsort[] = [
   { id: 'zuerichhorn', welt: 'zuerich', name: 'Am Zürichsee', x: 905, z: 2002, blick: [700, 2150], h: 17, stil: 'garten', preis: 150000, text: 'Am Ufer, dahinter der See und die Alpen.', gaeste: 10 },
   { id: 'schwarzsee', welt: 'kitz', name: 'Am Schwarzsee', x: -1740, z: -1120, blick: [-1800, -1250], h: 14, stil: 'alpen', preis: 130000, text: 'Feuerschalen im Schnee und der Wilde Kaiser im Abendlicht.', gaeste: 10 },
   { id: 'oberlech', welt: 'lech', name: 'Oberlech', x: -990, z: -400, blick: [-900, -200], h: 13, stil: 'alpen', preis: 140000, text: 'Über dem Dorf, mit Schlitten und Glockenläuten.', gaeste: 10 },
-  { id: 'aspen', welt: 'aspen', name: 'Maroon Creek', x: -3090, z: 70, blick: [-3200, 200], h: 14, stil: 'alpen', preis: 210000, text: 'Zwischen Zitterpappeln und Viertausendern.', gaeste: 10 }]
+  { id: 'aspen', welt: 'aspen', name: 'Maroon Creek', x: -3090, z: 70, blick: [-3200, 200], h: 14, stil: 'alpen', preis: 210000, text: 'Zwischen Zitterpappeln und Viertausendern.', gaeste: 10 }] as Hochzeitsort[]).filter(h => !FEHLT.has(h.welt))
 /** Alles, was ihr für den großen Tag ausgesucht habt */
 export interface Festplan { ort: string; schnitt: string; farbe: number; kopf: string; /** mit Torte, Tanz und Feuerwerk */ fest: boolean }
 export function heiraten(s: State, b: Bez, ort: string) { b.st = 'verh'; b.seit = s.day; b.sym = 100; trau(b, 20); erinnere(s, b, 'Unsere Hochzeit.'); b.hochzeit = undefined; b.termin = undefined; liebe(s).feste.push({ id: b.id, ort, d: s.day }); s.rep = Math.min(100, (s.rep ?? 0) + 4) }

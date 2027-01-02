@@ -34,7 +34,9 @@ export const WELTEN: Welt[] = [
   { id: 'lech', name: 'Lech am Arlberg', land: 'Österreich', kurz: 'Lech', text: 'Tief verschneites Walserdorf zwischen Rüfikopf und Oberlech: Chalets, steile Hänge und ruhige Hütten.', ordner: 'lech', lon: 10.1422, lat: 47.2083, zone: 0, klima: { zeit: 'winter', plus: -6, klar: 1.3, schnee: .9 }, hafen: 'Hubschrauberlandeplatz Lech', code: 'LECH', gruss: 'Grüß Gott in Lech', flug: { c: [1133, 2680], ga: [1154, 2678], ohnePiste: true, platz: [1133, 2680, 0], stadt: [0, 200], insel: 'dem Arlberg' }, orte: LEC },
   { id: 'aspen', name: 'Aspen', land: 'USA, Colorado', kurz: 'Aspen', text: 'Silberstadt in den Rocky Mountains: vier Skiberge, rote Backsteinhäuser und Residenzen auf 2 400 Metern.', ordner: 'aspen', lon: -106.82, lat: 39.1905, zone: -8, klima: { zeit: 'winter', plus: -6, klar: 2, schnee: .82 }, hafen: 'Aspen Pitkin County, Privatflüge', code: 'ASE', gruss: 'Welcome to Aspen', flug: { c: [-4216, -3634], ga: [-4046, -3650], platz: [-4046, -3650, 0], stadt: [100, 200], insel: 'Aspen' }, orte: ASP }]
 /** Ziele, deren Karte fertig gebaut ist */
-export const FERTIG = WELTEN.filter(w => w.id === 'wien' || KARTEN[w.id])
+/** Der Link hat eine Größengrenze: Städte, deren Karten dort nicht beiliegen, nennt eine Angabe im Seitenkopf. In der ZIP-Fassung fehlt nichts. */
+export const FEHLT = new Set<string>((typeof document === 'undefined' ? '' : document.querySelector<HTMLMetaElement>('meta[name="vl-ohne"]')?.content ?? '').split(',').filter(Boolean))
+export const FERTIG = WELTEN.filter(w => w.id === 'wien' || KARTEN[w.id] && !FEHLT.has(w.id))
 /** Was beim Wechsel der Welt über das Neuladen hinweg übergeben wird */
 export interface Uebergabe { ziel: WeltId; von: WeltId; slot: number; art: 'flug' | 'laden'; /** Luftfahrzeug und Dauer in Minuten */ craft?: string; farbe?: number; eigen?: boolean; min?: number; km?: number; /** Landung selbst fliegen */ selbst?: boolean; /** Spielstand: reist mit, falls der Browser ihn beim Neuladen nicht wiederfindet */ stand?: string; klasse?: string; /** Geschäftstermin am Ziel */ termin?: boolean }
 const KEY = 'vl_reise'

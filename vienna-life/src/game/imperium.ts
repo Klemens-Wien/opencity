@@ -1,6 +1,7 @@
 import type { State } from './state'
 import * as S from './state'
 import { landVon, rng } from './houseid'
+import { FEHLT } from '../reise/ziel'
 import AUSLAND from './ausland.json'
 import { bueroWert, fertig, kostenTag, type Buero } from './firmenbuero'
 /** Immobilien-Imperium: ganze Häuser kaufen, vermieten, renovieren, verkaufen; eigener Bauträger; Beteiligungen. Reine Rechnung ohne Oberfläche. */
@@ -158,7 +159,7 @@ const GRUNDF = ['Besitzer zieht nach Singapur', 'Familienbesitz seit drei Genera
 /** Angebote aus Monaco, St. Moritz und Dubai: jeden Tag ein paar neue, kaufbar von überall */
 export function fernmarkt(s: State, r = Math.random) {
   const i = imp(s); if (i.tagF === s.day) return false; i.tagF = s.day; const F = i.fern = (i.fern ?? []).filter(m => m.bis > s.day && !i.obj.some(o => o.id === m.id))
-  for (const w of Object.keys(LAENDER)) { const L = (AUSLAND as Record<string, Quelle[]>)[w]; for (let n = 0; F.filter(m => m.q.welt === w).length < 8 && n < 80; n++) { const q = { ...L[Math.floor(r() * L.length)], welt: w }, id = schluessel(q); if (F.some(m => m.id === id) || i.obj.some(o => o.id === id)) continue; F.push({ id, q, bis: s.day + 3 + Math.floor(r() * 5), grund: GRUNDF[Math.floor(r() * GRUNDF.length)], f: Math.round((.86 + r() * .24) * 100) / 100 }) } } return true
+  for (const w of Object.keys(LAENDER)) { if (FEHLT.has(w)) continue; const L = (AUSLAND as Record<string, Quelle[]>)[w]; for (let n = 0; F.filter(m => m.q.welt === w).length < 8 && n < 80; n++) { const q = { ...L[Math.floor(r() * L.length)], welt: w }, id = schluessel(q); if (F.some(m => m.id === id) || i.obj.some(o => o.id === id)) continue; F.push({ id, q, bis: s.day + 3 + Math.floor(r() * 5), grund: GRUNDF[Math.floor(r() * GRUNDF.length)], f: Math.round((.86 + r() * .24) * 100) / 100 }) } } return true
 }
 /** Neue Angebote; zufall liefert echte Adressen. Läuft einmal am Tag. */
 export function markttag(s: State, zufall: (wenn: (q: Quelle) => boolean) => Quelle | null, r = Math.random) {

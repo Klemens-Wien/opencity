@@ -2,6 +2,7 @@ import type { State } from './state'
 import * as S from './state'
 import * as F from './startup'
 import { ERTAPPT, FRAGEN, NACHRUF, REAKTION, RUFE, type Frage } from './partnertext'
+import { FEHLT } from '../reise/ziel'
 import { GUETE, KATS, KETTEN, MARKT, PARTNER, entwicklung, kat, ladenpreis, partner, stueck, type Art, type Person, type Ware, type Wert } from './partner'
 /** Geschäfte mit Partnern: Beziehungen, Termine, Verhandlungen, Verträge und ihre täglichen Folgen. Reine Rechnung ohne Oberfläche. */
 export interface Bez { /** Verhältnis 0..100 */ b: number; kennt: boolean; seit?: number; letzt?: number; /** Firmenkasse und Lauf der Geschäfte 0..1 */ geld: number; lauf: number; /** bis zu diesem Tag kein neues Angebot */ ruhe: number; /** 0 gescheitert, 1 läuft, 2 mehrfach gut */ wie: number; treffen: number; /** schon verwendete Sätze */ sag: number[]; thema: number; werte: Wert[]; teamTag?: number; chat: [0 | 1, string, number][] }
@@ -44,7 +45,7 @@ export function moeglich(s: State, p: Person): Anlass[] {
   } return A
 }
 /** Sucht aus, wer als Nächstes anruft. Gute Beziehungen und gute Zahlen machen Anrufe wahrscheinlicher. */
-export function einfall(s: State, r = Math.random, nur?: string): { p: Person; a: Anlass } | null { const N = netz(s), L: { p: Person; a: Anlass; g: number }[] = []; for (const p of PARTNER) { if (nur && p.id !== nur) continue; const b = N.p[p.id]; if (!nur && (b.ruhe > s.day || N.t.some(t => t.p === p.id))) continue; for (const a of moeglich(s, p)) L.push({ p, a, g: (.4 + b.b / 60) * (a.w ? 1.5 : 1) * (a.art === 'projekt' ? .8 : 1) * (p.welt === (s.welt ?? 'wien') ? 1.4 : 1) }) } let x = r() * L.reduce((n, q) => n + q.g, 0); for (const q of L) if ((x -= q.g) <= 0) return q; return L[0] ?? null }
+export function einfall(s: State, r = Math.random, nur?: string): { p: Person; a: Anlass } | null { const N = netz(s), L: { p: Person; a: Anlass; g: number }[] = []; for (const p of PARTNER) { if (nur && p.id !== nur || FEHLT.has(p.welt)) continue; const b = N.p[p.id]; if (!nur && (b.ruhe > s.day || N.t.some(t => t.p === p.id))) continue; for (const a of moeglich(s, p)) L.push({ p, a, g: (.4 + b.b / 60) * (a.w ? 1.5 : 1) * (a.art === 'projekt' ? .8 : 1) * (p.welt === (s.welt ?? 'wien') ? 1.4 : 1) }) } let x = r() * L.reduce((n, q) => n + q.g, 0); for (const q of L) if ((x -= q.g) <= 0) return q; return L[0] ?? null }
 export function termin(s: State, p: string, a: Anlass, st: Termin['st'] = 'offen'): Termin { const N = netz(s), t: Termin = { id: N.nr++, p, bis: s.day + 5, st, art: a.art, u: a.u, w: a.w }; N.t.push(t); N.p[p].ruhe = s.day + 3; N.ruf = s.day; if (!N.p[p].kennt) { N.p[p].kennt = true; N.p[p].seit = s.day } return t }
 export const fuelle = (s: State, t: string, a: Anlass, p: Person, o: Record<string, string> = {}) => { const M: Record<string, string> = { f: firma(s, a.u)?.name ?? 'deiner Firma', w: ware(s, a.u, a.w)?.n ?? 'Ihr Produkt', p: p.projekt?.[0] ?? '', v: p.n.split(' ').slice(1).join(' '), ...o }; return t.replace(/\{(\w+)\}/g, (q, k) => M[k] ?? q) }
 export const anruftext = (s: State, t: Anlass, p: Person, ort: string, r = Math.random) => fuelle(s, satz(s, p.id, RUFE[t.art], r), t, p, { o: ort })
