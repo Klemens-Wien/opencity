@@ -59,6 +59,17 @@ for (n, gr), V in G.items():
         if h1(*a) < h1(*b): g = g.reverse()
         g = g.simplify(1.2); N = g.length; s = np.linspace(0, N, max(2, int(N/10)+1)); q = np.array([g.interpolate(v).coords[0] for v in s]); h = dem(q[:, 0], q[:, 1]); st = -np.gradient(h, s) if len(s) > 2 else np.array([0.])
         P.append(dict(n=n, nr=nr, g=gr, b=BR[gr] if n else BR[gr]*.7, l=round(N), h0=round(float(h[0])-OFF), h1=round(float(h[-1])-OFF), steil=round(float(np.percentile(st, 92))*100), p=[[round(x, 1), round(z, 1)] for x, z in shapely.segmentize(g, 40).coords]))
+# Streif und Ganslernhang sind in der Karte in Stücke geteilt: hier als ganze Rennstrecken, Lücken über die Familienabfahrt geschlossen
+if ZIEL == 'kitz':
+    def stueck(n, l): return min((p for p in P if p['n'].startswith(n)), key=lambda p: abs(p['l']-l))['p']
+    def teil(Q, a, b):
+        g = shapely.LineString(Q); return [list(c) for c in shapely.ops.substring(g, g.project(shapely.Point(a)), g.project(shapely.Point(b))).coords]
+    R = 'Streif-Rennstrecke'; fam = stueck('Streif Familien', 2745); unten = stueck(R, 508)
+    for n, gr, T in (('Streif', 3, [stueck(R, 313), stueck(R, 515), teil(fam, (-1660, 1718), (-1652, 1394)), stueck(R, 360), stueck(R, 159), teil(fam, (-1440, 900), (-1004, 770)), stueck(R, 450), unten]), ('Ganslernhang', 2, [stueck('Ganslern', 195), stueck('Streif Familien', 270), unten])):
+        g = shapely.LineString([c for t in T for c in t]).simplify(4); N = g.length; s = np.linspace(0, N, int(N/10)+1); q = np.array([g.interpolate(v).coords[0] for v in s]); h = dem(q[:, 0], q[:, 1]); st = -np.gradient(h, s)
+        if n == 'Ganslernhang': P = [p for p in P if p['n'] != n]
+        else: P = [p for p in P if not p['n'].startswith(R)]
+        P.append(dict(n=n, nr='', g=gr, b=30, l=round(N), h0=round(float(h[0])-OFF), h1=round(float(h[-1])-OFF), steil=round(float(np.percentile(st, 92))*100), p=[[round(x, 1), round(z, 1)] for x, z in shapely.segmentize(g, 40).coords])); print(n, round(N), 'm')
 P.sort(key=lambda p: -p['l'])
 json.dump(dict(lifte=L, pisten=P), open(OUT, 'w'), ensure_ascii=False, separators=(',', ':')); print(len(L), 'Lifte', len(P), 'Pisten', round(sum(p['l'] for p in P)/1000, 1), 'km', os.path.getsize(OUT))
 for l in L: print(l['n'] or '-', l['k'], l['l'], l['h0'], l['h1'], 'v', l['v'], 'Stützen', len(l['st']))

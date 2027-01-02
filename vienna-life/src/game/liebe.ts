@@ -176,7 +176,14 @@ export const HOCHZEITEN: Hochzeitsort[] = [
   { id: 'yacht', welt: 'riviera', name: 'Megayacht vor Monte-Carlo', x: 760, z: 250, blick: [200, 0], h: 18.2, stil: 'yacht', preis: 480000, text: 'Trauung am Oberdeck, Blick auf die Stadt.', gaeste: 8 },
   { id: 'see', welt: 'engadin', name: 'Auf dem gefrorenen St. Moritzersee', x: 560, z: 420, blick: [100, 60], h: 13, stil: 'alpen', preis: 160000, text: 'Schnee, Feuerschalen und die Engadiner Gipfel.', gaeste: 10 },
   { id: 'jumeirah', welt: 'dubai', name: 'Strand vor dem Burj Al Arab', x: -8830, z: 6395, blick: [-8962, 6233], h: 17.4, stil: 'strand', preis: 210000, text: 'Sonnenuntergang hinter dem berühmten Segel.', gaeste: 10 },
-  { id: 'wueste', welt: 'dubai', name: 'Zwischen den Dünen', x: 8460, z: 14700, blick: [8300, 14720], h: 17.5, stil: 'wueste', preis: 180000, text: 'Baldachin, Laternen und goldener Sand.', gaeste: 10 }]
+  { id: 'wueste', welt: 'dubai', name: 'Zwischen den Dünen', x: 8460, z: 14700, blick: [8300, 14720], h: 17.5, stil: 'wueste', preis: 180000, text: 'Baldachin, Laternen und goldener Sand.', gaeste: 10 },
+  { id: 'hydepark', welt: 'london', name: 'Hyde Park', x: -2314, z: 56, blick: [-2200, 120], h: 15, stil: 'garten', preis: 165000, text: 'Weißer Blumenbogen unter alten Bäumen, dazu ein Streichquartett.', gaeste: 10 },
+  { id: 'bethesda', welt: 'newyork', name: 'Bethesda Terrace', x: 1240, z: -2825, blick: [1254, -2882], h: 15, stil: 'garten', preis: 240000, text: 'Am Brunnen im Central Park, hinter euch der See.', gaeste: 10 },
+  { id: 'eiffel', welt: 'paris', name: 'Unter dem Eiffelturm', x: -1800, z: 980, blick: [-1956, 816], h: 18, stil: 'garten', preis: 280000, text: 'Auf der Wiese am Marsfeld, zum Ja beginnt der Turm zu funkeln.', gaeste: 10 },
+  { id: 'zuerichhorn', welt: 'zuerich', name: 'Am Zürichsee', x: 905, z: 2002, blick: [700, 2150], h: 17, stil: 'garten', preis: 150000, text: 'Am Ufer, dahinter der See und die Alpen.', gaeste: 10 },
+  { id: 'schwarzsee', welt: 'kitz', name: 'Am Schwarzsee', x: -1740, z: -1120, blick: [-1800, -1250], h: 14, stil: 'alpen', preis: 130000, text: 'Feuerschalen im Schnee und der Wilde Kaiser im Abendlicht.', gaeste: 10 },
+  { id: 'oberlech', welt: 'lech', name: 'Oberlech', x: -990, z: -400, blick: [-900, -200], h: 13, stil: 'alpen', preis: 140000, text: 'Über dem Dorf, mit Schlitten und Glockenläuten.', gaeste: 10 },
+  { id: 'aspen', welt: 'aspen', name: 'Maroon Creek', x: -3090, z: 70, blick: [-3200, 200], h: 14, stil: 'alpen', preis: 210000, text: 'Zwischen Zitterpappeln und Viertausendern.', gaeste: 10 }]
 /** Alles, was ihr für den großen Tag ausgesucht habt */
 export interface Festplan { ort: string; schnitt: string; farbe: number; kopf: string; /** mit Torte, Tanz und Feuerwerk */ fest: boolean }
 export function heiraten(s: State, b: Bez, ort: string) { b.st = 'verh'; b.seit = s.day; b.sym = 100; trau(b, 20); erinnere(s, b, 'Unsere Hochzeit.'); b.hochzeit = undefined; b.termin = undefined; liebe(s).feste.push({ id: b.id, ort, d: s.day }); s.rep = Math.min(100, (s.rep ?? 0) + 4) }

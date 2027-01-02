@@ -56,7 +56,12 @@ interface Leben { G: THREE.Group; leute: { a: Actor; f?: (dt: number, t: number)
 const AUSSEN: Partial<Record<WeltId, (s: any) => [string, number, number, number, () => Promise<Leben> | Leben][]>> = {
   riviera: s => [['musik1', 108, -46, 90, () => s.musik(108, -46, 0)], ['taub1', 128, -8, 110, () => s.tauben(128, -8, 6, 26)], ['musik2', -12558, 4630, 90, () => s.musik(-12558, 4630, 1)], ['taub2', -12540, 4650, 110, () => s.tauben(-12540, 4650, 7, 30)], ['musik3', -13520, 4905, 90, () => s.musik(-13520, 4905, 2)]],
   engadin: s => [['musik1', 60, 30, 90, () => s.musik(60, 30, 0)]],
-  dubai: s => [['musik1', -150, 330, 90, () => s.musik(-150, 330, 0)], ['musik2', -13300, 12960, 90, () => s.musik(-13300, 12960, 1)], ['taub1', 4560, -7380, 110, () => s.tauben(4560, -7380, 6, 26)]]
+  dubai: s => [['musik1', -150, 330, 90, () => s.musik(-150, 330, 0)], ['musik2', -13300, 12960, 90, () => s.musik(-13300, 12960, 1)], ['taub1', 4560, -7380, 110, () => s.tauben(4560, -7380, 6, 26)]],
+  london: s => [['musik1', 300, -400, 90, () => s.musik(300, -400, 0)], ['taub1', -20, -45, 110, () => s.tauben(-20, -45, 9, 34)], ['musik2', -470, -195, 90, () => s.musik(-470, -195, 1)], ['musik3', 640, 470, 90, () => s.musik(640, 470, 2)]],
+  newyork: s => [['musik1', 1240, -2800, 90, () => s.musik(1240, -2800, 0)], ['musik2', 22, -1085, 90, () => s.musik(22, -1085, 1)], ['taub1', -975, 1950, 110, () => s.tauben(-975, 1950, 8, 30)], ['musik3', -320, 5015, 90, () => s.musik(-320, 5015, 2)]],
+  paris: s => [['musik1', 1604, -2190, 90, () => s.musik(1604, -2190, 0)], ['taub1', 1950, 1325, 110, () => s.tauben(1950, 1325, 9, 32)], ['musik2', -2395, 400, 90, () => s.musik(-2395, 400, 1)], ['musik3', 1000, 480, 90, () => s.musik(1000, 480, 2)]],
+  zuerich: s => [['musik1', 75, -111, 90, () => s.musik(75, -111, 0)], ['taub1', 75, 560, 110, () => s.tauben(75, 560, 7, 26)], ['musik2', 470, 710, 90, () => s.musik(470, 710, 1)]],
+  kitz: s => [['musik1', 0, 10, 90, () => s.musik(0, 10, 0)]], lech: s => [['musik1', 20, 10, 90, () => s.musik(20, 10, 0)]], aspen: s => [['musik1', 90, 70, 90, () => s.musik(90, 70, 0)]]
 }
 export class Stadtleben {
   hindernis: Obst[] = []; O: Ort0[] = []; t = 0; private pr = 0; private L0: THREE.PointLight[] = []

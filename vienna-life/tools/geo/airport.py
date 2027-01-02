@@ -13,6 +13,7 @@ def build(inf, bld, lu):
         for r,L in byr.items():
             P=np.array([p for x in L for p in x['g'].coords]); c=P.mean(0); u=np.linalg.svd(P-c,full_matrices=False)[2][0]; t=(P-c)@u; a,b=c+u*t.min(),c+u*t.max()
             if t.max()-t.min()>=W['piste']: inf.append({**L[0],'g':shapely.LineString([a,b])})
+    inf=[x for x in inf if x['class']!='runway' or not dict(x['source_tags'] or []).get('ref','1').startswith('H')]   # Hubschrauberflächen sind keine Pisten
     A=[x for x in inf if x['class'] in('runway','taxiway','taxilane','stopway','apron','helipad','airport_gate')]
     tag=lambda x:dict(x['source_tags'] or [])
     P13=[];P14=[];M=[]                              # Markierungen: Art, Punkte, Breite. 5 = gelb, 6 = Pistenweiß
@@ -64,7 +65,7 @@ def build(inf, bld, lu):
             if i!=j: E.append([i,j,dict(taxiway=0,taxilane=1,runway=2)[c]])
     from scipy.spatial import cKDTree
     # Offene Enden an die nächste Linie anschließen
-    deg=collections.Counter(i for e in E for i in e[:2]); T=cKDTree(NX)
+    deg=collections.Counter(i for e in E for i in e[:2]); T=cKDTree(np.array(NX,float).reshape(-1,2))
     for i in [i for i in deg if deg[i]==1]:
         for j in T.query_ball_point(NX[i],16):
             if j!=i and not any({i,j}=={e[0],e[1]} for e in E): E.append([i,j,1]); break

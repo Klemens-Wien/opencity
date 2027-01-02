@@ -11,7 +11,7 @@ W2 = dict(motorway=11.5,trunk=10.5,primary=12.5,secondary=11,tertiary=9.4,reside
 W1 = dict(motorway=11.5,trunk=9.5,primary=9.8,secondary=8.4,tertiary=7.6,residential=7.4,living_street=6,unclassified=6.4,service=3.8)
 CLS = ['motorway','trunk','primary','secondary','tertiary','residential','living_street','unclassified','service','tram','pedestrian']
 import airport
-TAXI, APR, AMARK, AJS = airport.build(inf, bld, lu); AIR = TAXI.union(APR).buffer(3); shapely.prepare(AIR)
+TAXI, APR, AMARK, AJS = airport.build(inf, bld, lu); AIR = TAXI.union(APR).buffer(3); shapely.prepare(AIR); VORF = APR.buffer(70); shapely.prepare(VORF)
 names = {}; roads = []; feet = []; trams = []; rails=[]; peds = []
 def rng(r): return r.get('between') or [0,1]
 for s in seg:
@@ -22,6 +22,7 @@ for s in seg:
     br = [rng(f) for f in fl if 'is_bridge' in f['values']]
     for l in s['level_rules'] or []:
         if l['value'] < 0: tun.append(rng(l))
+    if c in ('primary','secondary','tertiary','residential','unclassified'): tun = [t for t in tun if not galerie(substring(g, *t, normalized=True))]
     link = any('is_link' in f['values'] for f in fl)
     cuts = sorted({0.,1.,*[x for t in tun+br for x in t]})
     con = [(k['at'], k['connector_id']) for k in s['connectors'] or []]
@@ -52,6 +53,29 @@ for s in seg:
         elif c=='pedestrian': r['w']=min(max(w or 9,4),24); peds.append(r)
         elif c in ('footway','path','cycleway','track','steps','bridleway'): r['w']=2.8 if c!='steps' else 2.4; feet.append(r)
 print('roads',len(roads),'trams',len(trams),'peds',len(peds),'feet',len(feet), flush=True)
+# ---------- Häuser: Wegliste nachziehen, Brückentürme mit eigenem Modell, schwebende Bauteile stützen
+def stuetzen(bld):
+    """Bauteile, unter denen in den Kartendaten nichts steht, bekommen ein Untergeschoß (Fahrbahnen bleiben frei); dünne freischwebende Platten entfallen."""
+    weg=[(shapely.Point(x,z),r) for x,z,r in W.get('weg',[])]; br=shapely.union_all([shapely.LineString([b[1:3],b[3:5]]).buffer(45) for b in W.get('bruecken',[])])
+    B=[b for b in bld if not any(b['g'].centroid.distance(p)<r and (r>45 or b['g'].distance(p)<1 or b['g'].centroid.distance(p)<3) and b['g'].area<30000 for p,r in weg) and not (b['cls']=='bridge_structure' and (W.get('bruecken') or W.get('weg')) and (br.intersects(b['g']) or b['H']>25))]
+    G=[b['g'] for b in B]+[shapely.Polygon(l['outline'][0]).buffer(0) for l in lms]; T=STRtree(G); n0=len(B); fest=[b['mn']<2.5 for b in B]; RP=[r['g'].buffer(r['w']/2+1.2) for r in roads+trams+peds if not r['b']]; RT=STRtree(RP); raus=set(); neu=[]; z=[0,0,0]
+    for i in sorted((i for i in range(n0) if not fest[i]),key=lambda i:B[i]['mn']):
+        b=B[i]; g=b['g']; mn=b['mn']; N=[j for j in T.query(g,predicate='intersects') if j!=i]; U=[G[j] for j in N if j>=n0 or fest[j] and B[j]['mn']<mn-.5 and B[j]['H']>=mn-2.5]
+        if U and shapely.union_all(U).intersection(g).area>=.35*g.area: fest[i]=True; continue
+        seite=any(j>=n0 or fest[j] and B[j]['H']>mn+1 for j in N)
+        if seite and (b['H']-mn<8 or g.area<150): fest[i]=True; z[0]+=1; continue
+        if b['H']-mn<5 and not seite and g.area<400: raus.add(i); z[1]+=1; continue
+        rest=g
+        for u in U: rest=rest.difference(u)
+        for j in RT.query(rest,predicate='intersects'): rest=rest.difference(RP[j])
+        rest=rest.buffer(-.4).buffer(.4,join_style='mitre')
+        for p in ([rest] if rest.geom_type=='Polygon' else getattr(rest,'geoms',[])):
+            if p.geom_type!='Polygon' or p.area<12: continue
+            p=p.simplify(.15); rr=[p.exterior,*p.interiors]; neu.append({**b,'g':p,'H':mn+.05,'mn':0,'F':max(1,round(mn/3.6)),'roof':None,'edges':[([0]*(len(r.coords)-1),[False]*(len(r.coords)-1)) for r in rr]})
+        fest[i]=True; z[2]+=1
+    print('Bauteile: seitlich getragen, entfernt, gestützt',z,'weg',len(bld)-len(B),flush=True)
+    return [b for i,b in enumerate(B) if i not in raus]+neu
+if ZIEL: bld=stuetzen(bld)
 # ---------- Brückenhöhen
 key = lambda p: (round(p[0],1), round(p[1],1))
 allb = [r for r in roads+trams+rails+peds+feet if r['b']]
@@ -66,6 +90,16 @@ for r in allb:
     adj[a].append((b,1/L)); adj[b].append((a,1/L))
 for k in adj: hN[k]=float(dem(k[0],k[1])[0])
 fx = {k for k in adj if fixed[k] or len(adj[k])==1}
+def hoch(n, x, z):
+    """Hohe Brücken (reiseziele.json: Name, Anfang, Ende, Scheitel über dem Wasser): die Karte kennt ihre Höhe nicht"""
+    for s, x0, z0, x1, z1, H in W.get('bruecken', []) if ZIEL else []:
+        if n and s in n:
+            L=math.hypot(x1-x0,z1-z0); t=min(1,max(0,((x-x0)*(x1-x0)+(z-z0)*(z1-z0))/L/L)); a,b=float(dem(x0,z0)[0]),float(dem(x1,z1)[0]); lo=a+(b-a)*t
+            return lo+(OFF+H-lo)*math.sin(math.pi*t) if 0<t<1 else None
+for r in allb:
+    for k in (key(r['g'].coords[0]), key(r['g'].coords[-1])):
+        h=hoch(r['n'],*k)
+        if h: hN[k]=h; fx.add(k)
 for _ in range(600):
     for k in adj:
         if k not in fx: s=sum(w for _,w in adj[k]); hN[k]=sum(hN[j]*w for j,w in adj[k])/s
@@ -74,6 +108,7 @@ for r in allb:
     a,b=hN[key(p[0])],hN[key(p[-1])]; z=a+(b-a)*t; under=dem(p[:,0],p[:,1])
     need=max(0,(np.minimum(under+4.6,z+3)-z)[len(z)//4:3*len(z)//4+1].max()) if d[-1]>25 else 0
     z=np.maximum(z+np.sin(np.pi*t)*min(need*.5,1.6), under+.02)
+    if ZIEL and W.get('bruecken'): z=np.array([max(hoch(r['n'],*q) or v, v) for q,v in zip(p,z)])
     r['p3']=np.column_stack([p,z])
 # ---------- Verkehrsgraph
 cnt = collections.Counter(i for r in roads for i in {i for _,i in r['con']}); cntt = collections.Counter(i for r in trams for i in {i for _,i in r['con']})
@@ -106,7 +141,7 @@ deg=collections.Counter();
 for e in edges:
     if e[2]!=9: deg[e[0]]+=1; deg[e[1]]+=1
 from scipy.spatial import cKDTree
-j3=[i for i in range(len(NX)) if deg[i]>=3]; nt=cKDTree(np.array(NX)[j3]); d,k=nt.query(sig); SG=sorted({j3[k[i]] for i in range(len(sig)) if d[i]<28})
+j3=[i for i in range(len(NX)) if deg[i]>=3]; nt=cKDTree(np.array(NX)[j3]); d,k=nt.query(sig.reshape(-1,2)); SG=sorted({j3[k[i]] for i in range(len(sig)) if d[i]<28})
 print('graph',len(NX),len(edges),'signals',len(SG), flush=True)
 json.dump(dict(cls=CLS,names=NM,nodes=NX,edges=edges,signals=SG),open(f'{GEO}/roads.json','w'),separators=(',',':'))
 # ---------- Flächen
@@ -300,15 +335,18 @@ print('shops',len(shop), flush=True)
 # Häuser, durch die die oberirdische U-Bahn-Trasse führt (Stationsgebäude): dort steht das eigene Modell aus ubahn.py
 SKIP=set()
 WMAT={'brick':1,'glass':2,'metal':3,'concrete':4,'wood':5,'stone':6,'plaster':7}; DMAT={'roof_tiles':1,'metal':2,'copper':3,'grass':4,'glass':5,'gravel':6,'concrete':6,'tar_paper':7,'slate':8,'eternit':8}
-def rgb565(c,sat,lo,hi):
+def rgb565(c,sat,lo,hi,dach=False):
     # Farbe aus der Karte als 16 Bit; grelle Platzhalterfarben werden auf Putz- und Dachtöne gezähmt. 0 = unbekannt
     if c is None: return 0
     if isinstance(c,str):
         if not re.fullmatch('#[0-9a-fA-F]{6}',c): return 0
         c=[int(c[j:j+2],16) for j in (1,3,5)]
-    h,s,v=colorsys.rgb_to_hsv(*[x/255 for x in c]); r,g,b=colorsys.hsv_to_rgb(h,min(s,sat),min(hi,max(lo,v))); return max(1,round(r*31)<<11|round(g*63)<<5|round(b*31))
+    h,s,v=colorsys.rgb_to_hsv(*[x/255 for x in c])
+    if ZIEL and dach and .2<h<.42 and s>.3: h,s,v=.24,.34,.4                     # Dachgärten statt Neongrün
+    if ZIEL and dach and .5<h<.68: s,v=min(s,.1),min(v,.44 if s<.3 else .5)      # Schiefer und Blech, nicht himmelblau
+    r,g,b=colorsys.hsv_to_rgb(h,min(s,sat),min(hi,max(lo,v))); return max(1,round(r*31)<<11|round(g*63)<<5|round(b*31))
 SATT=.2 if ZIEL=='dubai' else .55      # gemalte Kartenfarben sind dort oft grell
-def farben(b): return rgb565(b.get('fc') if b.get('fc')!='#000000' else None,SATT,.3,.97),rgb565(b.get('rc'),.62,.16,.92),WMAT.get(b.get('fm'),0)|DMAT.get(b.get('rm'),0)<<4
+def farben(b): return rgb565(b.get('fc') if b.get('fc')!='#000000' else None,SATT if not ZIEL or b['H']+(b.get('mn') or 0)<45 else .2,.3,.97),rgb565(b.get('rc'),.62,.16,.92,True),WMAT.get(b.get('fm'),0)|DMAT.get(b.get('rm'),0)<<4
 if not ZIEL and os.path.exists('public/world/ubahn.json'):
     for L_,l in json.load(open('public/world/ubahn.json')).items():
         n=len(l['x']); z=[shapely.LineString([(l['x'][i],l['z'][i]),(l['x'][i+1],l['z'][i+1])]).buffer(5) for i,c in enumerate(l['k']) if c!='u']
@@ -328,7 +366,9 @@ def chunk(k):
         return b
     L=[i for i in bb.get(k,[]) if i not in SKIP]; o+=struct.pack('<H',len(L))
     for i in L:
-        b=bld[i]; g=b['g']; c=np.asarray(g.exterior.coords)[:-1]; hs=dem(c[:,0],c[:,1]); sh=shop.get(i); kd=sh.most_common(1)[0][0] if sh else ART.get(b['cls'],0)
+        b=bld[i]; g=b['g']; c=np.asarray(g.exterior.coords)[:-1]; hs=dem(c[:,0],c[:,1]); sh=shop.get(i)
+        if ZIEL and VORF.intersects(g): sh=None; b['s']=9 if b['s']==8 else b['s']      # Terminals und Hallen am Vorfeld ohne Auslagen
+        kd=sh.most_common(1)[0][0] if sh else ART.get(b['cls'],0)
         R=[g.exterior,*g.interiors]; wf,df,mt=farben(b)
         o+=struct.pack('<BBBBHHHHHBBB',b['s'],b['seed'],min(b['F'],255),min(255,kd|((min(sh.total(),15) if sh else 0)<<4)),round(b['H']*20),max(0,round((hs.min()-100)*HY)),round(min(b['mn'],300)*20),wf,df,mt,min(255,int((hs.max()-hs.min())*10)),len(R))
         for r,(cv,st) in zip(R,b['edges']):

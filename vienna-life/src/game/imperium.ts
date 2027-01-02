@@ -33,7 +33,14 @@ type Gegend = [number, number, number, number, string]
 export const LAENDER: Record<string, { name: string; basis: number; rest: string; G: Gegend[] }> = {
   riviera: { name: 'Monaco und Côte d’Azur', basis: 8200, rest: 'Côte d’Azur', G: [[0, 0, 2100, 38000, 'Monte-Carlo'], [-7750, 5950, 2400, 17000, 'Cap Ferrat'], [-13000, 4600, 3200, 3600, 'Nizza']] },
   engadin: { name: 'St. Moritz', basis: 9800, rest: 'Oberengadin', G: [[0, 0, 1700, 17500, 'St. Moritz Dorf und Bad'], [3700, -2600, 1600, 3500, 'Celerina']] },
-  dubai: { name: 'Dubai', basis: 3600, rest: 'Dubai', G: [[0, 0, 2600, 9500, 'Downtown'], [-13500, 12900, 2800, 6400, 'Dubai Marina'], [-13700, 9400, 3000, 12500, 'Palm Jumeirah']] }
+  dubai: { name: 'Dubai', basis: 3600, rest: 'Dubai', G: [[0, 0, 2600, 9500, 'Downtown'], [-13500, 12900, 2800, 6400, 'Dubai Marina'], [-13700, 9400, 3000, 12500, 'Palm Jumeirah']] },
+  london: { name: 'London', basis: 9200, rest: 'London', G: [[-1000, -250, 1100, 29000, 'Mayfair'], [-2500, 900, 1300, 24000, 'Knightsbridge und Kensington'], [3000, -600, 1200, 12500, 'City of London'], [7500, 400, 1200, 10500, 'Canary Wharf'], [-100, 200, 1900, 17500, 'Westminster und Soho']] },
+  newyork: { name: 'New York', basis: 10500, rest: 'New York', G: [[700, -1800, 900, 36000, 'Central Park South'], [1900, -3000, 1500, 22000, 'Upper East Side'], [-900, 2700, 1300, 21000, 'SoHo und Tribeca'], [-2150, 4500, 1000, 14500, 'Financial District'], [0, -300, 1900, 18500, 'Midtown']] },
+  paris: { name: 'Paris', basis: 9800, rest: 'Paris', G: [[-1100, -200, 1100, 24000, 'Goldenes Dreieck'], [1200, 1500, 1100, 17500, 'Saint-Germain'], [3000, 1000, 1000, 15000, 'Le Marais'], [-2600, 200, 1300, 15500, 'Passy'], [600, -200, 1100, 18500, 'Vendôme und Oper']] },
+  zuerich: { name: 'Zürich', basis: 12500, rest: 'Zürich', G: [[0, 100, 900, 24500, 'Altstadt und Bahnhofstrasse'], [1000, 1500, 1500, 21500, 'Seefeld'], [1600, 300, 1100, 20500, 'Zürichberg']] },
+  kitz: { name: 'Kitzbühel', basis: 9200, rest: 'Raum Kitzbühel', G: [[0, 0, 1300, 16500, 'Kitzbühel Altstadt'], [-1700, -1200, 1300, 14500, 'Schwarzsee']] },
+  lech: { name: 'Lech am Arlberg', basis: 14500, rest: 'Arlberg', G: [[0, 0, 800, 21500, 'Lech'], [-950, -400, 600, 24500, 'Oberlech'], [1500, 4370, 900, 18500, 'Zürs']] },
+  aspen: { name: 'Aspen', basis: 14500, rest: 'Raum Aspen', G: [[100, 100, 1300, 31000, 'Downtown Aspen'], [200, -1500, 1100, 33000, 'Red Mountain'], [-11130, -2100, 2200, 17500, 'Snowmass']] }
 }
 const gegend = (L: typeof LAENDER[string], x: number, z: number) => L.G.find(q => Math.hypot(x - q[0], z - q[1]) < q[2])
 export const landO = (o: { welt?: string; flat?: string }) => o.welt ?? (o.flat ? landVon(o.flat) : 'wien')

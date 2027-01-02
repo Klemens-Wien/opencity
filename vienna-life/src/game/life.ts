@@ -3,14 +3,14 @@ import { std } from '../render/materials'
 import * as S from './state'
 import type { Tasks } from './jobs'
 import { euro, byId } from '../vehicles/data'
-import { ATMS, atmPos, isOpen, hoursText } from './places'
+import { ATMS, atmName, atmPos, isOpen, hoursText } from './places'
 import { Police } from './police'
 import { Jagd } from '../air/jagd'
 import { fine, stars } from './wanted'
 import { owner } from '../interior/houses'
 import { club } from '../interior/club'
 import { floorName, houseId, lookOf, parseHouse, resident, units, type HouseKey } from './houseid'
-import { DYN, foyerOf, FURN, homeDeco, siteDef, PLACES, front } from '../interior/sites'
+import { DYN, hier, foyerOf, FURN, homeDeco, siteDef, PLACES, front } from '../interior/sites'
 /** Freiwilliges Stadtleben: Einkaufen, Bank, Spital, Polizei, Hotel, Bahnhof, Einrichtung. Nichts davon ist eine Aufgabe. */
 type Item = [string, number, number, number]
 const ORT: Record<string, string> = { groceries: 'Supermarkt', bakery: 'Bäckerei', icecream: 'Eissalon', bar: 'Hotelbar', heurige: 'Heuriger' }
@@ -69,7 +69,7 @@ export function setupLife(T: Tasks) {
     buy(k: string) { if (!S.pay(T.st, FURN[k].cost, FURN[k].name)) return 'Dafür reicht dein Geld nicht.'; deco(T.st.home).store.push(k); return null }
   }
   // ---------- Bankomaten in der Stadt ----------
-  const M = new THREE.Group(), box = new THREE.BoxGeometry(.72, 1, .1), scr = new THREE.BoxGeometry(.44, .3, .02), blue = std({ color: 0x1f3f66, roughness: .4 }), lite = std({ color: 0x8fd0f0, emissive: 0x4aa8d8, emissiveIntensity: .8 }), top = std({ color: 0xf4c95d, emissive: 0xf4c95d, emissiveIntensity: .35 }); ATMS.forEach(([, n], i) => { const p = atmPos(i), y = g.world.ground.terrain(p.x + p.nx, p.z + p.nz), G = new THREE.Group(); const b = new THREE.Mesh(box, blue), s = new THREE.Mesh(scr, lite), t = new THREE.Mesh(box, top); b.position.set(0, 1.3, .05); s.position.set(0, 1.45, .11); t.scale.set(1, .16, 1.3); t.position.set(0, 1.9, .06); G.add(b, s, t); G.position.set(p.x, y, p.z); G.rotation.y = Math.atan2(p.nx, p.nz); M.add(G); g.extra.push({ x: p.x + p.nx * .8, z: p.z + p.nz * .8, r: 1.5, y: y, label: n, cb: () => A.atm(null, null as any, null) }) }); g.scene.add(M); g.atms = M
+  const M = new THREE.Group(), box = new THREE.BoxGeometry(.72, 1, .1), scr = new THREE.BoxGeometry(.44, .3, .02), blue = std({ color: 0x1f3f66, roughness: .4 }), lite = std({ color: 0x8fd0f0, emissive: 0x4aa8d8, emissiveIntensity: .8 }), top = std({ color: 0xf4c95d, emissive: 0xf4c95d, emissiveIntensity: .35 }); ATMS.forEach(([ort], i) => { if (!hier(siteDef(ort).place)) return; const n = atmName(i), p = atmPos(i), y = g.world.ground.terrain(p.x + p.nx, p.z + p.nz), G = new THREE.Group(); const b = new THREE.Mesh(box, blue), s = new THREE.Mesh(scr, lite), t = new THREE.Mesh(box, top); b.position.set(0, 1.3, .05); s.position.set(0, 1.45, .11); t.scale.set(1, .16, 1.3); t.position.set(0, 1.9, .06); G.add(b, s, t); G.position.set(p.x, y, p.z); G.rotation.y = Math.atan2(p.nx, p.nz); M.add(G); g.extra.push({ x: p.x + p.nx * .8, z: p.z + p.nz * .8, r: 1.5, y: y, label: n, cb: () => A.atm(null, null as any, null) }) }); g.scene.add(M); g.atms = M
   g.onTick = dt => pol.update(dt); void isOpen; void hoursText; return api
 }
 const pick = <X>(a: X[]) => a[Math.floor(Math.random() * a.length)]

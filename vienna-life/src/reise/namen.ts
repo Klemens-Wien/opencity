@@ -1,4 +1,5 @@
 import { WELT, type WeltId } from './ziel'
+import { NAMEN2 } from './namen2'
 /** Allgemeine Orte heißen in jedem Land anders: Name, Adresse, Schild und Unterzeile über dem Eingang. Alle Häuser und Marken sind erfunden. */
 type N = [name: string, adr: string, schild?: string, unter?: string]
 const NAMEN: Partial<Record<WeltId, Record<string, N>>> = {
@@ -24,6 +25,6 @@ const NAMEN: Partial<Record<WeltId, Record<string, N>>> = {
     hotel: ['Hotel Khor', 'Deira, am Creek', 'HOTEL KHOR'], moebel: ['Wohnhaus Barsha', 'Al Barsha', 'WOHNHAUS'], yachthaus: ['Maison Nautique Dubai', 'Dubai Marina'], heli1: ['Heliport Marina', 'am Yachthafen'], naschmarkt: ['Gewürzsouk', 'Deira, Altstadt am Creek'], tank1: ['Tankstelle Business Bay', 'an der Stadtautobahn'], tank2: ['Tankstelle Barsha', 'Al Barsha'], tank3: ['Tankstelle Karama', 'Karama']
   }
 }
-export const LOKAL: Record<string, N> = NAMEN[WELT.id] ?? {}
+export const LOKAL: Record<string, N> = NAMEN[WELT.id] ?? NAMEN2[WELT.id] ?? {}
 /** Benennt die Orte der geladenen Welt um */
 export const benenne = (D: { id: string; name: string; adr: string }) => { const n = LOKAL[D.id]; if (n) { D.name = n[0]; D.adr = n[1] } }

@@ -1,7 +1,12 @@
 """Stellplätze für Privatjets auf dem Vorfeld am Privatterminal eines Reiseziels (fehlen in OSM). Aufruf: ZIEL=… python tools/geo/stellplaetze.py"""
 import json,math,os,shapely
 z=os.environ['ZIEL']; f=f'public/{z}/airport.json'; A=json.load(open(f)); G=json.load(open('src/reise/orte.json'))[z]['gacenter']; g=shapely.Point(G['x'],G['z'])
-P=[shapely.make_valid(shapely.Polygon(p)) for p in A['aprons'] if len(p)>3]; P=[p for p in P if p.distance(g)<260 and p.area>6000]; ap=min(P,key=lambda p:p.distance(g))
+if not A["aprons"] or not A["runways"] or not A["stands"]: print("keine Abstellflächen"); raise SystemExit
+P=[shapely.make_valid(shapely.Polygon(p)) for p in A['aprons'] if len(p)>3]; Q=[p for p in P if p.distance(g)<260 and p.area>6000]
+if not Q:      # Vorfeld in viele kleine Flächen geteilt: zusammenfassen, Häuser abziehen
+    import pickle; H=[o['g'].buffer(3) for o in pickle.load(open(os.environ['GEO']+'/buildings.pkl','rb'))[0] if o['g'].distance(g)<400]
+    U=shapely.union_all([p.buffer(14) for p in P if p.distance(g)<300]).difference(shapely.union_all(H)); Q=[max(getattr(U,'geoms',[U]),key=lambda p:p.area)]
+P=Q; ap=min(P,key=lambda p:p.distance(g))
 A['stands']=[s for s in A['stands'] if not str(s.get('ref','')).startswith('PJ')]
 alt=[shapely.Point(s['x'],s['z']) for s in A['stands']]; r=min(A['runways'],key=lambda r:shapely.LineString([r['a'],r['b']]).distance(g)); dx,dz=r['b'][0]-r['a'][0],r['b'][1]-r['a'][1]; L=math.hypot(dx,dz); dx/=L; dz/=L
 nx,nz=dz,-dx                                                   # Nase zur Piste

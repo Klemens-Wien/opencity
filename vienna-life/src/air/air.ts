@@ -53,6 +53,9 @@ export class Air implements Ride {
     const i = await g.ui.ask('Helikopterplatz', da ? 'Alles bereit, das Randfeuer leuchtet.' : 'Der Platz ist frei. Was darf es sein?', L.map(q => ({ t: q.t, s: q.s }))); if (i >= 0) L[i].f()
   }
   /** Eigene Maschine an einen anderen Platz stellen */
+  /** Maschine für einen gebuchten Flug aufs Vorfeld stellen, mit Ort der Tür. In Orten ohne Piste steht ein Hubschrauber da. */
+  bereit(id: string, col: number, reg: string, line?: number) { const g = this.g, m = craft(id), P = FL.platz, [x, z, yaw] = this.tr.stands.length ? this.slot(id) : [P[0] + 14, P[1] + 4, P[2]] as [number, number, number], y = this.height(x, z), G = staticCraft(m, line === undefined ? ownLivery(m, col, reg) : airline(line, reg)), W: number[] = [], k = -9999; G.position.set(x, y, z); G.rotation.y = yaw; g.scene.add(G); this.tr.walls(W, x, z, yaw, m, y); g.world.ground.addWalls(k, new Float32Array(W)); return { x, y, z, yaw, tuer: this.door(x, z, yaw, id), weg: () => { G.removeFromParent(); g.world.ground.dropWalls(k) } } }
+  tuer(o: S.OwnedCraft) { return this.door(o.x, o.z, o.yaw, o.id) }
   stelle(o: S.OwnedCraft, p: { x: number; y: number; z: number; yaw: number }) { const g = this.g, k = this.parked.get(o.uid); if (k) { k.g.removeFromParent(); this.parked.delete(o.uid); g.world.ground.dropWalls(-1000 - o.uid) } o.x = p.x; o.y = p.y; o.z = p.z; o.yaw = p.yaw; this.manage(); g.save() }
   /** Reiseflug laut Flugplan, gesetzt vom Reisesystem */ reise: () => Game['near'] = () => null
   /** Eigene Maschine auf einen freien Platz am Flughafen stellen */

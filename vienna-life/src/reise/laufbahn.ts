@@ -1,9 +1,10 @@
 import * as S from '../game/state'
+import { landVon } from '../game/houseid'
 import { craft } from '../air/data'
 import { byId } from '../vehicles/data'
 /** Internationale Laufbahn: langfristige Ziele, die aus dem Besitz im Spielstand folgen */
 export interface Ziel { id: string; t: string; s: string; soll: number; geld?: boolean; ist: (s: S.State) => number }
-const laender = (s: S.State) => (s.reisen?.war ?? []).filter(w => w !== 'wien').length, heime = (s: S.State) => s.own.length, art = (i: string) => i.startsWith('rv_') ? 'rv' : i.startsWith('en_') ? 'en' : i.startsWith('zh_') ? 'zh' : i.startsWith('db_') ? 'db' : 'wien'
+const laender = (s: S.State) => (s.reisen?.war ?? []).filter(w => w !== 'wien').length, heime = (s: S.State) => s.own.length, art = (i: string) => landVon(i)
 const autos = (s: S.State) => S.autos(s).filter(c => !c.leih && !c.stolen && !c.fuer), super_ = (s: S.State) => autos(s).filter(c => byId(c.id).price >= 250000).length, jets = (s: S.State) => S.flieger(s).filter(o => craft(o.id).kind === 'jet'), yachten = (s: S.State) => (s.yacht ?? []).filter(y => !y.bis)
 export const ZIELE: Ziel[] = [
   { id: 'r1', t: 'Erste Auslandsreise', s: 'Flieg in ein anderes Land', soll: 1, ist: laender }, { id: 'r2', t: 'Weltenbummler', s: 'Besuche zwei Reiseziele', soll: 2, ist: laender }, { id: 'r3', t: 'Vielflieger', s: 'Unternimm zehn Flüge', soll: 10, ist: s => s.reisen?.n ?? 0 }, { id: 'r4', t: 'Einmal um den Erdball', s: 'Sammle 40 000 Flugkilometer', soll: 40000, ist: s => Math.round(s.reisen?.km ?? 0) },

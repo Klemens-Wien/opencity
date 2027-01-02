@@ -3,12 +3,14 @@ import { GB, splitPoly, obb, ccw, inset, type P2 } from './geo'
 import { L, ROOF0 } from './format'
 import type { World } from './world'
 import { lit, std, U } from '../render/materials'
+import { DAHEIM, WELT } from '../reise/ziel'
+import { MONU, umbau, zutaten, type Cfg } from './monumente'
 interface Part { p: P2[][]; h: number | null; mn: number; f: number | null; rs: string | null; rh: number | null; rc: string | null; ro: string | null; rd: number | null; fc: string | null; n: string }
 export interface LM { key: string; name: string; x: number; z: number; h: number | null; outline: P2[][]; parts: Part[] }
 type RGB = [number, number, number]
 const hex = (s: string): RGB => /^#[0-9a-f]{6}$/i.test(s) ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) as RGB : [200, 195, 185]
-interface Cfg { col: RGB; bay: number; fl: number; g: number; p: number; u: number; def: number; bal?: boolean; roof?: number; rcol?: RGB }
 const STONE: RGB = [224, 214, 192], CFG: Record<string, Cfg> = {
+  ...MONU,
   steph: { col: [196, 184, 156], bay: 6.4, fl: 15, g: L.lancet, p: L.lancet, u: L.lancet, def: 15 }, votiv: { col: [226, 220, 206], bay: 5, fl: 13, g: L.lancet, p: L.lancet, u: L.lancet, def: 15 },
   rathaus: { col: [214, 202, 176], bay: 4.2, fl: 7.4, g: L.lancet, p: L.lancet, u: L.lancet, def: 26 }, oper: { col: [222, 206, 172], bay: 4.6, fl: 7.6, g: L.rich_g, p: L.rich_p1, u: L.rich_u, def: 17, bal: true },
   karl: { col: [240, 232, 212], bay: 5, fl: 9, g: L.bar_p, p: L.bar_p, u: L.bar_u, def: 20, bal: true }, peter: { col: [236, 226, 204], bay: 4, fl: 9, g: L.bar_p, p: L.bar_u, u: L.bar_u, def: 22 },
@@ -55,7 +57,7 @@ export class Landmarks {
     const gold = std({ color: 0xd9a23a, metalness: 1, roughness: .28 }), W = this.w, H = (x: number, z: number) => W.ground.terrain(x, z)
     data.forEach((l, li) => {
       const c = CFG[l.key]; if (!c) return; const rings = l.outline.map(ccw), pts = rings[0], y0 = Math.min(...pts.map(p => H(p[0], p[1]))) - .6, g = new GB(l.x, y0, l.z), t = new GB(l.x, y0, l.z), au = new GB(l.x, y0, l.z); g.seed = 31 + li
-      const parts = l.parts.filter(p => (p.h ?? 0) > 0 || p.f), base = y0 + .6
+      const neu = MONU[l.key], um = neu ? umbau(l) : null, parts = (um?.parts ?? l.parts).filter(p => (p.h ?? 0) > 0 || p.f), base = y0 + .6
       if (l.key === 'donauturm') { this.donauturm(g, l, base) } else if (l.key === 'gloriette') this.gloriette(g, l, base)
       else {
         // Grundkörper nur dort, wo keine Bauteile die Fläche erklären
@@ -63,17 +65,18 @@ export class Landmarks {
         const deckt = dach.size / Math.max(1, flaeche.size), bh = l.key === 'schoenbrunn' ? 20 : Math.max(l.h ?? 0, c.def)
         if (deckt > .9) { const lo = Math.max(3, Math.min(...parts.filter(p => p.mn < 1).map(p => (p.h ?? 4) - (p.rh ?? 0))) - .6); if (deckt < .995) for (const k of this.outer(l.outline)) Q.push({ p: k.map(r => inset(ccw(r), r === k[0] ? .35 : -.35)), h: lo, mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: 'kern' }) }
         else if (l.key === 'hofburg' || l.key === 'schoenbrunn' || l.key === 'belvu') { for (const k of this.outer(l.outline)) Q.push({ p: k, h: l.key === 'hofburg' ? 21 : l.key === 'belvu' ? 9 : 22.5, mn: 0, f: null, rs: 'mansard', rh: l.key === 'belvu' ? 3 : 4.2, rc: l.key === 'schoenbrunn' ? '#6a4a40' : '#6ebe9f', ro: null, rd: null, fc: null, n: '' }) }
+        else if (neu) { const lo = um?.h ?? Math.min(26, Math.max(6, ...parts.filter(p => p.mn < 1).map(p => (p.h ?? 4) - (p.rh ?? 0))) * .8), ms = l.key === 'louvre' || l.key === 'kstein' && WELT.id === 'paris' && !parts.length; for (const k of this.outer(l.outline)) Q.push({ p: k, h: lo + (ms ? 5 : 0), mn: 0, f: null, rs: ms ? 'mansard' : 'flat', rh: ms ? 5 : 0, rc: ms ? '#6f767c' : null, ro: null, rd: null, fc: null, n: '' }) }
         else for (const k of this.outer(l.outline)) Q.push({ p: k, h: l.key === 'dc' || l.key === 'millennium' ? 8 : Math.min(bh, 26), mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' })
         if (l.key === 'schoenbrunn') Q.push({ p: [TERRASSE], h: 6.6, mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' })
         if (l.key === 'rathaus') Q.push({ p: [STUFE], h: 2.3, mn: 0, f: null, rs: 'flat', rh: 0, rc: null, ro: null, rd: null, fc: null, n: '' })
         for (const p of entflechten([...Q, ...parts])) this.part(g, t, au, l, c, p, base)
-        this.extras(g, au, l, base)
+        if (neu) zutaten(this, g, au, l, base); else this.extras(g, au, l, base)
       }
       for (const [b, m] of [[g, W.mats.wall], [t, roofMat], [au, gold]] as [GB, THREE.Material][]) if (b.i.length) { const o = new THREE.Mesh(b.geometry(), m); o.position.set(l.x, y0, l.z); o.castShadow = o.receiveShadow = true; o.name = l.key; this.group.add(o) }
       const e: number[] = []; for (const r of rings) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; e.push(a[0], a[1], b[0], b[1], y0 - 2, y0 + 30) }
       if (l.key !== 'gloriette') W.ground.addWalls(-100 - li, new Float32Array(e))
     })
-    W.ground.addWalls(-91, new Float32Array(this.kol)); this.pest(-201.2, -23.4); this.riesenrad(1737, -901); this.group.updateMatrixWorld(true)
+    W.ground.addWalls(-91, new Float32Array(this.kol)); if (DAHEIM) { this.pest(-201.2, -23.4); this.riesenrad(1737, -901) } this.group.updateMatrixWorld(true)
   }
   /** Gruppiert Ringe zu Außenring + Löchern */
   private outer(R: P2[][]) { const inP = (p: P2, r: P2[]) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c }; const out: P2[][][] = []; for (const r of R) { const h = out.find(o => inP(r[0], o[0])); if (h) h.push(r); else out.push([r]) } return out }
@@ -89,7 +92,7 @@ export class Landmarks {
   private part(g: GB, t: GB, au: GB, l: LM, c: Cfg, p: P3, base: number) {
     const o0 = p.out ?? 0, R = [inset(ccw(p.p[0]), -o0), ...p.p.slice(1).map(r => inset(ccw(r), o0).reverse() as P2[])], r = R[0], h = (p.h ?? (p.f ?? 1) * 4) + (p.auf ?? 0), rs = p.rs ?? 'flat', o = obb(r), goth = c.u === L.lancet
     let rh = rs === 'flat' ? 0 : p.rh ?? (rs === 'gabled' ? o.hw * 1.1 : 3); rh = Math.min(rh, h - p.mn); const y0 = base + p.mn, ye = base + h - rh, gold = p.rc?.toUpperCase() === '#FFD700', col: RGB = l.key === 'steph' ? c.col : p.fc && l.key !== 'dc' ? hex(p.fc).map(v => Math.min(255, v * 1.06)) as RGB : c.col
-    const rc = p.rc ? hex(p.rc) : [120, 118, 112], G = rc[1] > rc[0] + 12, spire = (rs === 'pyramidal' || rs === 'onion' || rs === 'dome') && r.length >= 5, rl = goth && spire ? L.ash : G ? ROOF0 + 2 : rs === 'flat' ? ROOF0 + 4 : ROOF0 + 3, rcol: RGB = rl === L.ash ? col : G ? [255, 255, 255] : [190, 188, 184]
+    const rc = p.rc ? hex(p.rc) : [120, 118, 112], G = rc[1] > rc[0] + 12 && rc[1] >= rc[2] - 8, spire = (rs === 'pyramidal' || rs === 'onion' || rs === 'dome') && r.length >= 5, rl = goth && spire ? L.ash : G ? ROOF0 + 2 : rs === 'flat' ? ROOF0 + 4 : ROOF0 + 3, rcol: RGB = rl === L.ash ? col : G ? [255, 255, 255] : MONU[l.key] && p.rc ? rc.map(v => Math.min(235, v * 1.15 + 34)) as RGB : [190, 188, 184]
     const cyl = r.length > 12 && o.hl < 9 && o.hl / o.hw < 1.15
     let f = (_x: number, _z: number) => 0, cuts: [number, number, number, number][] = []; const D = (x: number, z: number) => -(x - o.cx) * o.uz + (z - o.cz) * o.ux, E = (x: number, z: number) => (x - o.cx) * o.ux + (z - o.cz) * o.uz
     if (rs === 'gabled') { const ac = p.ro === 'across'; f = (x, z) => rh * Math.max(0, 1 - Math.abs(ac ? E(x, z) / o.hl : D(x, z) / o.hw)); cuts = [ac ? [o.cx, o.cz, o.ux, o.uz] : [o.cx, o.cz, -o.uz, o.ux]] }

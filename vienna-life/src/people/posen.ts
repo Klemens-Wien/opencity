@@ -71,6 +71,12 @@ export const HALT: Record<string, Haltung> = {
   blind(W) { const k = at(W, 5); arm(W, false, V(.105, k.y - .01, k.z + .14), V(.5, -1, .15)); arm(W, true, V(-.105, k.y - .01, k.z + .14), V(-.5, -1, .15)) },
   /** Hält ein Paket vor dem Bauch hin */
   gibt(W, h) { const k = h / 1.75; arm(W, false, V(.11, 1.06 * k, .36), V(1, -.8, -.3)); arm(W, true, V(-.11, 1.06 * k, .36), V(-1, -.8, -.3)); rot(W, 5, 5, 5, X, .1) },
+  /** Händedruck: rechte Hand zur Mitte, leichtes Auf und Ab */
+  schuettel(W, h, t) { const k = h / 1.75; arm(W, true, V(-.03, 1.03 * k + Math.sin(t * 7) * .018 * Math.max(0, 1 - t * .32), .47), V(-1, -.7, -.2)); arm(W, false, V(.21, at(W, 0).y - .04, .05), V(.6, 0, -1)); rot(W, 1, 23, 1, X, .05) },
+  /** Sitzt am Tisch und unterschreibt */
+  schreibt(W, _h, t) { const s = at(W, 16); arm(W, true, V(-.05 + Math.sin(t * 9) * .012 - (t % 2.6) * .03, s.y - .36 + Math.abs(Math.sin(t * 11)) * .006, .44), V(-1, -.3, -.1)); arm(W, false, V(.16, s.y - .37, .4), V(1, -.3, -.1)); rot(W, 5, 5, 5, X, .32); rot(W, 1, 23, 1, X, .07) },
+  /** Hält ein Namensschild vor der Brust */
+  schild(W, h) { const k = h / 1.75; arm(W, false, V(.17, 1.12 * k, .29), V(1, -.8, -.3)); arm(W, true, V(-.17, 1.12 * k, .29), V(-1, -.8, -.3)) },
   /** Hebt das Glas */
   prost(W, h, t) { const k = h / 1.75, s = at(W, 16); arm(W, true, V(-.1, s.y - .02 + Math.sin(t * 2) * .01, s.z + .4 * k), V(-1, -.7, 0)) },
   /** Winkt mit erhobener Hand; t in Sekunden */

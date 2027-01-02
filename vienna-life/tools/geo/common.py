@@ -40,6 +40,30 @@ if SKI and os.path.exists(SKI):              # Pisten sind planiert: Quergefäll
     _im = Image.new('L', HG.shape[::-1]); _dr = ImageDraw.Draw(_im)
     for _p in _json.load(open(SKI))['pisten']: _dr.line([((x-gx[0])/G, (z-gz[0])/G) for x, z in _p['p']], fill=255, width=max(3, round(_p['b']/G)))
     _m = np.clip(gaussian_filter(np.array(_im)/255., 1.6)*1.5, 0, 1); HG = HG*(1-_m) + gaussian_filter(HG, 2.6)*_m
+def galerie(k):
+    """Lawinengalerien und kurze Tunnel im Hang: Steigt das Gelände darüber nur so wie eine Straße, bleibt das Stück offen befahrbar."""
+    if W.get('stil') != 'alpen' or k.geom_type != 'LineString' or k.length < 1: return False
+    n = max(2, int(k.length/60)+1); p = np.array([k.interpolate(d).coords[0] for d in np.linspace(0, k.length, n)]); q = np.abs(np.diff(dem(p[:,0], p[:,1])))/(k.length/(n-1))
+    return q.max() < .25 and np.median(q) < .1
+if W.get('stil') == 'alpen':                 # Trasse der Galerien ebnen: gleichmäßiges Längsprofil, zum Hang hin auslaufend
+    from shapely.ops import substring as _sub
+    _w = np.zeros_like(HG); _h = np.zeros_like(HG)
+    for _s in load('segment', ['class', 'road_flags', 'geometry']):
+        if _s['class'] not in ('primary','secondary','tertiary','residential','unclassified'): continue
+        for _f in _s['road_flags'] or []:
+            if 'is_tunnel' not in _f['values'] or _s['g'].geom_type != 'LineString': continue
+            _a, _b = _f.get('between') or [0, 1]; _k = _sub(_s['g'], _a, _b, normalized=True)
+            if _k.geom_type != 'LineString' or _k.length < 20 or not galerie(_k): continue
+            _d1 = np.arange(0, _k.length + 2, 4.); _p = np.array([_k.interpolate(d).coords[0] for d in _d1]); _y = gaussian_filter(dem(_p[:,0], _p[:,1]), 14, mode='nearest')
+            _e = np.clip(np.minimum(_d1, _k.length - _d1)/40, .15, 1)
+            for (_px, _pz), _v, _q in zip(_p, _y, _e):
+                _i, _j = int((_pz-gz[0])/G), int((_px-gx[0])/G)
+                for _r in range(_i-3, _i+5):
+                    for _c in range(_j-3, _j+5):
+                        if 0 <= _r < HG.shape[0] and 0 <= _c < HG.shape[1]:
+                            _g = np.clip((26 - np.hypot(gx[_c]-_px, gz[_r]-_pz))/14, 0, 1)*_q
+                            if _g > _w[_r, _c]: _w[_r, _c] = _g; _h[_r, _c] = _v
+    HG = HG*(1-_w) + _h*_w
 def polys(g):
     if g is None or g.is_empty: return []
     if g.geom_type == 'Polygon': return [g]

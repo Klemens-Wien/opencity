@@ -1,11 +1,12 @@
 import { WELT, type WeltId } from './ziel'
+import { LEBEN2 } from './leben2'
 import type { Treff } from '../game/liebe'
 import type { Sehens, Tour } from '../game/ausfahrt'
 /** Verabredungen, Sehenswürdigkeiten und Chauffeurrunden außerhalb Wiens */
 const O = (id: string, n: string, [x, z, vx, vz]: [number, number, number, number], h: number, nah: string, ort: string, mehr: string, paar: [string, string]): Sehens => ({ id, n, x, z, h, vx, vz, nah, ort, mehr, paar })
 /** Mitte des Wüstencamps in Dubai */
 export const WUESTE: [number, number] = [8500, 14650]
-interface Leben { treffs: Treff[]; sehens: Sehens[]; touren: Tour[] }
+export interface Leben { treffs: Treff[]; sehens: Sehens[]; touren: Tour[] }
 const LEBEN: Partial<Record<WeltId, Leben>> = {
   riviera: {
     treffs: [
@@ -62,6 +63,6 @@ const LEBEN: Partial<Record<WeltId, Leben>> = {
     touren: [{ id: 'dgross', name: 'Große Runde durch Dubai', text: 'Von der Altstadt am Creek bis zur Marina, mit Aussteigen', S: ['dsouk', 'dframe', 'dmuseum', 'dburj', 'darab', 'dmarina'] }, { id: 'dlicht', name: 'Lichterfahrt durch Downtown', text: 'Ihr bleibt sitzen, der Chauffeur erzählt', S: ['dframe', 'dmuseum', 'dburj'], durch: true }]
   }
 }
-export const HIER: Leben | null = LEBEN[WELT.id] ?? null
+export const HIER: Leben | null = LEBEN[WELT.id] ?? LEBEN2[WELT.id] ?? null
 /** Alle auswärtigen Treffpunkte, damit alte Verabredungen lesbar bleiben */
-export const AUSWAERTS: Treff[] = Object.values(LEBEN).flatMap(l => l!.treffs)
+export const AUSWAERTS: Treff[] = [...Object.values(LEBEN), ...Object.values(LEBEN2)].flatMap(l => l!.treffs)

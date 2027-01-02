@@ -1,4 +1,5 @@
 import type { Lage } from './satz'
+import { FUNK, ortlich } from '../reise/funk'
 /** Moderation, Nachrichten und Werbung der Sender. Alle Sender, Firmen und Personen sind erfunden. */
 export interface Sender { name: string; g: Lage; rate: number; motto: string; T: [datei: string, titel: string, ansage: string][]; plausch: string[] }
 export const SENDER: Record<string, Sender> = {
@@ -15,3 +16,10 @@ export const VERKEHR = ['Der Verkehr: Auf der Tangente geht es zäh voran, wie j
 export const NACHRICHT: [string, string][] = [['', 'Das Riesenrad bekommt neue Glühbirnen. Es sind genau so viele wie vorher.'], ['', 'Im Tiergarten Schönbrunn hat ein junger Pinguin schwimmen gelernt.'], ['', 'Die Stadt pflanzt tausend neue Bäume. Der erste steht schon.'], ['', 'Ein Kaffeehaus im Ersten hat einen Gast geehrt, der seit vierzig Jahren am selben Tisch sitzt.'], ['', 'Am Naschmarkt streiten zwei Standler, wer die besseren Oliven hat. Die Kundschaft kostet gern weiter.'], ['', 'Die Philharmonie sucht eine verlorene Triangel. Hinweise nimmt jeder Portier entgegen.'], ['', 'In der Lobau wurde ein Biber gesichtet, der einen Wegweiser gefällt hat.'], ['winter', 'Am Rathausplatz haben Christkindlmarkt und Eisbahn geöffnet.'], ['sommer', 'Am Rathausplatz läuft jeden Abend Kino unter freiem Himmel.'], ['firma', 'Ein neues Unternehmen macht in Wien von sich reden. Die Branche schaut genau hin.'], ['bau', 'In Wien wird kräftig gebaut. Mehrere alte Häuser bekommen gerade ein neues Gesicht.'], ['immo', 'Auf dem Wohnungsmarkt sorgt ein neuer Name für Aufsehen. Ein Zinshaus nach dem anderen wechselt den Besitz.'], ['reich', 'Wer steckt hinter dem Vermögen, über das die ganze Stadt redet? Wir wissen es, sagen es aber nicht.'], ['fest', 'Die Karten für das nächste große Fest in der Stadt gehen weg wie warme Semmeln.'], ['wein', 'Am Nussberg wird fleißig gelesen. Der neue Jahrgang soll ein guter werden.'], ['liebe', 'Wien ist laut einer Umfrage die romantischste Stadt der Welt. Befragt wurden allerdings nur Wienerinnen und Wiener.'], ['gesucht', 'Die Polizei sucht in der Innenstadt nach einer auffälligen Person. Bitte Ruhe bewahren.']]
 export const WERBUNG = ['Werbung: Würstelstand Albertina. Außen knackig, innen heiß.', 'Werbung: Hauswartung Blitzblank. Wir kommen, bevor es tropft.', 'Werbung: Auktionshaus Goldhammer. Zum Ersten, zum Zweiten, zu Ihnen nach Hause.', 'Werbung: Fiakerfahrten ab Stephansplatz. Zwei Pferdestärken, kein Verbrauch.', 'Werbung: Akkubär. Laden Sie Ihr Auto, bevor es Sie anlädt.']
 export const NACH = ['Und jetzt die Kurznachrichten.', 'Das waren die Nachrichten.', 'Weiter mit Musik.']
+// Im Ausland meldet der Sender, was dort los ist
+if (FUNK) {
+  for (const q of GRUSS) q[1] = ortlich(q[1]); for (const k in WETTER) WETTER[k] = WETTER[k].filter(t => !/Donau/.test(t)).map(ortlich)
+  WETTER.nebel = ['Das Wetter: Dichter Nebel, bitte fahren Sie langsam.']; WETTER.heiss = ['Dazu wird es richtig heiß. Trinken Sie genug.']
+  VERKEHR.splice(0, VERKEHR.length, ...FUNK.verkehr, 'Der Verkehr: Keine Störungen. Das müssen wir uns im Kalender anstreichen.')
+  NACHRICHT.splice(0, NACHRICHT.length, ...NACHRICHT.filter(q => q[0] && !/Rathausplatz/.test(q[1])).map(q => [q[0], ortlich(q[1])] as [string, string]), ...FUNK.neu.map(t => ['', t] as [string, string]))
+}

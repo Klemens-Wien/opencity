@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { WELT } from '../reise/ziel'
+import { SKIORT } from './skiorte'
 import type { Game } from '../game/game'
 import { std } from '../render/materials'
 import { Kit } from './spass'
@@ -11,10 +13,12 @@ export const PARKS: ParkDef[] = [
   { id: 'flocke', n: 'Flockenpark', stufe: 'Anfänger', farbe: '#1f6fd0', text: 'Niedrige Boxen und kleine Kicker auf der breiten Princess-Piste. Zum Üben von 180ern und Grabs.', piste: 'Princess', s0: 2100, len: 400, tribuene: 3, E: [G('box', 60, -7, 7), K(70, 6, .9, 4.6, 3, 9), G('box', 130, -7, 8), K(140, 6, 1.1, 5, 4, 10), G('rail', 200, -7, 7), K(210, 6, 1.35, 5.8, 5, 12), G('tube', 275, -7, 7), K(290, 6, 1.6, 6.6, 6, 14)] },
   { id: 'alpina', n: 'Alpina Park', stufe: 'Hauptpark', farbe: '#c8102e', text: 'Der Slopestyle-Kurs: Rails, Rainbow und Tube, danach drei Kicker in Serie und ein Rail zum Schluss.', piste: 'Alpina', s0: 130, len: 440, tribuene: 8, E: [G('rail', 50, -5, 10), G('box', 50, 5, 10), G('rainbow', 105, -5, 9), G('tube', 105, 5, 9), K(160, 3.5, 2.1, 8, 11, 20, 7), K(160, -8, 1.2, 5.4, 4, 10, 5), K(235, 3.5, 2.5, 9, 12, 22, 7), K(235, -8, 1.3, 5.6, 4.5, 11, 5), K(312, 3.5, 2.9, 10, 13, 24, 7), K(312, -8, 1.4, 5.8, 5, 11, 5), G('rail', 385, 0, 12)] },
   { id: 'lanigiro', n: 'Big-Air-Schanze Lanigiro', stufe: 'Könner', farbe: '#14161a', text: 'Steiler Anlauf, hohe Schanze, langer Flug. Hier gehen Doppelsaltos und 720er.', piste: 'Lanigiro', s0: 10, len: 400, tribuene: 0, E: [K(105, 0, 3.9, 12, 16, 34, 8), G('rail', 212, -6, 14), G('rainbow', 212, 6, 11), K(285, 0, 3.1, 10, 15, 30, 8)] }]
+if (SKIORT) PARKS.forEach((p, i) => Object.assign(p, SKIORT!.parks[i]))
 export const BEWERBE: Bewerb[] = [
   { id: 'fs_slope', n: 'Slopestyle Engadin', text: 'Zwei Läufe durch den ganzen Alpina Park, der bessere zählt. Rails, Kicker, alles in einem Zug.', park: 'alpina', von: 0, bis: 430, versuche: 2, zaehlt: 1, stark: 3600, preis: 60000 },
   { id: 'fs_bigair', n: 'Big Air Lanigiro', text: 'Drei Sprünge über die große Schanze, die besten zwei zählen zusammen.', park: 'lanigiro', von: 0, bis: 190, versuche: 3, zaehlt: 2, stark: 2300, preis: 75000 },
   { id: 'fs_trick', n: 'Best Trick Session', text: 'Drei Versuche über die drei großen Kicker im Alpina Park. Nur der beste einzelne Trick zählt.', park: 'alpina', von: 95, bis: 385, versuche: 3, zaehlt: 1, einzel: true, stark: 1150, preis: 30000 }]
+if (SKIORT) BEWERBE.forEach((b, i) => { b.id += '_' + WELT.id; b.n = SKIORT!.bewerbe[i]; b.text = b.text.replaceAll('Alpina Park', SKIORT!.parks[1].n) })
 export interface Ding { E: Element; x: number; z: number; dx: number; dz: number; len: number; r: number; m: THREE.Object3D | null; /** Schneehöhe an beiden Enden des Geländers */ y0: number; y1: number }
 const SCHNEE = new THREE.Color(0xf3f7fb), BLAU = new THREE.Color(0x2b6fd6), SCHATTEN = new THREE.Color(0xd7e3ee)
 export class Park {

@@ -6,7 +6,7 @@ import { SIGHTS } from './game'
 import * as S from './state'
 import { CARS, byId, euro, loadNames, origName, saveNames, sortiment } from '../vehicles/data'
 import { SITES, PLACES, hier, siteDef, front, FURN, WALLS, FLOORS } from '../interior/sites'
-import { ATMS, CATS, atmPos, hoursText, info, isOpen } from './places'
+import { ATMS, atmName, CATS, atmPos, hoursText, info, isOpen } from './places'
 import { fmtWait } from '../transit/net'
 import { CX0, CX1, CZ0, CZ1, CH } from '../world/format'
 import type { LifeApi } from './life'
@@ -19,7 +19,7 @@ export function points(ui: UI): Pt[] {
   const g = ui.g, h = g.sky.hour, L: Pt[] = SITES.filter(D => D.id !== 'kabine' && hier(D.tor ?? D.place)).map(D => { const p = PLACES[D.tor ?? D.place], o = D.plot ? 3.5 : 3, i = info(D), own = i.cat === 'heim' && S.hasHome(g.st, D.id); return { id: D.id, name: D.name, x: p.x + p.nx * o, z: p.z + p.nz * o, k: i.cat, adr: D.adr, hours: own ? 'Dein Zuhause' : i.cat === 'heim' ? 'Besichtigung jederzeit' : hoursText(D.id), open: isOpen(D.id, h), does: own ? ['Schlafen', 'Kochen', 'Einrichten'] : i.does } })
   for (const s of SIGHTS) L.push({ id: s.id, name: s.name, x: s.x, z: s.z, k: 'ort', adr: 'Öffentlicher Raum', hours: 'immer zugänglich', open: true, does: ['Ansehen'] })
   const seen = new Set<string>(); for (const s of g.tr.net.stops) { if (seen.has(s.n)) continue; seen.add(s.n); const e = g.tr.ents.find(q => q.s.n === s.n), ls = [...new Set(g.tr.net.stops.filter(q => q.n === s.n).map(q => q.line))]; L.push({ id: 'u:' + s.n, name: s.n, x: e?.x ?? s.x, z: e?.z ?? s.z, k: 'ubahn', adr: 'U-Bahn-Station, ' + ls.join(', '), hours: 'rund um die Uhr', open: true, does: ['Einsteigen', 'Fahrkarten'] }) }
-  ATMS.forEach(([id, n], i) => { if (!hier(siteDef(id).place)) return; const p = atmPos(i); L.push({ id: 'atm' + i, name: n, x: p.x + p.nx, z: p.z + p.nz, k: 'geld', adr: 'An der Fassade', hours: 'rund um die Uhr', open: true, does: ['Beheben', 'Einzahlen'] }) })
+  ATMS.forEach(([id], i) => { if (!hier(siteDef(id).place)) return; const n = atmName(i); const p = atmPos(i); L.push({ id: 'atm' + i, name: n, x: p.x + p.nx, z: p.z + p.nz, k: 'geld', adr: 'An der Fassade', hours: 'rund um die Uhr', open: true, does: ['Beheben', 'Einzahlen'] }) })
   for (const c of g.st.cars) if (!c.garage && c !== g.car?.own) L.push({ id: 'c' + c.uid, name: byId(c.id).brand + ' ' + byId(c.id).name, x: c.x, z: c.z, k: 'auto', adr: 'Abgestellt', hours: '', open: true, does: ['Dein Auto'] })
   for (const q of ui.welt?.punkte() ?? []) L.push({ id: q.id, name: q.name, x: q.x, z: q.z, k: q.k, adr: q.text, hours: '', open: true, does: [] })
   if (DAHEIM) for (const j of S.JOBS) if (j.at) L.push({ id: 'j_' + j.id, name: j.place, x: j.at[0], z: j.at[1], k: 'arbeit', adr: 'Arbeitsbeginn: ' + j.name, hours: 'rund um die Uhr', open: true, does: [j.text] })
@@ -84,7 +84,7 @@ export function pTransit(ui: UI, B: HTMLElement) {
 }
 const TO = ['Tante Hermi', 'Tierheim Donaustadt', 'Verein Wiener Kinderhilfe (fiktiv)', 'WG-Kassa']
 export function pBank(ui: UI, B: HTMLElement) {
-  const g = ui.g, s = g.st, L = S.creditLimit(s), at = !!g.site && /^bank/.test(g.site.id), a = g.pos(), am = ATMS.map(([id, n], i) => ({ id, n, p: atmPos(i) })).filter(q => hier(siteDef(q.id).place)).sort((p, q) => Math.hypot(p.p.x - a.x, p.p.z - a.z) - Math.hypot(q.p.x - a.x, q.p.z - a.z))[0], amt = (id: string, v: number) => `<input type="number" id="${id}" min="1" step="1" value="${v}" inputmode="numeric" aria-label="Betrag in Euro">`
+  const g = ui.g, s = g.st, L = S.creditLimit(s), at = !!g.site && /^bank/.test(g.site.id), a = g.pos(), am = ATMS.map(([id], i) => ({ id, n: atmName(i), p: atmPos(i) })).filter(q => hier(siteDef(q.id).place)).sort((p, q) => Math.hypot(p.p.x - a.x, p.p.z - a.z) - Math.hypot(q.p.x - a.x, q.p.z - a.z))[0], amt = (id: string, v: number) => `<input type="number" id="${id}" min="1" step="1" value="${v}" inputmode="numeric" aria-label="Betrag in Euro">`
   B.innerHTML = `<h2>Finanzen</h2><div class="big num"><div><b>${euro(s.bank)}</b><span>Konto</span></div><div><b>${euro(s.cash)}</b><span>Bargeld</span></div><div><b>${euro(s.sav)}</b><span>Sparbuch</span></div><div><b>${euro(s.debt)}</b><span>Kredit, Rahmen ${euro(L)}</span></div></div>
   <div class="grid"><div class="it"><b class="t">Bargeld</b>${at ? `<span class="soft">Du stehst am Schalter.</span><div class="row">${amt('ba', Math.min(500, Math.max(1, Math.floor(s.bank))))}<button class="btn sm" data-a="ab">Abheben</button><button class="btn sm" data-a="ein">Einzahlen</button></div>` : `<span>Abheben und einzahlen kannst du in jeder Bankfiliale und an Bankomaten in der Stadt.</span><div class="dn row"><button class="btn sm" data-a="atm">Route: ${am.n}, ${km(Math.hypot(am.p.x - a.x, am.p.z - a.z))}</button></div>`}</div>
   <div class="it"><b class="t">Sparbuch</b><span class="soft">0,04 % Zinsen pro Tag, jederzeit verfügbar.</span><div class="row">${amt('sa', 1000)}<button class="btn sm" data-a="sein">Ansparen</button><button class="btn sm" data-a="saus">Entnehmen</button></div></div>

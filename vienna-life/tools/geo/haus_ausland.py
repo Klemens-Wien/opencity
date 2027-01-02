@@ -32,7 +32,7 @@ if len(H) > MAX: random.seed(5); H = [h for h in H if h[4]] + random.sample([h f
 S = sorted({h[6] for h in H}); I = {s: i for i, s in enumerate(S)}
 raw = json.dumps(dict(s=S, h=[h[:6] + [I[h[6]]] + h[7:] for h in H]), ensure_ascii=False, separators=(',', ':')).encode(); z = gzip.compress(raw, 9); open(f'{OUT}/haus.bin', 'wb').write(z)
 # Auswahl für den Fernkauf: begehrte Lagen, gemischte Größen
-MITTE = dict(riviera=[(0, 0, 1600), (-7750, 5950, 1800), (-13000, 4600, 2400)], engadin=[(0, 0, 1700), (3700, -2600, 900)], dubai=[(0, 0, 2400), (-13500, 12900, 2600), (-13700, 9400, 3200)])[Z]
+MITTE = dict(riviera=[(0, 0, 1600), (-7750, 5950, 1800), (-13000, 4600, 2400)], engadin=[(0, 0, 1700), (3700, -2600, 900)], dubai=[(0, 0, 2400), (-13500, 12900, 2600), (-13700, 9400, 3200)], london=[(-1000, -250, 1500), (-2500, 900, 1400), (3000, -600, 1300)], newyork=[(700, -1800, 1500), (-900, 2700, 1500), (-2150, 4500, 1100)], paris=[(-900, -200, 1500), (1500, 1200, 1500), (-2500, 300, 1200)], zuerich=[(100, 100, 1200), (1100, 1500, 1500)], kitz=[(0, 0, 1500), (-1700, -1200, 1300)], lech=[(0, 0, 900), (-950, -400, 700)], aspen=[(100, 100, 1500), (-11130, -2100, 2200)])[Z]
 W = [h for h in H if any((h[0] - x) ** 2 + (h[1] - y) ** 2 < r * r for x, y, r in MITTE) and h[3] >= 2 and h[3] <= 60]; random.seed(11); random.shuffle(W); n_ = lambda h: min(range(len(MITTE)), key=lambda i: (h[0] - MITTE[i][0]) ** 2 + (h[1] - MITTE[i][1]) ** 2); W.sort(key=lambda h: (not h[4])); best = []; st = {}; je = {}
 for h in W:
     if st.get(h[6], 0) >= 2 or je.get(n_(h), 0) >= (30 if n_(h) == 0 else 14) or (not h[4] and h[8] < 110): continue

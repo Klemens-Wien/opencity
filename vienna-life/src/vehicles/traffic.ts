@@ -4,7 +4,8 @@ import { Ground } from '../world/ground'
 import { CH } from '../world/format'
 import { C, LIMIT, type Edge, type Graph } from '../world/graph'
 import { bodyMaterial, bodyU, profile } from './body'
-import { CARS, NPC, type CarModel } from './data'
+import { CARS, NPC, STRASSE, type CarModel } from './data'
+import { WELT } from '../reise/ziel'
 import { geoOf, kitOf, wheelOf } from './view'
 import { wheelMaterial } from './wheel'
 import { obbCircle, type Box } from './physics'
@@ -26,7 +27,7 @@ const zero4 = new THREE.Vector4(0, 0, 0, 0)
 export class Traffic {
   root = new THREE.Group(); agents: Agent[] = []; types: Type[] = []; private uid = 1; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private P = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private W = new THREE.Matrix4(); parked = new Map<number, { x: number; y: number; z: number; yaw: number; t: number; c: THREE.Color; key: string; pitch?: number }[]>(); gone = new Set<string>(); private beacon: THREE.InstancedMesh; time = 0; onHonk: (a: Agent) => void = () => {}; /** Ziel der Streifen im Einsatz */ chase: Chase | null = null; /** Menschen in der Nähe eines Punkts */ menschen: (x: number, z: number, r: number) => boolean = () => false; private fd2 = new Map<number, number>(); private goal2 = -1; private vor = { x: 0, z: 0 }; private fd = new Map<number, number>(); private fdT = 0; onHit: (a: Agent, dv: number) => void = () => {}; walkers = new Map<number, number>(); enabled = true; private R = Math.random
   constructor(public g: Graph, private gr: Ground, public max: number, texS = 512) {
-    const T: [CarModel, number, any][] = [[CARS[0], 14, null], [CARS[1], 20, null], [CARS[3], 9, null], [CARS[4], 13, null], [CARS[5], 9, null], [CARS[2], 9, null], [CARS[7], 5, null], [CARS[9], 2, null], [CARS[13], 1.5, null], [NPC[0], 11, 'taxi'], [NPC[1], 1.6, 'polizei'], [NPC[2], 1.3, 'rettung'], [NPC[3], 3, 'bus'], [NPC[NPC.length - 1], 0, 'tram']]
+    const T: [CarModel, number, any][] = [[CARS[0], 14, null], [CARS[1], 20, null], [CARS[3], 9, null], [CARS[4], 13, null], [CARS[5], 9, null], [CARS[2], 9, null], [CARS[7], 5, null], [CARS[9], 2, null], [CARS[13], 1.5, null], [NPC[0], STRASSE.anteil, 'taxi'], [NPC[1], 1.6, 'polizei'], [NPC[2], 1.3, 'rettung'], [NPC[3], WELT.id === 'london' ? 7 : 3, 'bus'], [NPC[NPC.length - 1], 0, 'tram']]
     this.make = (m, w, deco) => {
       const k = kitOf(m, texS, deco), q = profile(m.body), mat = bodyMaterial(k, 'inst', bodyU()), ty: Type = { m, w, deco, mesh: [], wheel: null as any, aL: [], aDa: [], aDb: [], n: [0, 0, 0], nw: 0, zf: q.zf, zb: q.zb }
       for (let l = 0; l < 3; l++) { const g = geoOf(m, [3, 2, 1][l]).clone(), at = (n: string) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b }; ty.aL.push(at('aL')); ty.aDa.push(at('aDa')); ty.aDb.push(at('aDb')); const o = new THREE.InstancedMesh(g, mat, cap); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.count = 0; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ty.mesh.push(o); this.root.add(o) }

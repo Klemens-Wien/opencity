@@ -1,6 +1,6 @@
 """Schritt 1: Gebäude klassifizieren, Höhen schätzen, Feuermauern erkennen, Dachstühle bauen."""
 from common import *
-import ziele, json, pickle, subprocess, hashlib, multiprocessing as mp, sys, re
+import ziele, wahr, json, pickle, subprocess, hashlib, multiprocessing as mp, sys, re
 from collections import defaultdict
 from shapely import STRtree
 B = load('building'); PT = load('building_part')
@@ -16,25 +16,29 @@ LM = {} if ZIEL else {'Stephansdom':'steph','Wiener Staatsoper':'oper','Karlskir
 hsh = lambda s: int(hashlib.md5(s.encode()).hexdigest()[:8], 16)
 fl = lambda v, d=None: d if v is None else float(v)
 out = []; lms = []
-def add(g, src, h, fl_, mn=0, part=None):
+def add(g, src, h, fl_, mn=0, part=None, gh=None):
     for p in polys(g):
         p = shapely.make_valid(p.simplify(.12))
         for q in polys(p):
             if q.area < 6: continue
             q = shapely.geometry.polygon.orient(q, 1.0)
-            out.append(dict(g=q, id=src['id'], cls=src.get('class'), h=h, f=fl_, mn=mn, rs=(part or src).get('roof_shape'), rh=(part or src).get('roof_height'), rc=(part or src).get('roof_color'), fc=(part or src).get('facade_color') or src.get('facade_color'), fm=(part or src).get('facade_material') or src.get('facade_material'), rm=(part or src).get('roof_material') or src.get('roof_material'), name=nm(src), part=part is not None))
+            out.append(dict(g=q, id=src['id'], cls=src.get('class'), h=h, f=fl_, mn=mn, rs=(part or src).get('roof_shape'), rh=(part or src).get('roof_height'), rc=(part or src).get('roof_color'), fc=(part or src).get('facade_color') or src.get('facade_color'), fm=(part or src).get('facade_material') or src.get('facade_material'), rm=(part or src).get('roof_material') or src.get('roof_material'), name=nm(src), part=part is not None, gh=gh))
 for b in B:
     n = nm(b); ps = pidx.get(b['id'], []) if b['has_parts'] else []
-    if n in LM and (ps or n in ('Schloss Schönbrunn',)):
+    if ZIEL and not n: n, wk0 = wahr.ohne(ZIEL, b['g'].centroid.x, b['g'].centroid.y, b['g'].area)
+    else: wk0 = None
+    wk = wk0 or wahr.key(ZIEL, n, b['g'].centroid.x, b['g'].centroid.y, b['g'].area) if ZIEL else LM.get(n) if ps or n == 'Schloss Schönbrunn' else None
+    if wk:
         c = b['g'].centroid
-        lms.append(dict(key=LM[n], name=n, x=round(c.x,2), z=round(c.y,2), h=b['height'],
+        lms.append(dict(key=wk, name=n, x=round(c.x,2), z=round(c.y,2), h=b['height'],
             outline=[[ [round(x,2),round(y,2)] for x,y in r.coords[:-1]] for p in polys(b['g']) for r in [p.exterior,*p.interiors]],
             parts=[dict(p=[[[round(x,2),round(y,2)] for x,y in r.coords[:-1]] for r in [q.exterior,*q.interiors]], h=p['height'], mn=p['min_height'] or (p['min_floor'] or 0)*3.5, f=p['num_floors'], rs=p['roof_shape'], rh=p['roof_height'], rc=p['roof_color'], ro=p['roof_orientation'], rd=p['roof_direction'], fc=p['facade_color'], rm=p['roof_material'], n=nm(p)) for p in ps for q in polys(p['g'])]))
         continue
     if ps and sum(p['g'].area for p in ps) > .55*b['g'].area:
+        gh = max([b['height'] or 0, *[p['height'] or 0 for p in ps]])
         for p in ps:
             if p['is_underground']: continue
-            add(p['g'], b, p['height'], p['num_floors'] or (b['num_floors'] if not p['height'] else None), p['min_height'] or (p['min_floor'] or 0)*3.2, p)
+            add(p['g'], b, p['height'], p['num_floors'] or (b['num_floors'] if not p['height'] else None), p['min_height'] or (p['min_floor'] or 0)*3.2, p, gh)
     else: add(b['g'], b, b['height'], b['num_floors'], b['min_height'] or 0)
 print('buildings', len(out), 'landmarks', [ (l['key'],len(l['parts'])) for l in lms])
 ADR = []
@@ -44,8 +48,14 @@ if os.environ.get('OGD'):
     if '-z' in sys.argv: out, ADR = pickle.load(open(zw,'rb'))
     else: out = amtlich.zerlegen(out); ADR = amtlich.steckbrief(out); amtlich.dachfarben(out); pickle.dump((out,ADR), open(zw,'wb'))
     json.dump(ADR, open(f'{GEO}/haus.json','w'), ensure_ascii=False, separators=(',',':'))
+if ZIEL and W.get('kern'):      # Stadtkern und Zufahrt zum Flughafen genau, dahinter nur die Landkarte
+    _k = shapely.union(shapely.box(*W['kern']['kasten']), shapely.LineString(W['kern']['weg']).buffer(W['kern']['breit'])); shapely.prepare(_k); _n=len(out)
+    out = [o for o in out if _k.contains(o['g'].centroid)]; print('Kern', _n, '->', len(out))
 C = np.array([[o['g'].centroid.x, o['g'].centroid.y] for o in out]); A = np.array([o['g'].area for o in out])
 R = np.hypot(C[:,0], C[:,1])
+NASS = None
+if ZIEL:
+    _w = [shapely.make_valid(x['g']) for x in load('water') if x['g'].geom_type in ('Polygon','MultiPolygon') and x['class'] not in ('bay','cape')]; NASS = STRtree(_w)
 SMALL = {'shed','garage','garages','carport','hut','allotment_house','roof','shelter','toilets','kiosk','greenhouse','service','bungalow'}
 # Geschoßzahlen: OSM -> ML-Höhe -> Nachbarschaft
 F = np.array([fl(o['f'], np.nan) for o in out])
@@ -80,6 +90,9 @@ def stil(o, f, a, u, core):
     if o.get('genau') or j > 1980: return 'post' if j < 1972 else 'modern'
     return 'gemeinde' if t in ('W4.2','W4.3') and u < .2 else 'post' if u < .62 else 'modern'
 STY = dict(rich=0,plain=1,baroque=2,bieder=3,jugend=4,post=5,gemeinde=6,modern=7,office=8,glass=9,house=10,indus=11,shed=12,stone=13,blind=14,green=15)
+FREI = None
+if ZIEL and W['stil'] not in ('alpen',):                      # kleine Häuser ohne Höhenangabe, die ganz allein stehen: Pavillons, Kioske, Pförtnerhäuser
+    _t = STRtree([o['g'] for o in out]); _n = np.bincount(_t.query([o['g'] for o in out],predicate='dwithin',distance=1.2)[0],minlength=len(out)); FREI = (_n <= 1) & (A < 190)
 for i,o in enumerate(out):
     r = np.random.default_rng(hsh(o['id'])); c = o['cls']; a = A[i]; u = r.random(); f = F[i]; h = fl(o['h']); ha = o.get('ha'); ga = o.get('ga')
     if ha and not (o['part'] and h): h = None
@@ -96,6 +109,7 @@ for i,o in enumerate(out):
         elif a < 45: f = 1
         else: f = max(1, round(nb[i] + (r.random()-.5)*.9))
     f = int(max(1, f)); core = R[i] < 900
+    if FREI is not None and FREI[i] and not h and not o['f'] and not ha and not o['part'] and f > 2: f = 1 if a < 90 else 2
     if c in ('church','chapel','cathedral','mosque','synagogue','temple'): s='stone'
     elif c == 'greenhouse': s='green'
     elif c in ('shed','hut','carport','garage','garages','allotment_house','roof','shelter') : s='shed'
@@ -111,6 +125,7 @@ for i,o in enumerate(out):
     amt = None if c in SMALL and a < 90 or s == 'glass' and f >= 13 or c in ('church','chapel','cathedral','greenhouse') else stil(o, f, a, u, core)
     if amt: s = amt
     if f == 1 and a > 900 and s not in ('stone',): s='indus' if u<.6 else 'office'
+    if ZIEL and W['stil']=='alpen' and s!='stone' and not o['part'] and a<170 and f>(2 if a<80 else 3): f = 2 if a<80 else 3; h = None      # schmale Häuser am Hang: die gemessene Höhe zählt das Gefälle mit
     if ZIEL and s not in ('stone','green','shed'): s = ziele.stil(W['stil'], o, f, a, u, C[i], h)
     if ZIEL == 'riviera':
         if a < 120 and not o['f'] and not h: f = min(f, 3)                     # Torhäuschen und Hafenmeisterei, keine Türme
@@ -127,6 +142,7 @@ for i,o in enumerate(out):
     if s == 'stone' and h is None and not o['part']: hh = 14
     if old and not o['part'] and s!='stone': hh = est
     if ha and not (o['part'] and fl(o['h'])): hh = ha
+    if ZIEL and NASS is not None and s not in ('shed','green') and len(NASS.query(o['g'].centroid,predicate='within')) and not o['name']: f, s = 1, 'house'      # Badehäuser, Stege und Bootshäuser im Wasser
     if ZIEL: ziele.farbe(W['stil'], o, s, f, a, r)
     if not o.get('rc') and o.get('luft'): o['rc'] = o['luft']
     o.update(s=STY[s], F=f, H=max(2.4, min(hh, W.get('hmax', 260))), old=old, seed=int(r.integers(256)))

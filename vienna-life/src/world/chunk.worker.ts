@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import earcut from 'earcut'
 import { hole, netz, packe } from '../core/netz'
-import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, HS, HY, WIEN, MEER, spiegel, setFormat, L, ROOF0, Surf, type ChunkOut } from './format'
+import { CH, Q, GRID, CX0, CZ0, HM, HN, TM, TN, CURB, HS, HY, WIEN, MEER, FLUSS, spiegel, setFormat, L, ROOF0, Surf, type ChunkOut } from './format'
 let H: Uint16Array, hx = 0, hz = 0, base = '', ordner = '', index: Record<string, [number, number, number][]> = {}
 const regions = new Map<string, Promise<Map<string, DataView>>>()
 netz.gleichzeitig = 2
@@ -79,6 +79,22 @@ const ST: Record<number, [number, number, number, number, number, number]> = {
   8: [L.off_g, L.off_u, L.off_u, L.off_u, L.off_u, 3], 9: [L.cur_u, L.cur_u, L.cur_u, L.cur_u, L.cur_u, 3], 10: [L.house_u, L.house_u, L.house_u, L.house_u, L.house_u, 3.2], 11: [L.ind0, L.ind1, L.ind1, L.ind0, L.ind1, 3], 12: [L.shed, L.shed, L.shed, L.shed, L.shed, 2],
   13: [L.ash, L.ash, L.ash, L.ash, L.ash, 3], 14: [L.blind, L.blind, L.blind, L.blind, L.blind, 3], 15: [L.green, L.green, L.green, L.green, L.green, 3]
 }
+/** Aufbauten auf flachen Dächern; sie stehen an den Schwerpunkten der größten Teilflächen und fluchten mit der längsten Hauswand */
+function dachbauten(m: Mesh, b: Bld, P: number[], t: number[], y: number, lod: number, D: (l: number, k?: number) => readonly [number, number, number, number]) {
+  const ny = /newyork/.test(ordner), T: [number, number, number, number][] = []; let bl = 0, ux = 1, uz = 0; const g = b.rings[0]
+  for (let i = 0; i < g.x.length; i++) { const j = (i + 1) % g.x.length, dx = g.x[j] - g.x[i], dz = g.z[j] - g.z[i], l = Math.hypot(dx, dz); if (l > bl) { bl = l; ux = dx / l; uz = dz / l } }
+  for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i] * 2, t[i + 1] * 2, t[i + 2] * 2], a = Math.hypot(P[B] - P[A], P[B + 1] - P[A + 1]), c = Math.hypot(P[C] - P[B], P[C + 1] - P[B + 1]), d = Math.hypot(P[A] - P[C], P[A + 1] - P[C + 1]), U = a + c + d, F = Math.abs((P[B] - P[A]) * (P[C + 1] - P[A + 1]) - (P[B + 1] - P[A + 1]) * (P[C] - P[A])) / 2; /* Inkreis */ T.push([(P[A] * c + P[B] * d + P[C] * a) / U, (P[A + 1] * c + P[B + 1] * d + P[C + 1] * a) / U, 2 * F / U, F]) }
+  T.sort((a, c) => c[2] - a[2]); const w4 = (x: number, z: number, a: number, c: number, y0: number, y2: number, l: number, R: number, G: number, B: number, top = true) => {
+    const K = [[-a, -c], [a, -c], [a, c], [-a, c]].map(([p, q]) => [x + ux * p - uz * q, z + uz * p + ux * q]), n = [[uz, -ux], [ux, uz], [-uz, ux], [-ux, -uz]], d = D(l)
+    for (let k = 0; k < 4; k++) { const A = K[k], C = K[(k + 1) % 4], w = (k & 1 ? c : a) * 2 / 3, v = m.vert(A[0], y0, A[1], n[k][0], 0, n[k][1], 0, 0, ...d, R, G, B); m.vert(C[0], y0, C[1], n[k][0], 0, n[k][1], w, 0, ...d, R, G, B); m.vert(C[0], y2, C[1], n[k][0], 0, n[k][1], w, (y2 - y0) / 4, ...d, R, G, B); m.vert(A[0], y2, A[1], n[k][0], 0, n[k][1], 0, (y2 - y0) / 4, ...d, R, G, B); m.i.push(v, v + 2, v + 1, v, v + 3, v + 2) }
+    if (top) { const e = D(ROOF0 + 3), v = m.vert(K[0][0], y2, K[0][1], 0, 1, 0, 0, 0, ...e, R, G, B); for (let k = 1; k < 4; k++) m.vert(K[k][0], y2, K[k][1], 0, 1, 0, k & 1, k >> 1, ...e, R, G, B); m.i.push(v, v + 2, v + 1, v, v + 3, v + 2) } }
+  let n = 0; for (const [x, z, r, F] of T) { if (r < 2.2 || n > (lod ? 2 : 5)) break; const h = (k: number) => hash(b.seed * 97 + n * 31 + k), q = Math.min(r * .62, 4.2)
+    if (n === 0) w4(x, z, Math.min(q, 2.6), Math.min(q, 1.9), y, y + 2.7 + h(1) * (b.F > 12 ? 2.6 : .4), L.blind, 200, 196, 188)
+    else if (ny && n === 1 && b.F >= 6 && b.H < 130 && r > 2.6) { const R = 1.5 + h(2) * .7, y0 = y + 2.4, y2 = y0 + R * 2.1, d = D(L.shed), N = lod ? 8 : 12; for (const s of [-1, 1]) for (const e of [-1, 1]) w4(x + (ux * s - uz * e) * R * .62, z + (uz * s + ux * e) * R * .62, .09, .09, y, y0, L.blind, 60, 58, 56, false); w4(x, z, R * .8, R * .8, y0 - .14, y0, L.blind, 70, 66, 62)
+      for (let k = 0; k < N; k++) { const a = k / N * 6.2832, c = (k + 1) / N * 6.2832, ca = Math.cos(a), sa = Math.sin(a), cc = Math.cos(c), sc = Math.sin(c), v = m.vert(x + ca * R, y0, z + sa * R, ca, 0, sa, k / 3, 0, ...d, 138, 104, 78); m.vert(x + cc * R, y0, z + sc * R, cc, 0, sc, (k + 1) / 3, 0, ...d, 138, 104, 78); m.vert(x + cc * R, y2, z + sc * R, cc, 0, sc, (k + 1) / 3, 1, ...d, 138, 104, 78); m.vert(x + ca * R, y2, z + sa * R, ca, 0, sa, k / 3, 1, ...d, 138, 104, 78); m.i.push(v, v + 2, v + 1, v, v + 3, v + 2); const e = D(ROOF0 + 3), o = m.vert(x + ca * R * 1.08, y2, z + sa * R * 1.08, ca * .5, .86, sa * .5, 0, 0, ...e, 120, 104, 92); m.vert(x + cc * R * 1.08, y2, z + sc * R * 1.08, cc * .5, .86, sc * .5, 1, 0, ...e, 120, 104, 92); m.vert(x, y2 + R * .75, z, 0, 1, 0, .5, 1, ...e, 120, 104, 92); m.i.push(o, o + 2, o + 1) } }
+    else if (!lod || F > 120) { const k = h(3) < .5 ? 1 : 2; for (let e = 0; e < k; e++) { const o = (e - (k - 1) / 2) * 2.1; w4(x + ux * o, z + uz * o, .85, .6 + h(4) * .4, y + .18, y + 1.25 + h(5) * .6, L.blind, 186, 190, 192) } }
+    n++ }
+}
 function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: number[], shops: number[], doors: number[] = [], fac: number[] = []) {
   // Flughafen: Pier und Terminal als weiße Fassade mit Fensterbändern, Fluggastbrücken einstöckig auf schlanken Stützen, Betriebsgebäude mit flachem Dach
   const ax0 = b.rings[0].x[0] + x0, az0 = b.rings[0].z[0] + z0; let flug = false
@@ -86,9 +102,9 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
   const pal = PAL[palOf[b.s]], col = pal[Math.floor(hash(b.seed * 7919 + b.F) * pal.length)], old = isOld(b.s), st = ST[b.s]
   const stoff = b.mat & 15, r = hash(b.seed * 31 + 5), [cr, cg, cb] = b.wc ? rgb565(b.wc) : stoff === 1 ? [186 + 20 * r, 122 + 14 * r, 96 + 10 * r] as RGB : stoff === 5 ? [176 + 20 * r, 136 + 16 * r, 100 + 12 * r] as RGB : col.map(v => Math.min(255, v * (.93 + .12 * r))) as RGB
   const lift = Math.min(b.sl * .5, 1.4), yb = b.y0 + b.mn, y1 = b.y0 + lift + b.H, solid = b.mn < 2.2
-  const gh = b.F > 1 || old ? Math.min(old ? 4.6 : b.s === 8 ? 4.4 : (b.H / b.F), b.H) : b.H
+  const gh = b.F > 1 ? Math.min(old ? 4.6 : b.s === 8 ? 4.4 : (b.H / b.F), b.H) : b.H
   const base = b.mn > .5 ? yb : b.y0 + lift
-  const D = (l: number, k = 0) => [l, b.seed, k, 0] as const
+  const ziegel = stoff === 1 ? 1 : 0, D = (l: number, k = 0) => [l, b.seed, k, l < ROOF0 ? ziegel : 0] as const
   const quad = (ax: number, az: number, bx: number, bz: number, y: number, Y: number, nx: number, nz: number, u0: number, u1: number, v0: number, v1: number, l: number, k: number, R = cr, G = cg, B = cb) => {
     if (Y - y < .02) return
     const d = D(l, k), a = m.vert(ax, y, az, nx, 0, nz, u0, v0, ...d, R, G, B); m.vert(bx, y, bz, nx, 0, nz, u1, v0, ...d, R, G, B); m.vert(bx, Y, bz, nx, 0, nz, u1, v1, ...d, R, G, B); m.vert(ax, Y, az, nx, 0, nz, u0, v1, ...d, R, G, B); m.i.push(a, a + 2, a + 1, a, a + 3, a + 2)
@@ -103,7 +119,12 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
       if (lod === 0 && solid) edges.push(ax + x0, az + z0, bx + x0, bz + z0, yb - 1, y1)
       let y = base, cover = f >= 2 ? (f - 2) : 0
       if (flug) { const y2 = f >= 2 ? Math.max(base, b.y0 + Math.min(cover, b.H) - 1.2) : base, T = y1 - y2, nf = T < 3.4 || w < 1.6 ? T < 2.4 || w < 1.6 ? 0 : 1 : Math.max(1, Math.round(T / 4.2)), fh = T / Math.max(1, nf), nw = Math.max(1, Math.round(w / 2.4)); if (T < .05) continue; if (f < 2 && b.mn < .5) quad(ax, az, bx, bz, b.y0 - .7, base, N, M, 0, w / 3, 0, .4, L.blind, 0, 170, 172, 174); if (!nf || b.mn > 20) { quad(ax, az, bx, bz, y2, y1, N, M, 0, w / 3, 0, T / 4, L.blind, 0, 232, 234, 236); continue } for (let k = 0; k < nf; k++) { const Y = y2 + k * fh, lo = b.mn > .5 || k || f >= 2 ? .85 : .25; quad(ax, az, bx, bz, Y, Y + lo, N, M, 0, w / 3, 0, lo / 4, L.blind, 0, 236, 238, 240); quad(ax, az, bx, bz, Y + lo, Y + fh - .55, N, M, 0, nw, 0, 1, L.cur_u, 2, 225, 230, 235); quad(ax, az, bx, bz, Y + fh - .55, Y + fh, N, M, 0, w / 3, 0, .14, L.blind, 0, 236, 238, 240) } continue }
-      if (f >= 2) { const c = Math.max(base - 1, b.y0 + Math.min(cover, b.H) - 1.2); if (c < y1) quad(ax, az, bx, bz, c, y1, N, M, 0, w / 3, c / 4, y1 / 4, L.blind, 0); continue }
+      if (f >= 2) { const c = Math.max(base - 1, b.y0 + Math.min(cover, b.H) - 1.2); if (c < y1) {
+          // Turm über Sockel oder niedrigerem Nachbarn: oberhalb laufen die Fensterreihen weiter. Nur niedrige Häuser haben eine blinde Feuermauer
+          const uh = b.F > 1 ? (y1 - b.y0 - lift - gh) / (b.F - 1) : 99, bb = Math.round(w / st[5]), zeilen = Math.min(b.F - 1, Math.floor((y1 - c) / uh)), hoch = b.F >= (WIEN ? 10 : 8) && (!old || !WIEN) && b.s < 11 && bb >= 1 && w > 2.4 && zeilen >= 2, y2 = hoch ? y1 - zeilen * uh : y1
+          if (c < y2 - .02) quad(ax, az, bx, bz, c, y2, N, M, 0, w / 3, c / 4, y2 / 4, L.blind, 0)
+          if (hoch) { quad(ax, az, bx, bz, y2, y1, N, M, 0, bb, b.F - zeilen, b.F, st[3], 1); if (lod === 0) fac.push(ax + x0, y2, az + z0, bx + x0, bz + z0, zeilen * uh, N, M, bb, zeilen, st[3], b.seed, 0) }
+        } continue }
       if (b.mn < .5) quad(ax, az, bx, bz, b.y0 - .7, base, N, M, 0, w / 3, 0, (base - b.y0 + .7) / 4, old ? L.ash : L.blind, 0, cr * .75, cg * .74, cb * .72)
       const nb = Math.round(w / st[5]), blank = nb < 1 || w < 1.5
       if (blank || b.s === 13 || b.s === 14) { const l = blank ? (b.s === 9 ? L.cur_u : b.s === 11 ? L.ind0 : b.s === 12 ? L.shed : L.blind) : st[0]; quad(ax, az, bx, bz, y, y1, N, M, 0, w / (l === L.shed ? 2 : 3), 0, (y1 - y) / 4, l, 0); continue }
@@ -183,6 +204,8 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
     const lip = b.s === 12 || b.s === 15 ? 0 : .35, v0 = m.v, d = D(b.s === 15 ? L.green : b.s === 12 ? ROOF0 + 3 : echt ? rl : ROOF0 + 4, b.s === 15 ? 0 : rk); for (let i = 0; i < P.length; i += 2) m.vert(P[i], y1 - lip, P[i + 1], 0, 1, 0, P[i] / 4, P[i + 1] / 4, ...d, ...tint)
     const t = earcut(P, ho); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; if (tops && b.mn < 2.6) topTri(P[A * 2], P[A * 2 + 1], y1 - lip, P[B * 2], P[B * 2 + 1], y1 - lip, P[C * 2], P[C * 2 + 1], y1 - lip); const s = (P[B * 2] - P[A * 2]) * (P[C * 2 + 1] - P[A * 2 + 1]) - (P[B * 2 + 1] - P[A * 2 + 1]) * (P[C * 2] - P[A * 2]); s < 0 ? m.i.push(v0 + A, v0 + B, v0 + C) : m.i.push(v0 + A, v0 + C, v0 + B) }
     if (lip && lod === 0) for (const g of b.rings) for (let i = 0; i < g.x.length; i++) { const j = (i + 1) % g.x.length, w = Math.hypot(g.x[j] - g.x[i], g.z[j] - g.z[i]) || 1; quad(g.x[j], g.z[j], g.x[i], g.z[i], y1 - lip, y1, -(g.z[j] - g.z[i]) / w, (g.x[j] - g.x[i]) / w, 0, w / 3, 0, .1, L.blind, 0) }
+    // Flachdächer sind nicht leer: Ausstieg, Klimageräte, Lüfter und in New York die hölzernen Wassertanks
+    if (lod <= 1 && t.length && b.F >= 3 && b.mn < 2.6 && b.s !== 13 && b.s !== 15 && b.s !== 12) dachbauten(m, b, P, t, y1 - lip, lod, D)
     // Frei schwebende Dachteile (Kolonnaden, Flugdächer) bekommen Säulen
     if (b.mn > 2.6 && b.H - b.mn < 4.5 && lod === 0) for (let i = 0; i < P.length; i += 2) { const j = (i + 2) % P.length, ex = P[j] - P[i], ez = P[j + 1] - P[i + 1], l = Math.hypot(ex, ez); if (l < 2.5) continue; const n = Math.max(1, Math.round(l / 5)), dx = ex / l * .28, dz = ez / l * .28; for (let k = 0; k < n; k++) { const f = (k + .5) / n, X = P[i] + ex * f - dz * 1.6, Z = P[i + 1] + ez * f + dx * 1.6; for (const [a, c] of [[dx, dz], [-dz, dx], [-dx, -dz], [dz, -dx]]) quad(X - a - c, Z - c + a, X + a - c, Z + c + a, b.y0 - .4, yb, -c / .28, a / .28, 0, .3, 0, b.mn / 4, L.blind, 0) } }
     if (b.mn > .5) { const v1 = m.v, dd = D(L.blind); for (let i = 0; i < P.length; i += 2) m.vert(P[i], yb, P[i + 1], 0, -1, 0, P[i] / 4, P[i + 1] / 4, ...dd, cr, cg, cb); for (let i = 0; i < t.length; i += 3) { const [A, B, C] = [t[i], t[i + 1], t[i + 2]]; const s = (P[B * 2] - P[A * 2]) * (P[C * 2 + 1] - P[A * 2 + 1]) - (P[B * 2 + 1] - P[A * 2 + 1]) * (P[C * 2] - P[A * 2]); s > 0 ? m.i.push(v1 + A, v1 + B, v1 + C) : m.i.push(v1 + A, v1 + C, v1 + B) } }
@@ -196,7 +219,7 @@ function building(m: Mesh, b: Bld, lod: number, x0: number, z0: number, edges: n
     }
     for (const g of b.rings) for (let i = 0; i < g.x.length; i++) {
       const j = (i + 1) % g.x.length, dx = (g.x[j] - g.x[i]), dz = (g.z[j] - g.z[i]), w = Math.hypot(dx, dz) || 1, ux = dx / w, uz = dz / w, nx = uz, nz = -ux
-      if (g.f[i] >= 2 && w > 7) for (const t of w > 14 ? [.3, .7] : [.5]) box(g.x[i] + dx * t - nx * .55, g.z[i] + dz * t - nz * .55, y1 + 1.5, y1 + 6.6 + hash(b.seed + i) * 1.2, ux, uz, 1.0, .32, L.blind, 168, 120, 96)
+      if (g.f[i] >= 2 && w > 7) { const klein = !WIEN && (eis || /zuerich/.test(ordner)); if (klein && hash(b.seed * 3 + i) < .55) continue; for (const t of !klein && w > 14 ? [.3, .7] : [.5]) klein ? box(g.x[i] + dx * t - nx * .9, g.z[i] + dz * t - nz * .9, y1 + .6, y1 + 3.6 + hash(b.seed + i) * .9, ux, uz, .55, .42, L.blind, 222, 216, 204) : box(g.x[i] + dx * t - nx * .55, g.z[i] + dz * t - nz * .55, y1 + 1.5, y1 + 6.6 + hash(b.seed + i) * 1.2, ux, uz, 1.0, .32, L.blind, 168, 120, 96) }
       else if (g.f[i] === 0 && w > 9 && old && hash(b.seed + 7) < .55) { const nb = Math.round(w / st[5]), nd = Math.max(1, Math.floor(nb / 2)); for (let k = 0; k < nd; k++) { const t = (k * 2 + 1 + (nb % 2 ? .5 : 0)) / nb; if (t > .08 && t < .92) box(g.x[i] + dx * t - nx * 2.15, g.z[i] + dz * t - nz * 2.15, y1 + .7, y1 + 2.75, ux, uz, .72, 1.1, L.blind, 120, 116, 112, L.bied_u) } }
     }
   }
@@ -283,9 +306,9 @@ function build(cx: number, cz: number, lod: number, dv: DataView): [ChunkOut, Tr
       for (let i = 0; i < t.length; i += 3) { const T = [P[t[i] * 2], P[t[i] * 2 + 1], P[t[i + 1] * 2], P[t[i + 1] * 2 + 1], P[t[i + 2] * 2], P[t[i + 2] * 2 + 1]]; raster(surf, T, l); drape(l === Surf.Water ? wa : g, T, x0, z0, y, l, cell) }
       if (full && (l <= 1 || l === Surf.Water || l === Surf.Eis)) for (const q of R) for (let i = 0, k = q.x.length; i < k; i++) {
         const j = (i + 1) % k, ax = q.x[i], az = q.z[i], bx = q.x[j], bz = q.z[j], on = (a: number, b: number) => (a < .03 && b < .03) || (a > CH - .03 && b > CH - .03); if (on(ax, bx) || on(az, bz)) continue
-        const w = Math.hypot(bx - ax, bz - az); if (w < .02) continue; const st = Math.ceil(w / 6), nx = -(bz - az) / w, nz = (bx - ax) / w, lo = y - .02, hi = CURB, L2 = l === 7 || l === 16 ? Surf.Side : Surf.Slabs; let pv = -1
+        const w = Math.hypot(bx - ax, bz - az); if (w < .02) continue; const st = Math.ceil(w / 6), nx = -(bz - az) / w, nz = (bx - ax) / w, lo = y - .02, hi = CURB, L2 = l === 7 && FLUSS ? Surf.Slabs : l === 7 || l === 16 ? Surf.Side : Surf.Slabs; let pv = -1
         // Außenring gegen UZS (y nach Süden): Normale zeigt zur Fahrbahn
-        for (let s = 0; s <= st; s++) { const f = s / st, X = ax + (bx - ax) * f, Z = az + (bz - az) * f, h = hAt(X + x0, Z + z0), v = g.vert(X, MEER && l === Surf.Water ? spiegel(hAt, X + x0, Z + z0) - .3 : h + lo, Z, nx, .2, nz, f * w, 0, L2); g.vert(X, h + hi, Z, nx, .2, nz, f * w, .3, L2); g.vert(X - nx * .16, h + hi + .004, Z - nz * .16, 0, 1, 0, f * w, .5, L2); if (pv >= 0) for (const o of [0, 1]) g.i.push(pv + o, pv + o + 1, v + o, pv + o + 1, v + o + 1, v + o); pv = v }
+        for (let s = 0; s <= st; s++) { const f = s / st, X = ax + (bx - ax) * f, Z = az + (bz - az) * f, h = hAt(X + x0, Z + z0), kai = (MEER || FLUSS) && l === Surf.Water, yu = kai ? spiegel(hAt, X + x0, Z + z0) - .3 : h + lo, v = g.vert(X, yu, Z, nx, .2, nz, f * w, 0, L2); g.vert(X, h + hi, Z, nx, .2, nz, f * w, kai ? Math.max(.3, h + hi - yu) : .3, L2); g.vert(X - nx * .16, h + hi + .004, Z - nz * .16, 0, 1, 0, f * w, .5, L2); if (pv >= 0) for (const o of [0, 1]) g.i.push(pv + o, pv + o + 1, v + o, pv + o + 1, v + o + 1, v + o); pv = v }
       }
     }
     for (let n = r.u16(); n > 0; n--) {
@@ -333,7 +356,7 @@ function deck(g: Mesh, p: Float32Array, w: number, c: number, x0: number, z0: nu
     }
     if (w > 2) for (const sd of [-1, 1]) for (const [y0, y1, t] of [[1.02, 1.1, .05], [.55, .58, .02], [CURB, .2, .04]]) { const o = sd * (hw + walk - .1), v = g.v; for (const [q, y] of [[i, y0], [i + 1, y0], [i + 1, y1], [i, y1]]) g.vert(p[q * 3] + sec[q][0] * o - x0, p[q * 3 + 1] + y, p[q * 3 + 2] + sec[q][1] * o - z0, sec[q][0] * sd, 0, sec[q][1] * sd, 0, 0, Surf.Ballast, 1); g.i.push(v, v + 1, v + 2, v, v + 2, v + 3, v, v + 2, v + 1, v, v + 3, v + 2) }
     // Pfeiler
-    if (Math.floor((s + l) / 34) > Math.floor(s / 34) && w > 3.5) { const x = p[i * 3], z = p[i * 3 + 2], h = hAt(x, z), top = p[i * 3 + 1] - .8; if (top - h > 2.6) { const [nx, nz] = sec[i], a = hw * .8, b = .7, C = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [x + nx * u - nz * v, z + nz * u + nx * v]); for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], w2 = Math.hypot(B[0] - A[0], B[1] - A[1]), nX = (B[1] - A[1]) / w2, nZ = -(B[0] - A[0]) / w2, v = g.vert(A[0] - x0, h - 2.5, A[1] - z0, nX, 0, nZ, 0, 0, Surf.Side); g.vert(B[0] - x0, h - 2.5, B[1] - z0, nX, 0, nZ, w2, 0, Surf.Side); g.vert(B[0] - x0, top, B[1] - z0, nX, 0, nZ, w2, top - h, Surf.Side); g.vert(A[0] - x0, top, A[1] - z0, nX, 0, nZ, 0, top - h, Surf.Side); g.i.push(v, v + 2, v + 1, v, v + 3, v + 2) } } }
+    if (Math.floor((s + l) / 34) > Math.floor(s / 34) && w > 3.5) { const x = p[i * 3], z = p[i * 3 + 2], h = hAt(x, z), top = p[i * 3 + 1] - .8; if (top - h > 2.6 && !(MEER && h < 121.5 && top - h > 15)) { const [nx, nz] = sec[i], a = hw * .8, b = .7, C = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [x + nx * u - nz * v, z + nz * u + nx * v]); for (let k = 0; k < 4; k++) { const A = C[k], B = C[(k + 1) % 4], w2 = Math.hypot(B[0] - A[0], B[1] - A[1]), nX = (B[1] - A[1]) / w2, nZ = -(B[0] - A[0]) / w2, v = g.vert(A[0] - x0, h - 2.5, A[1] - z0, nX, 0, nZ, 0, 0, Surf.Side); g.vert(B[0] - x0, h - 2.5, B[1] - z0, nX, 0, nZ, w2, 0, Surf.Side); g.vert(B[0] - x0, top, B[1] - z0, nX, 0, nZ, w2, top - h, Surf.Side); g.vert(A[0] - x0, top, A[1] - z0, nX, 0, nZ, 0, top - h, Surf.Side); g.i.push(v, v + 2, v + 1, v, v + 3, v + 2) } } }
     s += l
   }
 }

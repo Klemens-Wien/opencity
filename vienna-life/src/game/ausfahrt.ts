@@ -7,7 +7,7 @@ import * as S from './state'
 import * as M from './liebe'
 import { HIER } from '../reise/leben'
 import { WELT } from '../reise/ziel'
-import { Autopilot, Mitfahrt, fahrweg, viersitzig, type FahrtApi, type Ziel } from './fahrt'
+import { Autopilot, Mitfahrt, REDEN, fahrweg, viersitzig, type FahrtApi, type Ziel } from './fahrt'
 import { Abort } from './flow'
 import { Actor } from '../people/people'
 import { LOOK, type Look } from '../people/look'
@@ -47,6 +47,8 @@ export const TOUREN: Tour[] = HIER ? HIER.touren : [
 /** Name des Dachrestaurants im Grandhotel */
 const LOK = (siteDef('kaiserblick')?.name ?? 'Kaiserblick').replace(', Dachrestaurant', '')
 export const LIMO = 240
+/** Namensschild für die Abholung */
+function tafel(name: string) { const c = document.createElement('canvas'); c.width = 512; c.height = 320; const x = c.getContext('2d')!; x.fillStyle = '#fbf8f0'; x.fillRect(0, 0, 512, 320); x.fillStyle = '#1b1416'; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 92; do x.font = `${s}px Federo, serif`; while (x.measureText(name).width > 460 && (s -= 3) > 20); x.fillText(name, 256, 166); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.BoxGeometry(.38, .24, .008), [0, 1, 2, 3, 4, 5].map(i => lit(new THREE.MeshStandardMaterial(i === 4 ? { map: t, roughness: .8 } : { color: 0xf4efe4, roughness: .8 })))); m.castShadow = true; return m }
 const G1 = ['Zwei Gläser Sekt mit Holunder', 'Traubensaft vom Nussberg', 'Mineralwasser mit Zitrone'], G2 = ['Tafelspitz mit Apfelkren', 'Zanderfilet auf Safranrisotto', 'Steinpilzravioli mit Salbeibutter'], G3 = ['Salzburger Nockerl für zwei', 'Sachertorte mit zwei Gabeln', 'Topfenknödel mit Zwetschken']
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)], std = (c: number, r = .6, m = 0) => lit(new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }))
 /** Angerichteter Teller: gang 0 Hauptgang, 1 Nachspeise */
@@ -62,8 +64,10 @@ export function setupAusfahrt(T: Tasks, F: FahrtApi, D: DatingApi) {
   const partner = () => { const z = M.partner(T.st); return z && T.st.liebe?.mit ? z : null }, name = () => { const z = partner(); return z ? M.vor(M.person(z.id)) : '' }
   const lebt = (f: Flow) => { if (f.dead) throw new Abort() }
   // ---------- Wagen und Chauffeur ----------
-  const tuer = (c: Car, d = .75): [number, number] => { const e = c.view.fond[0], lx = -(c.view.W / 2 + d), lz = e ? e.z + .2 : -.4; return [c.x + Math.cos(c.yaw) * lx + Math.sin(c.yaw) * lz, c.z - Math.sin(c.yaw) * lx + Math.cos(c.yaw) * lz] }
-  const stelle = () => { const w = W!; const c = w.c, lx = -(c.view.W / 2 + .8), lz = (c.view.fond[0]?.z ?? -.4) + 1.35, q = { x: c.x + Math.cos(c.yaw) * lx + Math.sin(c.yaw) * lz, z: c.z - Math.sin(c.yaw) * lx + Math.cos(c.yaw) * lz }; g.world.ground.pushCircle(q, .3, c.y + .2); w.x = q.x; w.z = q.z; w.yaw = c.yaw - Math.PI / 2; w.steht = true; c.gast = () => { if (ein) ein.hit = true } }
+  /** Seite zum Einsteigen: sonst die Gehsteigseite, am Kai oder an einer Böschung die andere */
+  const neben = (c: Car, lx: number, lz: number): [number, number, number] => { for (const k of [-1, 1]) { const x = c.x + Math.cos(c.yaw) * lx * k + Math.sin(c.yaw) * lz, z = c.z - Math.sin(c.yaw) * lx * k + Math.cos(c.yaw) * lz; if (k === 1 || Math.abs(g.gy(x, z, c.y + .8).y - c.y) < .7) return [x, z, k] } return [c.x, c.z, 1] }
+  const tuer = (c: Car, d = .75): [number, number] => { const e = c.view.fond[0], [x, z] = neben(c, c.view.W / 2 + d, e ? e.z + .2 : -.4); return [x, z] }
+  const stelle = () => { const w = W!; const c = w.c, [nx, nz, seite] = neben(c, c.view.W / 2 + .8, (c.view.fond[0]?.z ?? -.4) + 1.35), q = { x: nx, z: nz }; g.world.ground.pushCircle(q, .3, c.y + .2); w.x = q.x; w.z = q.z; w.yaw = c.yaw + seite * Math.PI / 2; w.steht = true; c.gast = () => { if (ein) ein.hit = true } }
   /** Eigener Chauffeur mit passendem Wagen oder der Limousinenservice */
   const waehle = (limo: boolean): { own: S.OwnedCar | null; wer: string; look: Look } => { const p = S.pers(T.st, 'chauffeur'), o = p ? F.wagen() : null; return p && o && viersitzig(o.id) && !limo ? { own: o, wer: p.n, look: { ...LOOK, avatar: p.av, on: [0, 0, 0, 0], hat: 1 } } : { own: null, wer: p?.n ?? 'Chauffeur', look: p ? { ...LOOK, avatar: p.av, on: [0, 0, 0, 0], hat: 1 } : uniform('boss') } }
   const vorfahren = async (f: Flow, ziel: { x: number; z: number }, limo: boolean) => {
@@ -76,7 +80,7 @@ export function setupAusfahrt(T: Tasks, F: FahrtApi, D: DatingApi) {
   /** Eine Fahrt auf der Rückbank; false, wenn der Weg zu kurz für eine Fahrt ist */
   const fahre = async (f: Flow, ziel: Ziel, o: { sager?: string[]; gruss?: string; bleib?: () => boolean; S?: Sehens } = {}): Promise<boolean> => {
     const w = W!, v = fahrweg(g, w.c.x, w.c.z, ziel.x, ziel.z); if (!v || v.s1 - v.s0 < 40) return false; let da = false; ui.setObjective(f.title, `Fahrt: ${ziel.name}`)
-    await D.blende(() => { w.A?.ende(); w.steht = false; w.c.warn = false; if (w.a) w.a.group.visible = false; if (g.ride) { g.ride.stop?.(); g.ride = null } const A = w.A = new Autopilot(g, w.c, v, w.look); A.springe(v.s0); A.v = 0; A.parke(); M0 = new Mitfahrt(g, A, ziel, 'firma', () => { da = true; if (A.fahrer) A.fahrer.group.visible = false; if (W) stelle() }, { wer: '', sager: o.sager ?? ['In der Mittelkonsole steht Mineralwasser.', 'Ich nehme die schönere Strecke.', 'Sagen Sie einfach, wenn ich langsamer fahren soll.'], bleib: o.bleib }); g.ride = M0; g.setWay(ziel.x, ziel.z, ziel.name, true); g.snd.door(true); nahS = o.S ? { S: o.S, ok: false } : null }); lebt(f)
+    await D.blende(() => { w.A?.ende(); w.steht = false; w.c.warn = false; if (w.a) w.a.group.visible = false; if (g.ride) { g.ride.stop?.(); g.ride = null } const A = w.A = new Autopilot(g, w.c, v, w.look); A.springe(v.s0); A.v = 0; A.parke(); M0 = new Mitfahrt(g, A, ziel, 'firma', () => { da = true; if (A.fahrer) A.fahrer.group.visible = false; if (W) stelle() }, { wer: '', sager: o.sager ?? REDEN, bleib: o.bleib }); g.ride = M0; g.setWay(ziel.x, ziel.z, ziel.name, true); g.snd.door(true); nahS = o.S ? { S: o.S, ok: false } : null }); lebt(f)
     if (o.gruss) T.say(w.wer, o.gruss, 5); const R = M0!; await f.until(() => da || (o.bleib && R.da > .4) || R.done); nahS = null; g.clearWay(true); return true
   }
   // ---------- Eine Station ----------
@@ -129,6 +133,15 @@ export function setupAusfahrt(T: Tasks, F: FahrtApi, D: DatingApi) {
   const tanz = async (f: Flow, B: Buehne, q: Rolle) => { const s = g.site!, I = B.ich, [mx, mz] = s.toWorld(2.4, 3.6); await D.blende(() => { I.clip = q.clip = 'idle_breathe_01'; I.h = HALT.fuehrt; q.h = HALT.folgt; I.a.mimik.ziel = q.a.mimik.ziel = null; const t0 = B.t; let letzt = 0; B.tick = () => { const t = B.t - t0, w = s.yaw + t * .32; for (const [r, k] of [[I, -1], [q, 1]] as const) { r.x = mx + Math.sin(w) * PAAR / 2 * k; r.z = mz + Math.cos(w) * PAAR / 2 * k; r.y = s.y; r.yaw = w + (k > 0 ? Math.PI : 0); r.t = t * 1.5 } if (B.t > letzt) { letzt = B.t + 7.2; walz(g.snd) } const u = s.yaw + .5 + Math.sin(t * .2) * .5; B.kam(mx + Math.sin(u) * 2.7, s.y + 1.6, mz + Math.cos(u) * 2.7, mx, s.y + 1.25, mz, 42) } }); lebt(f); D.sagt(q, name(), 'Dreh mich noch einmal!', 2.4); await f.sleep(9); I.h = q.h = null; I.t = q.t = undefined; B.tick = null }
   /** Acht leise Takte am Klavier, selbst erdacht */
   const walz = (snd: typeof g.snd) => { const A = [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]]; for (let b = 0; b < 4; b++) { const c = A[b], t = b * 1.8; snd.tone(c[0] / 2, 1.7, .05, 'triangle', t); for (const k of [1, 2]) for (const e of c) snd.tone(e, .7, .016, 'sine', t + k * .6); [c[2] * 2, c[1] * 2, c[2] * 2 * [1, 1.122, 1, .75][b]].forEach((e, i) => snd.tone(e, .9, .03, 'triangle', t + i * .6)) } }
+  /** Abholung mit Ziel, für Termine: der Chauffeur wartet, erzählt unterwegs und fährt an Sehenswertem vorbei. Liefert true, wenn ihr angekommen seid. */
+  const dienst = (titel: string, ziel: { x: number; z: number; name: string }, o: { text: string; schild?: string; sager?: string[]; zeigen?: boolean; kosten?: number } ) => new Promise<boolean>(ok => {
+    let da = false; const lief = starte(titel, async f => {
+      f.onEnd(() => ok(da)); await vorfahren(f, ziel, true); const w = W!; if (o.kosten && S.pay(T.st, o.kosten, 'Limousinenservice')) g.snd.cash(); if (o.schild && w.a) { const s = tafel(o.schild), q = new THREE.Group(); s.position.set(0, 1.17 * w.a.a.h / 1.75, .32); s.rotation.x = -.12; q.add(s); w.a.group.add(q); w.a.haltung(HALT.schild); f.onEnd(() => { s.geometry.dispose(); q.removeFromParent() }); const e = w.a; void f.until(() => !!g.ride).then(() => { q.visible = false; e.haltung(null) }, () => {}) }
+      await f.sleep(.6); T.say(w.wer, o.text, 6); await steigEin(f, 'Steig hinten ein'); const A = F.start(), weit = Math.hypot(ziel.x - A.x, ziel.z - A.z), zeigen = o.zeigen === false || weit < 900 ? [] : SEHENS.map(s => ({ s, d: Math.hypot(s.vx - ziel.x, s.vz - ziel.z), a: Math.hypot(s.vx - A.x, s.vz - A.z) })).filter(q => q.d > 160 && q.d < 3600 && q.a > 400 && q.a + q.d < weit * 1.25 + 900).sort((a, b) => a.d - b.d).slice(0, 2).sort((a, b) => b.d - a.d).map(q => q.s), rest = (R: Mitfahrt, sec: number, r: number) => void f.sleep(sec).then(() => { if (g.ride === R && !R.done && R.A.w.s1 - R.A.s > r + 500) R.vor(r) }, () => {})
+      let erst = true; for (const s of zeigen) { const lauf = fahre(f, { x: s.vx, z: s.vz, name: s.n }, { S: s, sager: o.sager, gruss: erst ? `Bitte anschnallen. Ich fahre eine schöne Strecke, über ${s.n}.` : `Gleich kommen wir zu ${s.n}.`, bleib: () => true }); await f.until(() => g.ride === M0 && !g.busy); rest(M0!, erst ? 13 : 5, 430); erst = false; if (await lauf) { T.say(w.wer, s.ort, 7); await f.sleep(6.5) } if (M0?.ended && !W?.steht) break }
+      const l = fahre(f, ziel, { sager: o.sager, gruss: erst ? `Sehr gern: ${ziel.name}.` : `Und jetzt zu Ihrem Ziel: ${ziel.name}.` }); await f.sleep(1); if (g.ride === M0 && M0 && !M0.done) rest(M0, erst ? 14 : 5, 420); const ging = await l; await f.until(() => !g.busy); if (!ging && Math.hypot(g.p.x - ziel.x, g.p.z - ziel.z) > 90) { g.travel(ziel.x, ziel.z, ziel.name, 0); await f.sleep(.5); await f.until(() => !g.busy) } da = Math.hypot(g.p.x - ziel.x, g.p.z - ziel.z) < 260; T.say(w.wer, pick(['Da wären wir. Viel Erfolg!', 'Wir sind da. Alles Gute für Ihr Gespräch!', 'Bitte sehr. Ich wünsche Ihnen einen guten Tag.']), 4); await f.sleep(1.5)
+    }); if (!lief) ok(false)
+  })
   // ---------- Auswahl ----------
   const starte = (titel: string, fn: (f: Flow) => Promise<void>) => { if (lauf) { ui.toast('Ihr seid schon unterwegs.', 'warn'); return false } if (T.job) { ui.toast('Beende zuerst den Dienst.', 'warn'); return false } if (D.akt) { ui.toast('Eins nach dem anderen.', 'warn'); return false } if (T.st.wanted > 0) { ui.toast('Nicht, solange die Polizei dich sucht.', 'warn'); return false } if (g.ride || g.tr.ride || g.tr.under) { ui.toast('Steig zuerst aus.', 'warn'); return false } lauf = g.sched.run(titel, 'job', async f => { T.obj(f, 'Dein Wagen fährt vor'); f.onEnd(() => { lauf = null; ein = null; nahS = null }); await fn(f) }, () => ui.toast('Die Ausfahrt wurde beendet.', 'warn')); return true }
   const beginne = async (id: string, limo?: boolean) => {
@@ -146,6 +159,6 @@ export function setupAusfahrt(T: Tasks, F: FahrtApi, D: DatingApi) {
   } })
   g.onReset.push(() => { lauf?.cancel(); W = null; M0 = null; ein = null }); D.extra.ausflug = () => void menue(); ui.mehr.push(() => g.car || g.tr.ride || T.job || g.ride && !lauf ? [] : [[lauf ? 'Ausfahrt beenden' : 'Ausfahrt mit Chauffeur', () => lauf ? stopp() : void menue(), lauf ? lauf.title : 'Stadtrunde, Abendessen, nach Hause']])
   g.acts.kaiserblick = () => g.enter('kaiserblick'); g.acts.dinner = async () => { const i = await ui.ask(LOK, `${partner() ? 'Drei Gänge für zwei' : 'Drei Gänge für dich'}, ${euro(preis())}.`, [{ t: 'Den Tisch am Fenster, bitte', off: S.money(T.st) < preis() }]); if (i === 0) void dinner() }
-  return { menue, beginne, stopp, dinner, einsteigen: () => { if (ein) ein.hit = true }, get wagen() { return W }, get lauf() { return lauf } }
+  return { menue, beginne, stopp, dinner, dienst, einsteigen: () => { if (ein) ein.hit = true }, get wagen() { return W }, get lauf() { return lauf } }
 }
 export type AusfahrtApi = ReturnType<typeof setupAusfahrt>

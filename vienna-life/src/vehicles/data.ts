@@ -1,4 +1,5 @@
 /** Fahrzeugkatalog. Alle Marken sind frei erfunden; Namen, Preise und Technik lassen sich hier zentral ändern. */
+import { WELT } from '../reise/ziel'
 export type RGB = [number, number, number]
 export interface BodyP {
   L: number; W: number; H: number; wb: number; fo: number; R: number; gc: number
@@ -78,6 +79,15 @@ export const NPC: CarModel[] = [
   { ...CARS[2], id: 'transporter', brand: 'Donau', name: 'Autotransporter', cls: 'Transporter', dealer: undefined, mass: 9800, kw: 220, nm: 1100, vmax: 90, a100: 28, colors: [0xf2f0ea, 0xb01218], body: B({ L: 9.6, W: 2.5, H: 2.75, wb: 5.6, fo: 1.35, R: .46, gc: .32, hf: 1.35, hc: 1.6, b0: 1.5, b1: 1.5, zc: 4.62, zr0: 4.25, zr1: 2.75, zd: 2.6, hd: 1.02, ht: 1.02, tum: .03, e: .16, nose: .05, tail: .01, crown: .02, flare: 0, box: false, doors: 2, head: 'box', tl: 'tall', grille: 'bars', logo: '', clad: true }) },
   { ...CARS[2], id: 'tram', brand: 'Straßenbahn', name: 'Niederflur', cls: 'Bus', dealer: undefined, mass: 38000, kw: 500, nm: 3000, vmax: 70, colors: [0xeeeeea], body: B({ L: 8.3, W: 2.4, H: 3.3, wb: 4.4, fo: 1.95, R: .3, gc: .16, hf: 2.9, hc: 3.05, b0: 1.02, b1: 1.02, zc: 4.08, zr0: 3.9, zr1: -3.9, zd: -4.08, hd: 3.05, ht: 2.9, tum: .03, e: .13, nose: .1, tail: .1, crown: .02, flare: 0, box: true, doors: 2, head: 'box', tl: 'tall', grille: 'none', logo: '' }) }
 ]
+/** Straßenbild je Stadt: Taxifarbe und Linienbus. In London fahren Doppeldecker */
+export const STRASSE: { taxi: number; bus: number; band: string; linie: string; schild: string; anteil: number } = ({
+  london: { taxi: 0x0a0b0d, bus: 0xb5121b, band: '#8c0d14', linie: '11  City', schild: 'LK24 TXA', anteil: 22 }, newyork: { taxi: 0xf0ab08, bus: 0xe6e8ea, band: '#0b4ea2', linie: 'M5  Midtown', schild: 'T 482 NY', anteil: 46 },
+  paris: { taxi: 0x1b1d22, bus: 0xdfe8e2, band: '#0d8f74', linie: '72  Concorde', schild: 'GT-482-PA', anteil: 14 }, zuerich: { taxi: 0xe8e6de, bus: 0xe9ebee, band: '#1b4fa0', linie: '31  Bellevue', schild: 'ZH 48 211', anteil: 9 }, dubai: { taxi: 0xd9c592, bus: 0xe8e4da, band: '#b3262d', linie: '8  Marina', schild: 'D 48 211', anteil: 18 },
+  riviera: { taxi: 0x14161a, bus: 0xe9eae8, band: '#b01420', linie: '1  Casino', schild: 'MC 4821', anteil: 8 }, engadin: { taxi: 0x1a1c20, bus: 0xf0c21a, band: '#c01420', linie: '3  Dorf', schild: 'GR 48 211', anteil: 8 }, aspen: { taxi: 0x1d2a24, bus: 0xe9eae8, band: '#2c6a4a', linie: 'Galena', schild: 'ASP 482', anteil: 6 },
+  kitz: { taxi: 0xeeeeea, bus: 0xe9eae8, band: '#b01420', linie: 'Skibus', schild: 'KB 4711 T', anteil: 8 }, lech: { taxi: 0xeeeeea, bus: 0xe9eae8, band: '#1d5a9a', linie: 'Ortsbus', schild: 'BZ 4711 T', anteil: 8 }
+} as Record<string, { taxi: number; bus: number; band: string; linie: string; schild: string; anteil: number }>)[WELT.id] ?? { taxi: 0xeeeeea, bus: 0xe9eae8, band: '#b01420', linie: '2A  Schwedenpl.', schild: 'W 4711 TX', anteil: 11 }
+NPC[0].colors = [STRASSE.taxi]; { const b = NPC.find(c => c.id === 'bus')!; b.colors = [STRASSE.bus]; if (WELT.id === 'london') b.body = { ...b.body, L: 11.2, H: 4.38, hf: 4.05, hc: 4.25, hd: 4.15, ht: 4.05, zc: 5.53, zr0: 5.35, zr1: -5.45, zd: -5.55, fo: 2.35 } }
+
 export const byId = (id: string) => (CARS.find(c => c.id === id) ?? NPC.find(c => c.id === id))!
 export const ps = (kw: number) => Math.round(kw * 1.35962)
 export const euro = (n: number) => Math.round(n).toLocaleString('de-AT').replace(/\u00a0/g, ' ') + ' €'
