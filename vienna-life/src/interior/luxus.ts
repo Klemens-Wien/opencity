@@ -83,6 +83,8 @@ export const grandhotel = (s: Site, D: SiteDef) => {
   // Konzertflügel: spielt auf Wunsch
   const fx = b - 4, fz = 3.6; fluegel(s, fx, fz); s.npc.push({ x: fx, z: fz - .8, yaw: 0, role: 'pianist', avatar: 'Business_Male_01', clip: 'sit_table_idle_neutral_01' }); s.use(fx - 1.4, fz - .5, 'Pianist um ein Stück bitten', 'klavier', undefined, 1.5)
   for (const [x, z, i] of [[0, 6.4, 60], [a + 4, 4, 30], [b - 3.8, 6, 30]]) s.pendant(x, z, h, i > 40 ? 1.4 : 1, 'luster', i); s.geo(new THREE.TorusGeometry(.95, .03, 8, 40).rotateX(PI / 2), 'gold', 0, h - 1.7, 6.4); for (let i = 0; i < 16; i++) { const t = i / 16 * 2 * PI; s.ball('licht', Math.cos(t) * .95, h - 1.62, 6.4 + Math.sin(t) * .95, .035, 1.6); for (let j = 1; j < 4; j++) s.ball('chrom', Math.cos(t) * (.95 - j * .16), h - 1.7 - j * .13, 6.4 + Math.sin(t) * (.95 - j * .16), .028, 1.7) } s.spots(a, b, 0, d, h, 9, 6, 'licht').lamp(a + 3.6, 3.4, 8.6, 22).lamp(b - 3.4, 3.4, 9.4, 22).lamp(0, 3.6, d - 3, 24); for (const x of [a + .8, b - .8]) s.plant(x, 1, 2.3)
+  // Lift zum Festsaal
+  s.box('nuss', 7.6, 0, d - .14, 2.6, 2.9, .06).box('chrom', 7.3, 0, d - .18, .58, 2.38, .05).box('chrom', 7.9, 0, d - .18, .58, 2.38, .05).box('gold', 7.6, 2.4, d - .19, 1.4, .1, .1); for (const u of [-.66, .66]) s.box('gold', 7.6 + u, 0, d - .19, .08, 2.4, .08); schrift(s, 'FESTSAAL', 7.6, 2.56, d - .18, .24, { font: 'deko', max: 2.2 }); s.use(7.6, d - .9, 'Lift zum Festsaal', 'festsaal', undefined, 1.6).lamp(7.6, 2.9, d - 1.6, 9, 0xffdcb0, 6); s.marks.saal = { x: 7.6, z: d - 1.7, yaw: PI }
   // Portier und Page vor der Tür
   s.npc.push({ x: -2.9, z: -1.1, yaw: PI, role: 'portier', avatar: 'Business_Male_05' }, { x: 2.9, z: -1.2, yaw: PI, role: 'page', avatar: 'Business_Male_01' })
 }

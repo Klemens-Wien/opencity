@@ -79,6 +79,11 @@ npm run build    # fertige Fassung nach dist/
 - **Prater und Attraktionen:** Riesenrad, Achterbahn, Wildwasserbahn, Turmrutsche, zwei Kettenkarusselle, Freifallturm, Autodrom, Geisterbahn, Windkanal, Spiegelirrgarten, Planetarium und Spielhalle (nur Spielgeld) lassen sich benutzen. Am Donauturm gibt es Aussicht und Bungee, im Stephansdom Türmerstube und Glocke.
 - **Sehenswürdigkeiten innen:** Stephansdom, Votiv-, Karls- und Peterskirche, Rathaus, Parlament, Staatsoper, Burgtheater, Hofburg, Schönbrunn, beide Belvedere, Kunst- und Naturhistorisches Museum, Secession. Dazu erzeugte Kirchen, Schulen, Kliniken, Theater, Bahnhöfe und Hallen im ganzen Gebiet.
 - **Motorboote** an sieben Anlegestellen auf Donaukanal, Donau und Alter Donau.
+- **Konzern:** 22 erfundene Firmen wachsen, schrumpfen und geraten in Schwierigkeiten, neue kommen dazu. Firmen übernehmen (Preis, Belegschaft und Name verhandeln), eigene Firmen verkaufen, Niederlassungen im Ausland eröffnen, leiten und besuchen
+- **Veranstaltungen:** zwölf Gipfel, Galas, Messen und Konferenzen in neun Städten, mit begehbarem Festsaal, Gästen zum Ansprechen, eigenem Auftritt, Produktvorstellung und Verhandlungen vor Ort
+- **Bekanntheit:** sechs Stufen vom Geheimtipp zum weltbekannten Konzern, sie bestimmt Einladungen, Kundschaft und Vertragsgrößen
+- **Geschäftsessen:** im Dachrestaurant, zu Hause oder an Bord der eigenen Yacht
+- **Flotte und Crew:** Pilotin, Kabinenchefin, Technik, Yachtkapitän und Bordküche mit eigener Wirkung, fünf Einrichtungslinien für Jets, Yachten und Wohnungen, freie Liegeplatzwahl
 
 ## Per Link spielen
 Der Ordner `docs/` im Hauptverzeichnis enthält die fertige Fassung für GitHub Pages (Settings, Pages, Branch wählen, Ordner `/docs`). Sie läuft ohne Installation im Browser. Der Spielstand bleibt im jeweiligen Browser.

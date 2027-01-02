@@ -1,3 +1,4 @@
+import { linieVon } from './stil'
 import { pracht } from './laeden'
 import * as THREE from 'three'
 import { Site, M, type MK, type Mat } from './build'
@@ -110,7 +111,7 @@ export const FURN: Record<string, Furn> = {
 export const WALLS: [MK, string][] = [['weiss', 'Weiß'], ['creme', 'Creme'], ['salbei', 'Salbei'], ['blau', 'Nachtblau'], ['rot', 'Weinrot'], ['grau', 'Grau'], ['anthrazit', 'Anthrazit'], ['beton', 'Sichtbeton']]
 export const FLOORS: [MK, string][] = [['parkett', 'Fischgrät-Parkett'], ['eiche', 'Eichendielen'], ['nuss', 'Nussdielen'], ['wenge', 'Wenge'], ['marmor', 'Marmor, hell'], ['nero', 'Marmor, schwarz'], ['fliese', 'Fliesen'], ['teppich', 'Spannteppich']]
 /** Liefert die gespeicherte Einrichtung einer Immobilie */
-export const homeDeco: { get: (id: string) => { wall?: string; floor?: string; items: { k: string; x: number; z: number; r: number }[] } | undefined } = { get: () => undefined }
+export const homeDeco: { get: (id: string) => { stil?: string; wall?: string; floor?: string; items: { k: string; x: number; z: number; r: number }[] } | undefined } = { get: () => undefined }
 let pm: THREE.Material | null = null
 export const setPoolMaterial = (m: THREE.Material) => { pm = m }
 export const poolMat = () => pm!
@@ -149,6 +150,6 @@ function ramp(s: Site, D: SiteDef, dy: number) { const L = Math.max(3.4, -dy * 5
 export function makeSite(D: SiteDef): Site {
   const p = PLACES[D.place]; let y = p.y; if (D.plot) y = (p.yt ?? p.y) + .16; else if (D.lift === 99) y = p.y + (p.H ?? 20) + .3 + (D.dy ?? 0); else if (D.hoch !== undefined) y = D.hoch < 0 ? p.y - 4.4 : p.y + .15 + Math.max(4.9 * Math.ceil(D.hoch * 2), ((p.H ?? 20) - D.h - 1.2) * D.hoch); else if (D.lift) y = p.y + .15 + (D.lift === 1 ? 4.6 : 4.6 + 3.4); else y = p.y + .15 + (D.dy ?? 0)
   // lokales +z = nach innen = -n
-  const s = new Site(D.id, p.x, y, p.z, Math.atan2(-p.nx, -p.nz)); const de = homeDeco.get(D.id); if (de) s.skin = { wall: de.wall as MK, floor: de.floor as MK }; D.build(s, D); s.skin = null; for (const q of de?.items ?? []) { const f = s.floors.filter(f => q.x >= f.x0 && q.x <= f.x1 && q.z >= f.z0 && q.z <= f.z1 && !f.y2 && f.y < 1).reduce((m, f) => Math.max(m, f.y), 0); FURN[q.k]?.put(s, q.x, q.z, q.r, f) } if (D.plot) ramp(s, D, p.y - y); s.finish(); s.clip = [-D.w / 2 - .15, D.w / 2 + .15, D.plot ? -12 : D.lift === 99 ? -.6 : -.3, D.d + .2, D.plot ? -6 : -.35, D.plot || D.lift === 99 ? 40 : D.h + .25]; if (D.pad) { s.clip[0] -= D.pad; s.clip[1] += D.pad; s.clip[2] -= D.pad; s.clip[3] += D.pad } return s
+  const s = new Site(D.id, p.x, y, p.z, Math.atan2(-p.nx, -p.nz)); const de = homeDeco.get(D.id); if (de) s.skin = { wall: de.wall as MK, floor: de.floor as MK }; if (de?.stil) s.tausch = linieVon(de.stil).t; D.build(s, D); s.skin = null; s.tausch = null; for (const q of de?.items ?? []) { const f = s.floors.filter(f => q.x >= f.x0 && q.x <= f.x1 && q.z >= f.z0 && q.z <= f.z1 && !f.y2 && f.y < 1).reduce((m, f) => Math.max(m, f.y), 0); FURN[q.k]?.put(s, q.x, q.z, q.r, f) } if (D.plot) ramp(s, D, p.y - y); s.finish(); s.clip = [-D.w / 2 - .15, D.w / 2 + .15, D.plot ? -12 : D.lift === 99 ? -.6 : -.3, D.d + .2, D.plot ? -6 : -.35, D.plot || D.lift === 99 ? 40 : D.h + .25]; if (D.pad) { s.clip[0] -= D.pad; s.clip[1] += D.pad; s.clip[2] -= D.pad; s.clip[3] += D.pad } return s
 }
 export const front = (D: SiteDef, off = 1.6): [number, number] => { const p = PLACES[D.tor ?? D.place]; return [p.x + p.nx * off, p.z + p.nz * off] }

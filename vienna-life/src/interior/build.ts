@@ -40,6 +40,8 @@ export class Site {
   raeume: { x0: number; x1: number; z0: number; z1: number; name: string; text: string; /** Fußbodenhöhe, bei Häusern mit mehreren Geschoßen */ y?: number }[] = []
   /** Eigene Wand- und Bodenwahl der Bewohner:innen */
   skin: { wall?: MK; floor?: MK } | null = null
+  /** Einrichtungslinie: Werkstoffe, die gegen andere getauscht werden */
+  tausch: Partial<Record<MK, MK>> | null = null
   constructor(public id: string, public x: number, public y: number, public z: number, public yaw: number) { this.group.position.set(x, y, z); this.group.rotation.y = yaw; this.c = Math.cos(yaw); this.s = Math.sin(yaw) }
   /** Versetzt den Schauplatz, für Yachten */
   setzen(x: number, y: number, z: number, yaw: number) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.c = Math.cos(yaw); this.s = Math.sin(yaw); this.group.position.set(x, y, z); this.group.rotation.set(0, yaw, 0); this.group.updateMatrixWorld(true) }
@@ -47,7 +49,7 @@ export class Site {
   toLocal(x: number, z: number): [number, number] { const a = x - this.x, b = z - this.z; return [a * this.c - b * this.s, a * this.s + b * this.c] }
   inside(x: number, z: number, m = 0) { const [a, b] = this.toLocal(x, z), B = this.bounds; return a > B[0] - m && a < B[1] + m && b > B[2] - m && b < B[3] + m }
   geo(g: THREE.BufferGeometry, k: MK | Mat, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, amb = this.amb) {
-    const m: Mat = typeof k === 'string' ? M[k] : k; g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))); const n = g.getAttribute('position').count, C = new THREE.Color(m.c), c = new Float32Array(n * 3), I = new Float32Array(n * 4), E = new Float32Array(n * 2)
+    const m: Mat = typeof k === 'string' ? M[this.tausch?.[k] ?? k] : k; g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))); const n = g.getAttribute('position').count, C = new THREE.Color(m.c), c = new Float32Array(n * 3), I = new Float32Array(n * 4), E = new Float32Array(n * 2)
     for (let i = 0; i < n; i++) { c.set([C.r, C.g, C.b], i * 3); I.set([m.l, m.s ?? 2, m.r ?? .8, m.m ?? 0], i * 4); E.set([m.e ?? this.glow, amb], i * 2) } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aI', new THREE.BufferAttribute(I, 4)); g.setAttribute('aE', new THREE.BufferAttribute(E, 2)); (this.fein ? this.F : this.G).push(g); return this
   }
   box(k: MK | Mat, x: number, y: number, z: number, w: number, h: number, d: number, o: { r?: number; ry?: number; rx?: number; rz?: number; solid?: boolean } = {}) { const r = o.r ?? 0; this.geo(r ? new RoundedBoxGeometry(w, h, d, r > .03 ? 3 : 2, Math.min(r, w / 2.05, h / 2.05, d / 2.05)) : new THREE.BoxGeometry(w, h, d), k, x, y + h / 2, z, o.ry ?? 0, o.rx ?? 0, o.rz ?? 0); if (o.solid) this.block(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y, y + h); return this }

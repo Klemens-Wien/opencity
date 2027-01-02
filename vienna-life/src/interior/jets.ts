@@ -1,3 +1,4 @@
+import { linieVon } from './stil'
 import * as THREE from 'three'
 import type { MK, Mat, Site } from './build'
 import { PLACES, counter, door, monitor, shell, type Place, type SiteDef } from './sites'
@@ -9,7 +10,7 @@ import { CRAFT, type CraftModel } from '../air/data'
 import { ownLivery, staticCraft } from '../air/model'
 /** Privatjets von innen und der Jet-Salon im Hangar */
 /** Welche Kabine gerade aufgebaut wird */
-export const KABINE = { id: 'aurora', eigen: false }
+export const KABINE: { id: string; eigen: boolean; stil?: string } = { id: 'aurora', eigen: false }
 PLACES.kabine ??= { ...PLACES.gacenter, H: 0 } as Place
 export const kabinenLaenge = (m: CraftModel) => ({ saphir: 7.6, merkur: 9.6, pfeil: 12.4, aurora: 18.4, imperial: 21.6 } as Record<string, number>)[m.id] ?? 9
 export const KB = 3.1, KH = 2.24
@@ -22,7 +23,7 @@ const tisch = (s: Site, x: number, z: number, w: number, d: number, holz: MK) =>
 const glaeser = (s: Site, x: number, y: number, z: number) => { s.lathe('chrom', x, y, z, [[0, 0], [.08, .01], [.11, .13], [.115, .2], [.09, .19], [0, .04]], 20).lathe({ l: 5, c: 0x1f3a24, r: .1, s: 6 }, x, y + .05, z, [[0, 0], [.036, 0], [.036, .16], [.013, .24], [.013, .29], [0, .29]], 12); for (const e of [-.18, .18]) s.lathe({ l: 5, c: 0xf0dca0, r: .03, s: 6 }, x + e, y, z + .06, [[.028, 0], [.005, .01], [.005, .09], [.022, .13], [.02, .23]], 10) }
 /** Kabine: lokal +x = Flugrichtung, z = 0 ist die rechte Bordwand mit der Tür */
 export const kabine = (s: Site, D: SiteDef) => {
-  const m = CRAFT.find(c => c.id === KABINE.id)!, E = m.edel ?? [0xe0d2b8, 0x2b2f36, 0x6a4020], L = kabinenLaenge(m), a = -L / 2, b = L / 2, W = KB, H = KH, dunkel = m.id === 'imperial', HZ: MK = m.id === 'pfeil' ? 'schwarz' : dunkel ? 'wenge' : 'nuss', LE: Mat = { ...farbe(E[0], .5, 7), s: .28 }, HELL: Mat = { ...farbe(m.id === 'pfeil' ? 0xe6e9ee : dunkel ? 0xe2d4bd : 0xf1e9db, .8, 7), s: .22 }, BOD = farbe(dunkel ? 0x3a2418 : m.id === 'pfeil' ? 0x30343c : 0xb9a88c, .95, 9), tx = b - 1.5; D.w = L; D.d = W; s.amb = .62; s.glow = .08
+  const m = CRAFT.find(c => c.id === KABINE.id)!, LN = linieVon(KABINE.stil), eig = LN.id !== 'werk', E = eig ? LN.jet : m.edel ?? [0xe0d2b8, 0x2b2f36, 0x6a4020], L = kabinenLaenge(m), a = -L / 2, b = L / 2, W = KB, H = KH, dunkel = m.id === 'imperial', HZ: MK = eig ? LN.holz : m.id === 'pfeil' ? 'schwarz' : dunkel ? 'wenge' : 'nuss', LE: Mat = { ...farbe(E[0], .5, 7), s: .28 }, HELL: Mat = { ...farbe(eig ? LN.wand : m.id === 'pfeil' ? 0xe6e9ee : dunkel ? 0xe2d4bd : 0xf1e9db, .8, 7), s: .22 }, BOD = farbe(eig ? E[1] : dunkel ? 0x3a2418 : m.id === 'pfeil' ? 0x30343c : 0xb9a88c, .95, 9), tx = b - 1.5; D.w = L; D.d = W; s.amb = .62; s.glow = .08
   s.floor(BOD as any, a, b, 0, W, .02, .1); for (const z of [.5, W - .5]) s.box('gold', 0, .021, z, L, .004, .02)
   // Gewölbte Wand aus Feldern, dazwischen Fenster
   const Q: [number, number][] = [[.16, 0], [.03, .42], [0, .86]], O: [number, number][] = [[0, 1.42], [.05, 1.66], [.2, 1.9], [.46, 2.1], [.86, H]], feld = (x0: number, x1: number, p: [number, number], q: [number, number], k: MK | Mat) => { const h = Math.hypot(q[0] - p[0], q[1] - p[1]) + .012, g = Math.atan2(q[0] - p[0], q[1] - p[1]); for (const u of [0, 1]) { const z = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; s.geo(new THREE.BoxGeometry(x1 - x0, h, .04), k, (x0 + x1) / 2, y, u ? W - z : z, 0, u ? -g : g) } }
