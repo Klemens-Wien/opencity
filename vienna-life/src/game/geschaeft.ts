@@ -205,7 +205,7 @@ export function setupGeschaeft(T: Tasks, D: DatingApi, AF: AusfahrtApi, R: Reise
     if (tag !== s.day) { if (tag >= 0) { const L = H.bekannte(s).filter(p => H.bez(s, p.id).b > 22); if (L.length && Math.random() < .5) { const q = pick(L), x = H.satz(s, q.id, q.neues), b = H.bez(s, q.id); b.chat.push([1, x, s.day]); if (b.chat.length > 24) b.chat.shift(); (N().post ??= []).push({ p: q.id, t: q.n, x }) } } tag = s.day; regal && (regal.k = '') }
     if ((po -= .5) < 0) { po = 5; const q = N().post?.shift(); if (q) ui.handy.melde('geschaeft', q.t, q.x, q.p) }
     if (!frei() || g.ride) return; const rs = N().t.find(t => t.st === 'reise' && t.plan); if (rs && zielW(rs) !== WELT.id) { abflug(rs); return }
-    if ((t2 -= .5) < 0) { t2 = 14; const h = g.sky.hour; if (h > 8 && h < 21 && N().ruf < s.day && Math.random() < (N().ruf ? .3 : .7) + K.stufe(s) * .04) { const e = H.einfall(s); if (e) ruft(H.termin(s, e.p.id, e.a)); else N().ruf = s.day } }
+    if ((t2 -= .5) < 0) { t2 = 14; const h = g.sky.hour; if (h > 8 && h < 21 && N().ruf < s.day && Math.random() < (N().ruf ? .3 : .7) + K.stufe(s) * .04 + (s.medien?.f ?? 0) * .004) { const e = H.einfall(s); if (e) ruft(H.termin(s, e.p.id, e.a)); else N().ruf = s.day } }
   } })
   g.offers.push(put => { const c = chef; if (!c?.a || !chefFrei || g.site?.id !== c.site || D.akt) return; const s = g.site, V = vorstandPlan(siteDef(s.id)), [x, z] = s.toWorld(V.buero.x, V.buero.z + .3); put(x, z, 2.3, `Mit ${c.p.n} sprechen`, () => void reden(c.p)) })
   g.onReset.push(() => { lauf?.cancel(); karteE?.zu(); weg(); ziel = ''; tag = -1; regal = null })

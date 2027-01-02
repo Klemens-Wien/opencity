@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as S from '../src/game/state'
 import * as F from '../src/game/startup'
 import * as H from '../src/game/handel'
-import { PARTNER, partner } from '../src/game/partner'
+import { ALLE, PARTNER, partner } from '../src/game/partner'
 const rng = (s: number) => () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647 }
 const neu = () => { const s = S.newState('Test'); s.bank = 3e7; expect(F.gruende(s, 'Hollerhaus', 'getraenk', 2_000_000)).toBe(null); const u = s.startups![0]; expect(H.entwickle(s, u.uid, { n: 'Hollerblitz', kat: 'getraenk', q: 1, c1: 1, c2: 2, z: 0, vk: 1 })).toBe(null); return { s, u, w: u.ware![0] } }
 describe('Geschäftspartner', () => {
@@ -13,6 +13,6 @@ describe('Geschäftspartner', () => {
   it('Liefervertrag bringt der Firma jeden Tag Umsatz', () => { const { s, u, w } = neu(), p = partner('brix'), t = H.termin(s, 'brix', { art: 'liefer', u: u.uid, w: w.id }, 'da'), h = H.beginne(s, t, p, .8, rng(3)); H.biete(h, { ...h.angebot }); const v = H.unterschreibe(s, h); expect(s.netz!.t.length).toBe(0); expect(H.imRegal(s, 'wien').map(q => q.w.n)).toEqual(['Hollerblitz']); const k0 = u.kasse; S.nextDay(s); expect(u.hu).toBeCloseTo(v.menge * v.preis, 0); expect(u.um).toBeGreaterThan(0); expect(u.kasse - k0).toBeCloseTo(u.um - u.ko, 0); expect(v.summe).toBeGreaterThan(-1e6); for (let i = 0; i < 70; i++) { S.nextDay(s); for (const q of [...s.netz!.n]) H.antworte(s, q.id, q.art !== 'ende') } expect(s.netz!.v.length).toBe(0); expect(s.netz!.alt.length).toBe(1) })
   it('Projekt: Einsatz geht ab und kommt am Ende zurück', () => { const s = S.newState('Y'); s.bank = 1e8; const p = partner('sterling'), t = H.termin(s, p.id, { art: 'projekt' }, 'da'), h = H.beginne(s, t, p, .5, rng(4)), e = h.angebot.kosten; expect(H.pruefe(s, h, h.angebot)).toBe(null); H.unterschreibe(s, h); expect(s.bank).toBe(1e8 - e); for (let i = 0; i < 30; i++) { S.nextDay(s); for (const q of [...s.netz!.n]) H.antworte(s, q.id, false) } expect(s.netz!.v.length).toBe(0); expect(s.netz!.alt[0].a).not.toBe(-e) })
   it('Beteiligung und Kredit ändern Kassa und Anteile', () => { const { s, u } = neu(), k = u.kasse, t = H.termin(s, 'haddad', { art: 'invest', u: u.uid }, 'da'), h = H.beginne(s, t, partner('haddad'), .5, rng(8)); H.unterschreibe(s, h); expect(u.kasse).toBe(k + h.angebot.geld); expect(u.ek).toBeCloseTo(1 - h.angebot.satz, 5); const t2 = H.termin(s, 'keller', { art: 'kredit', u: u.uid }, 'da'), h2 = H.beginne(s, t2, partner('keller'), .5, rng(8)); H.unterschreibe(s, h2); expect(u.kasse).toBe(k + h.angebot.geld + h2.angebot.geld) })
-  it('alte Spielstände laden ohne Netz', () => { const s = S.parse(JSON.stringify({ ...S.newState('Alt'), netz: undefined }))!; S.nextDay(s); expect(Object.keys(H.netz(s).p).length).toBe(PARTNER.length) })
+  it('alte Spielstände laden ohne Netz', () => { const s = S.parse(JSON.stringify({ ...S.newState('Alt'), netz: undefined }))!; S.nextDay(s); expect(Object.keys(H.netz(s).p).length).toBe(ALLE.length) })
   it('versäumte Einladungen verfallen', () => { const { s, u } = neu(); H.termin(s, 'salis', { art: 'invest', u: u.uid }, 'zugesagt'); for (let i = 0; i < 7; i++) S.nextDay(s); expect(s.netz!.t.length).toBe(0); expect(s.netz!.p.salis.b).toBeLessThan(18) })
 })

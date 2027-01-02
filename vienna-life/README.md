@@ -84,6 +84,11 @@ npm run build    # fertige Fassung nach dist/
 - **Bekanntheit:** sechs Stufen vom Geheimtipp zum weltbekannten Konzern, sie bestimmt Einladungen, Kundschaft und Vertragsgrößen
 - **Geschäftsessen:** im Dachrestaurant, zu Hause oder an Bord der eigenen Yacht
 - **Flotte und Crew:** Pilotin, Kabinenchefin, Technik, Yachtkapitän und Bordküche mit eigener Wirkung, fünf Einrichtungslinien für Jets, Yachten und Wohnungen, freie Liegeplatzwahl
+- **Internationaler Ruhm:** persönliche Bekanntheit von 0 bis 100 mit Verlauf und Gründen, dazu Sympathie und Kompetenz in der Öffentlichkeit und eigene Werte je Stadt. Passanten, Personal, Partner und Redaktionen reagieren darauf
+- **Medien:** Nachrichtensender Weltblick 24 (Handy, Fernseher, Stelen und Bildwände), drei internationale Blätter, ein Nachrichtenportal und elf Stadtzeitungen. Alle Meldungen entstehen aus Ereignissen der Simulation. Interviews am Telefon oder im Fernsehstudio, die Antworten stehen danach im Blatt
+- **VIP-Netzwerk:** 15 erfundene Persönlichkeiten aus Medien, Film, Mode, Sport, Finanz und Veranstaltungen mit eigenen Themen und Erinnerungen
+- **Eigene Veranstaltungen:** Art, Ort, Termin, Größe, Dekoration, Küche, Musik, Presse und Gästeliste wählen, selbst Gastgeber sein, Rede halten, anstoßen. Bewertung und Berichte folgen aus dem Abend
+- **Eigene Luxusmarke:** Name, Zeichen, bis zu 14 Stücke aus sieben Produktarten, begehbare Boutiquen in jeder Stadt, Kampagnen auf Stelen, im Fernsehen und mit prominenten Gesichtern
 
 ## Per Link spielen
 Der Ordner `docs/` im Hauptverzeichnis enthält die fertige Fassung für GitHub Pages (Settings, Pages, Branch wählen, Ordner `/docs`). Sie läuft ohne Installation im Browser. Der Spielstand bleibt im jeweiligen Browser.
