@@ -94,11 +94,14 @@ def hoch(n, x, z):
     """Hohe Brücken (reiseziele.json: Name, Anfang, Ende, Scheitel über dem Wasser): die Karte kennt ihre Höhe nicht"""
     for s, x0, z0, x1, z1, H in W.get('bruecken', []) if ZIEL else []:
         if n and s in n:
-            L=math.hypot(x1-x0,z1-z0); t=min(1,max(0,((x-x0)*(x1-x0)+(z-z0)*(z1-z0))/L/L)); a,b=float(dem(x0,z0)[0]),float(dem(x1,z1)[0]); lo=a+(b-a)*t
+            L=math.hypot(x1-x0,z1-z0); quer=abs((x-x0)*(z1-z0)-(z-z0)*(x1-x0))/L
+            if quer>(30 if s=='*' else 200): continue
+            t=min(1,max(0,((x-x0)*(x1-x0)+(z-z0)*(z1-z0))/L/L)); a,b=float(dem(x0,z0)[0]),float(dem(x1,z1)[0]); lo=a+(b-a)*t
             return lo+(OFF+H-lo)*math.sin(math.pi*t) if 0<t<1 else None
+def bn(r): return r['n'] or ('*' if r.get('b') and r['g'].length>800 else '')   # lange Brücken ohne Namen: untere Fahrbahn
 for r in allb:
     for k in (key(r['g'].coords[0]), key(r['g'].coords[-1])):
-        h=hoch(r['n'],*k)
+        h=hoch(bn(r),*k)
         if h: hN[k]=h; fx.add(k)
 for _ in range(600):
     for k in adj:
@@ -108,7 +111,7 @@ for r in allb:
     a,b=hN[key(p[0])],hN[key(p[-1])]; z=a+(b-a)*t; under=dem(p[:,0],p[:,1])
     need=max(0,(np.minimum(under+4.6,z+3)-z)[len(z)//4:3*len(z)//4+1].max()) if d[-1]>25 else 0
     z=np.maximum(z+np.sin(np.pi*t)*min(need*.5,1.6), under+.02)
-    if ZIEL and W.get('bruecken'): z=np.array([max(hoch(r['n'],*q) or v, v) for q,v in zip(p,z)])
+    if ZIEL and W.get('bruecken'): z=np.array([max(hoch(bn(r),*q) or v, v) for q,v in zip(p,z)])
     r['p3']=np.column_stack([p,z])
 # ---------- Verkehrsgraph
 cnt = collections.Counter(i for r in roads for i in {i for _,i in r['con']}); cntt = collections.Counter(i for r in trams for i in {i for _,i in r['con']})

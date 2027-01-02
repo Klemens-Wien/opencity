@@ -8,7 +8,7 @@ import { WELT } from '../reise/ziel'
 import { craft } from './data'
 import { Kampfjet, rakete, JET } from './kampfjet'
 import { FRIST, ausweichen, neu, schritt, urteil, type Ende } from './luftraum'
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), kl = THREE.MathUtils.clamp, HEER = ({ wien: 'Bundesheer', engadin: 'Schweizer Luftwaffe', riviera: 'Französische Luftwaffe', dubai: 'Luftwaffe der Emirate', zuerich: 'Schweizer Luftwaffe', paris: 'Französische Luftwaffe', london: 'Britische Luftwaffe', newyork: 'US-Luftwaffe', aspen: 'US-Luftwaffe', kitz: 'Bundesheer', lech: 'Bundesheer' } as Record<string, string>)[WELT.id] ?? 'Luftwaffe'
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), kl = THREE.MathUtils.clamp, HEER = ({ wien: 'Bundesheer', engadin: 'Schweizer Luftwaffe', riviera: 'Französische Luftwaffe', dubai: 'Luftwaffe der Emirate', zuerich: 'Schweizer Luftwaffe', paris: 'Französische Luftwaffe', london: 'Britische Luftwaffe', newyork: 'US-Luftwaffe', hongkong: 'Luftraumüberwachung Hongkong', aspen: 'US-Luftwaffe', kitz: 'Bundesheer', lech: 'Bundesheer' } as Record<string, string>)[WELT.id] ?? 'Luftwaffe'
 interface Maschine { J: Kampfjet; p: THREE.Vector3; v: THREE.Vector3; roll: number; pitch: number; yaw: number; nah: number }
 interface Flug { o: THREE.Group; p: THREE.Vector3; v: THREE.Vector3; t: number; weg: boolean }
 interface Licht { o: THREE.Mesh; v: THREE.Vector3; t: number; s: number }

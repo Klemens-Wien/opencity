@@ -32,7 +32,7 @@ if ZIEL and 'see' not in d:
             for r in p.interiors: dr.polygon(f(r.coords),fill=0)
         m=np.array(im)>0
         if not m.any(): continue
-        if oc or 'meer' in W and W['stil'] in('london','newyork') and x['class'] in('river','canal','dock','basin','strait','tidal_channel','water') and np.median(H[m])<2.6 and g.area*111200**2*math.cos(math.radians(W['lat0']))>40000: meer|=m; continue      # Gezeitenflüsse liegen auf Meereshöhe
+        if oc or 'meer' in W and W['stil'] in('london','newyork','tokio','hongkong','singapur') and x['class'] in('river','canal','dock','basin','strait','tidal_channel','water') and np.median(H[m])<2.6 and g.area*111200**2*math.cos(math.radians(W['lat0']))>40000: meer|=m; continue      # Gezeitenflüsse liegen auf Meereshöhe
         if x['class'] in('river','canal','stream') : continue
         H[m]=np.median(H[m]); nS+=1
         from scipy.ndimage import binary_dilation

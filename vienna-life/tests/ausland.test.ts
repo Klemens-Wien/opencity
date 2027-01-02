@@ -5,7 +5,7 @@ const neu = () => { const s = S.newState('T'); s.bank = 1e10; return s }
 describe('Häuser im Ausland', () => {
   it('bietet jeden Tag in allen Auslandsorten Häuser an und behält gültige Angebote', () => {
     const s = neu(); expect(I.fernmarkt(s)).toBe(true); expect(I.fernmarkt(s)).toBe(false); const F = I.imp(s).fern!; for (const w of Object.keys(I.LAENDER)) { const L = F.filter(m => m.q.welt === w); expect(L.length).toBe(8); expect(new Set(L.map(m => m.id)).size).toBe(8) }
-    s.day++; I.fernmarkt(s); expect(Object.keys(I.LAENDER).length).toBe(10); expect(I.imp(s).fern!.length).toBe(80)
+    s.day++; I.fernmarkt(s); expect(Object.keys(I.LAENDER).length).toBe(11); expect(I.imp(s).fern!.length).toBe(88)
   })
   it('kauft, vermietet und verkauft ein Haus in Monaco von Wien aus', () => {
     const s = neu(); I.fernmarkt(s); const m = I.imp(s).fern!.find(q => q.q.welt === 'riviera')!, o = I.kaufe(s, m, m.f); expect(typeof o).toBe('object'); if (typeof o === 'string') return

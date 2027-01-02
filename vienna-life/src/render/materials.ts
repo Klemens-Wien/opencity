@@ -130,7 +130,7 @@ if(fGlass>.1){ vec3 rW=normalize((vec4(reflect(-geometryViewDir,geometryNormal),
 /** Kachelgröße je Bodenlayer in Metern */
 const GS = [4, 3, 4, 5, 4, 4, 3, 8, 6, 4, 4, 4, 3, 4, 5, 7, 6, 5]
 /** Felsige Hänge in den Bergen, Sand und Wasserfarbe nach Ort */
-const BERG = WINTER || WELT.id === 'riviera', WASSER = WELT.id === 'riviera' ? ['.060,.235,.235', '.006,.040,.085', '.008,.050,.095'] : WELT.id === 'dubai' ? ['.085,.300,.290', '.010,.085,.115', '.012,.095,.120'] : WINTER ? ['.10,.13,.12', '.016,.045,.055', '.020,.050,.055'] : WELT.id === 'zuerich' ? ['.050,.130,.118', '.014,.050,.058', '.018,.056,.062'] : WELT.id === 'newyork' ? ['.070,.100,.088', '.016,.042,.048', '.020,.048,.052'] : ['.105,.098,.058', '.020,.040,.036', '.030,.044,.032']
+const BERG = WINTER || WELT.id === 'riviera', WASSER = WELT.id === 'riviera' ? ['.060,.235,.235', '.006,.040,.085', '.008,.050,.095'] : WELT.id === 'dubai' ? ['.085,.300,.290', '.010,.085,.115', '.012,.095,.120'] : WINTER ? ['.10,.13,.12', '.016,.045,.055', '.020,.050,.055'] : WELT.id === 'hongkong' ? ['.055,.150,.130', '.008,.045,.055', '.012,.052,.062'] : WELT.id === 'zuerich' ? ['.050,.130,.118', '.014,.050,.058', '.018,.056,.062'] : WELT.id === 'newyork' ? ['.070,.100,.088', '.016,.042,.048', '.020,.048,.052'] : ['.105,.098,.058', '.020,.040,.036', '.030,.044,.032']
 export function groundMaterial(a: THREE.Texture, n: THREE.Texture) {
   return lit(new THREE.MeshStandardMaterial({ roughness: 1 }), s => {
     Object.assign(s.uniforms, U, { tA: { value: a }, tN: { value: n } })

@@ -10,7 +10,10 @@ W = dict(
  zuerich={'Grossmünster':'gross', 'Fraumünster':'frau', 'St. Peter':'speter', 'Predigerkirche':'frau', 'Wasserkirche':'gross', 'Opernhaus':'zoper', 'Landesmuseum':'land', 'ETH Hauptgebäude (HG)':'eth', ('Stadthaus',91,299):'eth', 'Rathaus':'eth', 'Kirche Enge':'eth', 'Rotes Schloss':'rot', 'Kongresshaus Zürich':'kong'},
  lech={'Gotikkirche Hl. Nikolaus':'dorf'},
  kitz={'Liebfrauenkirche':'dorf', 'Pfarrkirche „Zum Heiligen Andreas“':'dorf', 'Katharinenkirche':'dorf', 'Franziskanerkirche':'dorf'},
- aspen={'Wheeler Opera House':'whee', 'Hotel Jerome, An Auberge Resort Collection':'jero', 'Pitkin County Courthouse':'jero', 'Saint Mary Catholic Church':'ziegk'})
+ aspen={'Wheeler Opera House':'whee', 'Hotel Jerome, An Auberge Resort Collection':'jero', 'Pitkin County Courthouse':'jero', 'Saint Mary Catholic Church':'ziegk'},
+ tokio={'Tokyo Station Marunouchu Building':'tbf', 'National Diet Building':'diet', 'Tokyo Metropolitan Government Main Building 1':'tocho', 'Tokyo Metropolitan Government Main Building 2':'tocho', ('WAKO',5836,-1350):'wako'},
+ hongkong={'HSBC Main Building':'hsbc', 'Central Plaza':'cplaza', 'The Center':'center', ('New Wing',1463,-152):'hkcec', "St. John's Cathedral":'andrew', 'Government House':'klass'},
+ singapur={'The Fullerton Hotel':'klass', 'Old Supreme Court':'klass', ('City Hall',-313,-424):'klass', "Saint Andrew's Cathedral":'andrew', 'Masjid Sultan':'sultan', 'National Stadium':'nstad'})
 L = {(n if isinstance(n, str) else n[0], z): (k, None if isinstance(n, str) else n[1:]) for z, d in W.items() for n, k in d.items()}
 # Häuser, denen die Karte keinen Namen gibt
 OHNE = dict(london=[(-71,-111,30,'National Gallery','klass')])
@@ -18,4 +21,4 @@ def ohne(z, x, y, a):
     return next((q[3:] for q in OHNE.get(z, []) if a > 400 and math.hypot(x-q[0], y-q[1]) < q[2]), ('', None))
 def key(z, n, x, y, a):
     k = L.get((n, z))
-    return None if not k or a > 60000 or k[1] and math.hypot(x-k[1][0], y-k[1][1]) > 60 else k[0]
+    return None if not k or a > 60000 and k[0] != 'nstad' or k[1] and math.hypot(x-k[1][0], y-k[1][1]) > 60 else k[0]

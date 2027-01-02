@@ -22,6 +22,9 @@ def load(name, cols=None):
     g = shapely.transform(shapely.from_wkb(np.array(t['geometry'].to_pylist(), object)), proj)
     r = t.drop(['geometry']).to_pylist()
     for x, y in zip(r, g): x['g'] = y
+    if ZIEL in ('tokio','hongkong','singapur') and r and 'names' in r[0]:
+        from latein import latein
+        for x in r: x['names'] = latein(x['names'])
     return r
 _d = np.load(f'{GEO}/dem.npz'); _H = (gaussian_filter(_d['H'], 1.2) if not ZIEL else gaussian_filter(_d['H'], .8)) + OFF; _n = 2 ** int(_d['Z'])
 def dem(x, z):

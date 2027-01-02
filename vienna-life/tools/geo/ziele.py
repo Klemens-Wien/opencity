@@ -16,10 +16,17 @@ PUTZ['tower'] = [(186,174,146),(176,164,138),(194,182,156)]
 TOWER = shapely.box(3425, -110, 3668, 112)          # Festung des Tower of London
 ORT = os.environ.get('ZIEL') or ''
 PUTZ.update(newyork=[(150,84,64),(132,74,58),(168,106,78),(178,132,96),(196,160,122),(120,70,56),(206,184,150),(160,120,92)], newyork_stein=[(216,206,184),(206,194,170),(226,218,200),(196,186,166)], newyork_braun=[(108,72,56),(122,84,64),(98,66,54)])
+# Ostasien: helle Fliesen und Sichtbeton in Tokio, verwaschene Pastelltöne in Hongkong, Weiß mit Farbe in Singapur
+PUTZ.update(tokio=[(226,222,214),(210,204,194),(196,188,176),(184,170,154),(232,228,222),(168,150,134),(204,196,190),(150,132,118),(238,236,232),(178,176,172),(198,178,158)], tokio_haus=[(230,226,218),(208,200,188),(188,180,170),(238,234,226),(162,142,122),(122,114,108),(216,208,192),(98,92,90)],
+ hongkong=[(228,210,194),(214,200,182),(234,226,212),(198,208,198),(222,194,180),(208,214,216),(238,232,220),(190,180,164),(216,206,176),(204,186,180)],
+ singapur=[(242,240,234),(234,230,220),(228,220,206),(238,226,212),(218,226,228),(246,244,240)], shophouse=[(244,216,150),(152,200,196),(238,180,162),(178,206,170),(230,198,216),(150,184,212),(248,236,204),(216,152,122),(250,246,238),(120,168,160),(226,126,104)])
+# Viertel mit Ladenhäusern (Singapur): Mitte und Umkreis in Metern
+SHOP = [(-1150,560,430),(-1000,900,330),(-750,760,260),(560,-1700,330),(-180,-2200,420),(-1400,-1900,140),(-700,40,260),(4900,-2900,500),(-1500,1000,260)]
 ZIEGEL = [(176,98,66),(188,112,76),(168,90,62),(196,124,88),(182,106,74),(160,88,62)]
-DACH = dict(riviera=ZIEGEL, alpen=[(96,92,88),(110,104,98),(84,80,78),(120,112,102)], zuerich=[(122,72,54),(110,66,50),(134,82,60),(98,62,50),(90,86,84)], dubai=[(226,214,192),(214,204,186),(200,192,178)], london=[(78,80,86),(90,90,94),(70,72,78),(112,74,60)], newyork=[(92,90,88),(104,100,96),(84,84,86),(120,116,110)], paris=[(118,126,134),(108,116,124),(128,136,142),(98,106,114)])
+DACH = dict(tokio=[(98,98,104),(122,118,112),(84,92,104),(142,132,122),(108,104,100)], hongkong=[(128,124,116),(112,110,104),(140,132,120)], singapur=[(176,98,70),(188,112,80),(160,90,66),(150,120,96)], riviera=ZIEGEL, alpen=[(96,92,88),(110,104,98),(84,80,78),(120,112,102)], zuerich=[(122,72,54),(110,66,50),(134,82,60),(98,62,50),(90,86,84)], dubai=[(226,214,192),(214,204,186),(200,192,178)], london=[(78,80,86),(90,90,94),(70,72,78),(112,74,60)], newyork=[(92,90,88),(104,100,96),(84,84,86),(120,116,110)], paris=[(118,126,134),(108,116,124),(128,136,142),(98,106,114)])
 def pick(L, r): return L[int(r.integers(len(L)))]
 KALK = re.compile(r'rockefeller (center|plaza)|international building|comcast|british empire building|maison fran|waldorf|general electric building|lincoln building|graybar|chanin|fred f|paramount building|metropolitan life|new yorker|20 exchange|40 wall|one wall street|70 pine|equitable building|san remo|eldorado|beresford|majestic|sherry|the pierre|plaza hotel|carlyle')
+def F_(o, f, h): return max(f, int((o.get('gh') or h or 0) / 3.6))
 def stil(z, o, f, a, u, c, h):
     k = o['cls']; n = (o['name'] or '').lower(); hotel = 'hotel' in n or 'hôtel' in n or k == 'hotel'; d = math.hypot(c[0], c[1])
     halle = k in ('industrial', 'warehouse', 'hangar', 'retail', 'supermarket', 'parking') or f <= 2 and a > 1600
@@ -62,6 +69,27 @@ def stil(z, o, f, a, u, c, h):
         if f <= 2 and a < 220: return 'house'
         if f >= 4: return 'rich' if u < .74 else 'plain' if u < .88 else 'modern' if d > 1800 else 'rich'
         return 'plain' if u < .6 else 'post'
+    if z == 'tokio':
+        H = h or 0
+        if F_(o, f, h) >= 14: return 'glass' if u < (.3 if k in ('apartments', 'residential') else .66) else 'modern' if u < .9 else 'office'
+        if halle and a > 1600: return 'indus' if f <= 2 and d > 7000 else 'office'
+        if f >= 6: return 'modern' if u < .36 else 'office' if u < .68 else 'post' if u < .88 else 'glass'
+        if f >= 3: return 'modern' if u < .46 else 'post' if u < .84 else 'office'
+        return 'house' if a < 260 and u < .74 else 'modern' if u < .9 else 'post'
+    if z == 'hongkong':
+        wohn = k in ('apartments', 'residential') or re.search(r'mansion|court|garden|house|estate|heights|villa', n)
+        if F_(o, f, h) >= 24: return ('modern' if u < .86 else 'post') if wohn and not k == 'office' else 'glass' if u < .55 or k in ('office', 'commercial') else 'modern'
+        if halle and a > 1600: return 'indus' if f <= 2 and d > 3500 else 'office'
+        if f >= 8: return 'post' if u < .46 else 'modern' if u < .84 else 'office' if u < .94 else 'glass'
+        if f >= 3: return 'post' if u < .6 else 'modern' if u < .9 else 'plain'
+        return 'house' if a < 260 else 'post' if u < .6 else 'modern'
+    if z == 'singapur':
+        if 2 <= f <= 4 and a < 420 and any(math.hypot(c[0]-x, c[1]-y) < r for x, y, r in SHOP): o['fc'] = h6(*PUTZ['shophouse'][int(u*997) % len(PUTZ['shophouse'])]); return 'bieder' if u < .5 else 'jugend' if u < .8 else 'baroque'
+        if F_(o, f, h) >= 12: return 'modern' if k in ('apartments', 'residential') or 'blk' in n or d > 3200 and u < .9 else 'glass' if u < .7 else 'modern'
+        if halle and a > 1600: return 'indus' if f <= 2 and d > 5000 else 'office'
+        if f >= 5: return 'modern' if u < .7 else 'office' if u < .88 else 'glass'
+        if f <= 3 and a < 420: return 'house'
+        return 'modern' if u < .64 else 'office' if u < .84 else 'post'
     if z == 'newyork':
         F = max(f, int((o.get('gh') or h or 0) / 3.5)); alt = k in ('residential', 'apartments') or 'apartment' in n
         mh = -4200 < c[0] < 2600 and not (c[0] > 1700 and c[1] > -1200) and not (c[0] > -900 and c[1] > 4100)   # Manhattan gegen die Viertel jenseits der Flüsse
@@ -97,6 +125,7 @@ def farbe(z, o, s, f, a, r):
     u = float(r.random())
     if not o.get('fc') and s not in ('glass', 'indus', 'green', 'shed'):
         L = PUTZ.get(ORT if z == 'alpen' else z) or PUTZ.get(z, PUTZ['zuerich']); d = math.hypot(o['g'].centroid.x, o['g'].centroid.y)
+        if z == 'tokio' and s == 'house': L = PUTZ['tokio_haus']
         if z == 'riviera' and s in ('modern', 'post', 'office'): L = PUTZ['riviera_neu']
         if z == 'riviera' and s == 'house' and u < .45: L = PUTZ['riviera_neu']
         if z == 'alpen' and s == 'plain' and ORT == 'aspen': L = PUTZ['aspen_ziegel']; o['fm'] = o.get('fm') or 'brick'
@@ -117,6 +146,9 @@ def dachform(z, o):
     s = o['s']; F = o['F']
     if s in (9, 8, 11, 15, 12): return None
     if z == 'dubai': return 'flat'
+    if z == 'tokio': return 'hipped' if s == 10 and F <= 3 and o['seed'] < 120 else 'gabled' if s == 10 and F <= 3 and o['seed'] < 180 else 'flat'
+    if z == 'hongkong': return 'hipped' if s == 10 and o['seed'] < 130 else 'flat'
+    if z == 'singapur': return 'hipped' if s in (10, 3, 4, 2) and F <= 4 else 'flat'
     if z == 'riviera': return 'flat' if s == 7 or s == 5 and o['seed'] < 170 or s == 10 and o['seed'] < 60 or F >= 8 else 'hipped'
     if z == 'alpen': return 'gabled' if s == 10 and o['g'].area < 1100 else 'hipped' if s == 10 else ('flat' if s == 7 and o['seed'] < 120 or F >= 8 else 'hipped')
     if z == 'paris': return 'mansard' if s in (0, 1, 2) and F <= 9 else ('flat' if s in (7, 5) else 'hipped')

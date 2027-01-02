@@ -8,6 +8,13 @@ bbox = shapely.box(CX0*CH+20, CZ0*CH+20, CX1*CH-20, CZ1*CH-20)
 WEG = [(shapely.Point(x,z), r) for x,z,r in W.get('weg',[])]     # Wahrzeichen mit eigenem Modell: das Kartenhaus entfällt
 def weg(g): return any(g.centroid.distance(p) < r and (r > 45 or g.distance(p) < 1) and g.area < 30000 for p,r in WEG)
 B = [b for b in B if b['g'].geom_type in ('Polygon','MultiPolygon') and bbox.contains(b['g'].centroid) and not b['is_underground'] and b['g'].area > (8 if W.get('stil')!='dubai' else 30) and not weg(b['g'])]
+# Flugfelder: maschinell erkannte Umrisse auf Pisten, Rollwegen und Vorfeldern sind Fehlerkennungen
+def _feld():
+    F = [i['g'] if i['g'].geom_type.endswith('Polygon') else i['g'].buffer(60) for i in load('infrastructure') if i['class'] in ('runway','taxiway','taxilane','apron')]
+    return shapely.unary_union(F).buffer(40) if F else None
+if any(str((b['sources'] or [{}])[0].get('dataset','')).startswith('doi') for b in B):
+    _f = _feld(); _n = len(B)
+    if _f is not None: shapely.prepare(_f); B = [b for b in B if not (str(b['sources'][0]['dataset']).startswith('doi') and _f.intersects(b['g']))]; print('Flugfeld: entfernt', _n-len(B), flush=True)
 pidx = defaultdict(list)
 for p in PT: pidx[p['building_id']].append(p)
 nm = lambda b: ((b['names'] or {}).get('primary') or '')

@@ -21,6 +21,7 @@ export const HAEUSER: Record<string, Hausstil> = {
   london2: H('PENNYFIELD', 'Grocers of Mayfair', { wand: 'salbei', akzent: 'lack', boden: 'parkett', holz: 'nuss', stein: 'marmor', polster: 'samt', stuhl: 'samt', stuck: true, licht: 'luster', farbe: 0xf2e6c8, font: 'serif', neu: false, ware: 'essen', hochhaus: false }),
   newyork: H('STERLING', 'Capital Partners', { wand: 'anthrazit', akzent: 'nero', boden: 'nero', holz: 'wenge', stein: 'marmor', metall: 'gold', polster: 'lederS', farbe: 0xf0d090, font: 'deko', bilder: 6 }),
   newyork2: H('GREENLINE', 'Markets', { wand: 'beton', akzent: { l: 8, c: 0xa86a4c, r: .9, s: 1.1 }, boden: 'eiche', holz: 'nuss', stein: 'eiche', metall: 'schwarz', polster: 'leder', stuhl: 'leder', farbe: 0x8fe07a, bilder: 8, ware: 'essen' }),
+  hongkong: H('LOK HARBOUR', 'Holdings seit 1898', { wand: 'creme', akzent: 'wenge', boden: 'nero', holz: 'wenge', stein: 'marmor', metall: 'gold', polster: 'samt', stuhl: 'leder', licht: 'luster', farbe: 0xe8b85a, font: 'deko', bilder: 5, neu: false, ware: 'ware' }),
   paris: H('BEAUMONT', 'Haute Maison', { wand: 'creme', akzent: 'lack', boden: 'parkett', holz: 'lack', stein: 'marmor', polster: 'samt', stuhl: 'samt', stuck: true, licht: 'luster', farbe: 0xf3d9a0, font: 'deko', neu: false, hochhaus: false }),
   zuerich: H('SEEFELD', 'Capital', { akzent: 'beton', boden: 'eiche', holz: 'eiche', stein: 'beton', metall: 'chrom', polster: 'stoffG', stuhl: 'lederS', teppich: 'teppich', farbe: 0xbfe0f4, bilder: 2 }),
   kitz: H('ALPENQUELL', 'Getränke aus Tirol', { ...ALPIN, farbe: 0x8ad0e8, ware: 'flasche', bilder: 3 }),
@@ -99,7 +100,7 @@ const garage = (s: Site, D: SiteDef) => {
   s.box(farbe(S.farbe, .7), b - .12, 1.1, d / 2, .03, .35, d - .6); s.box('metall', b - .5, 0, d - 1.4, .5, 1.6, .5, { solid: true }).box(em(0x7fe0a0, 2), b - .76, 1.25, d - 1.4, .012, .14, .2).box('metall', 2, 0, d - .5, 3, .9, .6, { solid: true }); for (let x = a + 2.5; x < b; x += 5) for (const z of [3.5, d - 3]) s.lamp(x, h - .3, z, 20, 0xeef4ff)
 }
 // ---------- Anmeldung der Räume ----------
-const F: Record<string, [number, number]> = { wien: [21, 16], riviera: [19, 15], engadin: [17.4, 13.6], dubai: [23, 17], dubai2: [21, 16], london: [23, 18], london2: [19, 15], newyork: [23, 18], newyork2: [19, 16], paris: [23, 18], zuerich: [19, 16], kitz: [17.4, 14], lech: [17.4, 14], aspen: [17.4, 14] }
+const F: Record<string, [number, number]> = { wien: [21, 16], riviera: [19, 15], engadin: [17.4, 13.6], dubai: [23, 17], dubai2: [21, 16], london: [23, 18], london2: [19, 15], newyork: [23, 18], newyork2: [19, 16], paris: [23, 18], zuerich: [19, 16], kitz: [17.4, 14], lech: [17.4, 14], aspen: [17.4, 14], hongkong: [21, 16] }
 export const SITZE: string[] = []
 for (const platz of ['zentrale', 'zentrale2']) {
   const k = WELT.id + (platz === 'zentrale2' ? '2' : ''), S = HAEUSER[k], p = PLACES[platz]; if (!S || !p || Math.abs(p.x) > 1e5) continue; const [w, d] = F[k], hoch = (p.H ?? 20) > 21, L = LOKAL[platz], name = L?.[0] ?? S.firma, adr = L?.[1] ?? WELT.kurz; SITZE.push(platz)

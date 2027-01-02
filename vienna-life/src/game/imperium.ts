@@ -41,6 +41,7 @@ export const LAENDER: Record<string, { name: string; basis: number; rest: string
   zuerich: { name: 'Zürich', basis: 12500, rest: 'Zürich', G: [[0, 100, 900, 24500, 'Altstadt und Bahnhofstrasse'], [1000, 1500, 1500, 21500, 'Seefeld'], [1600, 300, 1100, 20500, 'Zürichberg']] },
   kitz: { name: 'Kitzbühel', basis: 9200, rest: 'Raum Kitzbühel', G: [[0, 0, 1300, 16500, 'Kitzbühel Altstadt'], [-1700, -1200, 1300, 14500, 'Schwarzsee']] },
   lech: { name: 'Lech am Arlberg', basis: 14500, rest: 'Arlberg', G: [[0, 0, 800, 21500, 'Lech'], [-950, -400, 600, 24500, 'Oberlech'], [1500, 4370, 900, 18500, 'Zürs']] },
+  hongkong: { name: 'Hongkong', basis: 17500, rest: 'Hongkong', G: [[-900, 1300, 900, 62000, 'The Peak'], [-350, 350, 750, 36000, 'Mid-Levels'], [100, -50, 700, 32000, 'Central'], [250, -2450, 700, 29000, 'West Kowloon'], [1400, -1700, 800, 23000, 'Tsim Sha Tsui'], [2000, 300, 1300, 24500, 'Wan Chai und Causeway Bay'], [3900, 4900, 1300, 34000, 'Repulse Bay']] },
   aspen: { name: 'Aspen', basis: 14500, rest: 'Raum Aspen', G: [[100, 100, 1300, 31000, 'Downtown Aspen'], [200, -1500, 1100, 33000, 'Red Mountain'], [-11130, -2100, 2200, 17500, 'Snowmass']] }
 }
 const gegend = (L: typeof LAENDER[string], x: number, z: number) => L.G.find(q => Math.hypot(x - q[0], z - q[1]) < q[2])

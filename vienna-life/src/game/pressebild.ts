@@ -14,7 +14,7 @@ import { marke } from './marke'
 /** Bilder für Nachrichten, Zeitungen und Magazine: Aufnahmen aus dem Spiel, Porträts, Produktfotos und die Pressefotos von deinen eigenen Auftritten */
 export interface Motiv { bild: Bild; welt?: WeltId; u?: number; f?: number; w?: number; p?: string; foto?: number; nr?: number; art?: string }
 /** Reihenfolge der Kacheln im Bildbogen, acht je Zeile */
-export const KACHEL = ['wien', 'wien2', 'riviera', 'riviera2', 'engadin', 'engadin2', 'kitz', 'kitz2', 'dubai', 'dubai2', 'london', 'london2', 'newyork', 'newyork2', 'paris', 'paris2', 'zuerich', 'zuerich2', 'aspen', 'aspen2', 'lech', 'lech2', 'gala', 'buehne', 'messe', 'studio', 'boutique', 'buero', 'yacht', 'jet', 'auto', 'villa'], KB = 480, KH = 270
+export const KACHEL = ['wien', 'wien2', 'riviera', 'riviera2', 'engadin', 'engadin2', 'kitz', 'kitz2', 'dubai', 'dubai2', 'london', 'london2', 'newyork', 'newyork2', 'paris', 'paris2', 'zuerich', 'zuerich2', 'aspen', 'aspen2', 'lech', 'lech2', 'gala', 'buehne', 'messe', 'studio', 'boutique', 'buero', 'yacht', 'jet', 'auto', 'villa', 'hongkong', 'hongkong2'], KB = 480, KH = 270
 let bogen: HTMLImageElement | null = null, laedt = false
 const bilder = new Map<string, HTMLImageElement>()
 /** Wird größer, sobald ein Bild nachgeladen ist; wer malt, kann daran erkennen, ob sich Neumalen lohnt */

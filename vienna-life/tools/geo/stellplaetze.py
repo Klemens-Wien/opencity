@@ -21,6 +21,25 @@ for (dx,dz),(mx,mz) in (((dx,dz),(nx,nz)),((ux,uz),(uz,-ux)),((ux,uz),(-uz,ux)),
             if ap.buffer(2).contains(b) and all(b.distance(a)>7 for a in alt): R.append((x,q))
         R=sorted(R,key=lambda p:math.dist(p,(G['x'],G['z'])))[:7]; k=(len(R),-sum(math.dist(p,(G['x'],G['z'])) for p in R))
         if not best or k>best[0]: best=(k,R,(mx,mz))
-nx,nz=best[2]
-for i,(x,q) in enumerate(best[1]): A['stands'].append(dict(ref=f'PJ{i+1}',x=round(x,2),z=round(q,2),yaw=round(math.atan2(nx,nz),4),y=G['y'],k='jet'))
+nx,nz=best[2]; viele=None
+if len(best[1])<4:      # schmale, schräge Vorfelder: einzeln packen, jede Fläche mit eigener Richtung
+    viele=[]; belegt=list(alt)+[shapely.Point(h[0],h[1]).buffer(12) for h in A['heli']]
+    for p in sorted([q for q in map(lambda q: shapely.make_valid(shapely.Polygon(q)),[a for a in A['aprons'] if len(a)>3]) if q.distance(g)<260 and q.area>1500],key=lambda q:q.distance(g)):
+        x0,z0,x1,z1=p.bounds; K=[]
+        for w in range(0,180,15):
+            dx,dz=math.cos(math.radians(w)),math.sin(math.radians(w))
+            for x in range(int(x0),int(x1),4):
+                for q in range(int(z0),int(z1),4):
+                    b=shapely.Polygon([(x+dx*u*15-dz*v*16,q+dz*u*15+dx*v*16) for u,v in((-1,-1),(1,-1),(1,1),(-1,1))])
+                    if p.buffer(3).contains(b): K.append((w,x,q,b,-dz,dx))
+        if not K: continue
+        erg=[]
+        for w in {k[0] for k in K}:
+            R=[]; B=list(belegt)
+            for k in sorted([k for k in K if k[0]==w],key=lambda k:math.dist(k[1:3],(G['x'],G['z']))):
+                if all(k[3].distance(a)>4 for a in B): R.append(k); B.append(k[3])
+            erg.append(R)
+        R=max(erg,key=len); viele+=R; belegt+=[k[3] for k in R]
+    viele=viele[:7]; best=(best[0],[(k[1],k[2]) for k in viele],best[2])
+for i,(x,q) in enumerate(best[1]): A['stands'].append(dict(ref=f'PJ{i+1}',x=round(x,2),z=round(q,2),yaw=round(math.atan2(*(viele[i][4:6] if viele else (nx,nz))),4),y=G['y'],k='jet'))
 json.dump(A,open(f,'w'),separators=(',',':')); print(z,len(best[1]),[(round(x),round(q)) for x,q in best[1]],'Terminal',G['x'],G['z'],'Nase',round(nx,3),round(nz,3))
