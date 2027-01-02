@@ -56,6 +56,7 @@ const url = typeof location === 'undefined' ? null : new URLSearchParams(locatio
 export const REISE: Uebergabe | null = typeof window === 'undefined' ? null : holen()
 export const WELT: Welt = FERTIG.find(w => w.id === (REISE?.ziel ?? (url && FERTIG.some(q => q.id === url) ? url : typeof localStorage === 'undefined' ? 'wien' : letzte()))) ?? WELTEN[0]
 export const DAHEIM = WELT.id === 'wien'
+/** Städte mit befahrbarem Bahnnetz: wie es dort heißt */ export const BAHN = DAHEIM ? 'U-Bahn' : WELT.id === 'dubai' ? 'Metro' : ''
 /** Skiorte liegen immer im Winter; Städte am Meer oder an Gezeitenflüssen haben einen waagrechten Wasserspiegel */
 export const WINTER = WELT.klima.zeit === 'winter', AM_MEER = ['riviera', 'dubai', 'london', 'newyork'].includes(WELT.id)
 if (!DAHEIM) setFormat({ ...KARTEN[WELT.id], wien: false, meer: AM_MEER, fluss: WELT.id === 'paris' ? 134 : WELT.id === 'zuerich' ? 117 : 0 })

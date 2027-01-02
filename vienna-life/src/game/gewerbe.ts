@@ -11,7 +11,7 @@ export interface Los { uid: number; art: string; name: string; von: string; /** 
 export interface Stueck { uid: number; art: string; name: string; von: string; wert: number; kauf: number; echt: boolean; seit: number; rest?: number; fertig?: boolean; leih?: boolean; verkauf?: boolean }
 export interface Jahrgang { j: number; q: number; n: number }
 export interface Gut { ha: number; reife: number; pflege: 0 | 1 | 2; wetter: number; keller: Jahrgang[]; heuriger: boolean; letzt: number; ein: number; j: number }
-export interface Gewerbe { ruf: number; events: Event[]; bericht?: { t: string; a: number; gaeste: number; cap: number }[]; lose: Los[]; tag: number; samml: Stueck[]; gut?: Gut; uid: number }
+export interface Gewerbe { ruf: number; events: Event[]; bericht?: { t: string; a: number; gaeste: number; cap: number }[]; lose: Los[]; tag: number; samml: Stueck[]; gut?: Gut; uid: number; /** Katalog der Abendauktion im Saal */ abend?: import('./versteigerung').Abend }
 export const gew = (s: State) => s.gew ??= { ruf: .2, events: [], lose: [], tag: 0, samml: [], uid: 1 }
 const E = (n: number) => Math.round(n).toLocaleString('de-AT') + ' €', runde = (n: number) => { const k = n > 1e6 ? 1e4 : n > 1e5 ? 1e3 : n > 1e4 ? 100 : 10; return Math.round(n / k) * k }
 // ---------- Veranstaltungen ----------

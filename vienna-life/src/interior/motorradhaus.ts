@@ -1,0 +1,27 @@
+import * as THREE from 'three'
+import type { Site, Mat } from './build'
+import { counter, register, shell, type SiteDef } from './sites'
+import { PI, em, farbe, rng, schrift, stoff } from './teile'
+/** Zweiradhaus: acht Maschinen auf Podesten, Helmwand, Schutzkleidung, Werkbank mit Hebebühne und Kaffeebar. In jeder Stadt. */
+const ZIEGEL: Mat = { l: 4, c: 0x5c4138, r: .92, s: .55 }, STAHL = farbe(0x1a1c20, .38, 5, .6), GUMMI = farbe(0x17181a, .9)
+/** Helm im Regal */
+export const helmDeko = (s: Site, x: number, y: number, z: number, c: number, ry: number) => { s.geo(new THREE.SphereGeometry(.125, 22, 16).scale(.95, 1.05, 1.12), farbe(c, .2), x, y + .13, z, ry).geo(new THREE.SphereGeometry(.129, 20, 10, PI / 2 - 1.1, 2.2, 1.05, .8).scale(.95, 1.05, 1.12), farbe(0x0a0d10, .06, 5, .4), x, y + .13, z, ry) }
+const raum = (s: Site, D: SiteDef) => {
+  const { w, d, h } = D, a = -w / 2, b = w / 2; s.amb = .46; s.glow = .05; shell(s, w, d, h, 'anthrazit', 'epoxy', [[a / 2 - .5, w / 2 - 1.6, .02, h - .7, 'gross'], [0, 2.1, .02, h - .7, 'gross'], [b / 2 + .5, w / 2 - 1.6, .02, h - .7, 'gross']], false, 'anthrazit'); s.marks.in = { x: 0, z: 1.3, yaw: 0 }; s.glass(0, 0, .1, 1.5, 2.6, .03).box('metall', 0, 2.6, .1, 1.7, .12, .2).use(0, .5, 'Hinausgehen', 'exit', undefined, 1.2)
+  for (const u of [a + .09, b - .09]) s.box(ZIEGEL, u, 0, d / 2, .03, h, d); s.box(ZIEGEL, 0, 0, d - .1, w, h, .03)
+  // Stahlträger, Lichtbänder, Fahrbahnstreifen
+  for (let i = 0; i < 5; i++) { const z = 1.2 + i * (d - 2.2) / 4; s.box(STAHL, 0, h - .34, z, w, .05, .2).box(STAHL, 0, h - .3, z, w, .3, .03).box(STAHL, 0, h - .05, z, w, .05, .2) } for (const x of [-w * .32, 0, w * .32]) s.box(STAHL, x, h - .56, d / 2, .12, .1, d - 2).box('lichtK', x, h - .57, d / 2, .08, .015, d - 2.1); s.lamp(-w * .3, h - .8, 4.2, 26, 0xf4f8ff, 15).lamp(w * .3, h - .8, 4.2, 26, 0xf4f8ff, 15).lamp(0, h - .8, d - 3.4, 22, 0xffe6c8, 14)
+  s.box(farbe(0x26282c, .8), 0, .002, d / 2 - .4, 1.9, .006, d - 3.4); for (let i = 0; i < 7; i++) s.box('weiss', 0, .009, 1.9 + i * 1.35, .1, .003, .75)
+  // Vier Podeste je Seite
+  for (let i = 0; i < 8; i++) { const u = i % 2 ? 1 : -1, r = Math.floor(i / 2), x = u * (w / 2 - 2.5), z = 2.1 + r * 2.05, ry = u > 0 ? -.95 : .95; if (z > d - 3.4) continue; s.box('nero', x, 0, z, 3, .09, 1.5, { r: .01 }).box('licht', x, .012, z, 3.05, .012, 1.55).box(em(0xe8542a, 1.4), x - u * 1.42, .088, z, .02, .006, 1.3); s.cars.push({ x, z, yaw: (u > 0 ? -PI / 2 : PI / 2) + (ry > 0 ? .28 : -.28), y: .09, f: i }) }
+  // Rückwand: Schriftzug, Helmwand, Werkbank
+  schrift(s, 'KOLBEN & KETTE', 0, h - 1.15, d - .13, .62, { font: 'sans', w: 800, col: '#ffb25a', max: w * .5, tag: 1.4, nacht: 2.2 })
+  const R = rng(7), HF = [0xc3121a, 0xeceae4, 0x0c0d10, 0x1c2a44, 0xe8b23a, 0x3f7d2c, 0xe85a10, 0x8fb8b0]; for (let r = 0; r < 3; r++) { const y = .75 + r * .55; s.box('nuss', b - 2.3, y - .04, d - .3, 3.6, .035, .36).box('licht', b - 2.3, y - .055, d - .15, 3.5, .012, .02); for (let i = 0; i < 7; i++) helmDeko(s, b - 3.85 + i * .52, y, d - .32, HF[Math.floor(R() * 8)], PI + (R() - .5) * .5) } s.block(b - 4.1, b - .5, d - .5, d, 0, 2).use(b - 2.3, d - 1.1, 'Helm aussuchen', 'motohelm', undefined, 1.4)
+  // Schutzkleidung auf der Stange
+  s.cyl('chrom', b - .75, 1.72, d - 2.3, .016, .01).geo(new THREE.CylinderGeometry(.016, .016, 1.7, 10).rotateX(PI / 2), 'chrom', b - .7, 1.72, d - 2.4); for (const z of [d - 3.2, d - 1.6]) s.cyl('chrom', b - .7, 0, z, .018, 1.72, .018, 10); for (let i = 0; i < 9; i++) s.box([farbe(0x17181b, .5, 7), farbe(0x5a2c18, .5, 7), stoff(0x2c3a4a)][i % 3], b - .7, .88, d - 3.1 + i * .18, .5, .78, .07, { r: .03 }).box('chrom', b - .7, 1.66, d - 3.1 + i * .18, .3, .015, .012); s.block(b - 1, b - .4, d - 3.3, d - 1.5, 0, 1.8)
+  // Beratung und Kaffeebar
+  counter(s, 0, d - 1.35, 2.8, .7, 'wenge', 'nero'); s.box('chrom', -.8, 1.05, d - 1.35, .62, .44, .44, { r: .04 }).box('schwarz', -.8, 1.1, d - 1.59, .5, .2, .05); for (let i = 0; i < 4; i++) s.cyl('lack', .1 + i * .16, 1.05, d - 1.45, .035, .07, .042, 14); s.npc.push({ x: .3, z: d - .7, yaw: PI, role: 'seller', avatar: 'Male_Adult_13' }); s.use(.2, d - 2.15, 'Beratung und alle Modelle', 'dealer', 'moto', 1.7); for (const x of [-.9, 0, .9]) s.cyl('lederS', x, .68, d - 2.1, .17, .06, .17, 20).cyl('chrom', x, 0, d - 2.1, .02, .68, .02, 10).cyl('chrom', x, 0, d - 2.1, .17, .02, .15, 20)
+  // Werkstatt: Hebebühne mit Reifen, Werkzeugwand
+  const X = a + 2.4; s.box(STAHL, X, .55, d - 1.5, 2.3, .07, .7, { r: .01 }).box(em(0xe8b23a, .2), X, .552, d - 1.86, 2.3, .06, .01); for (const q of [-.75, .75]) s.box('metall', X + q, 0, d - 1.5, .08, .58, .5, { rz: q * .5 }); s.box(STAHL, X, 0, d - 1.5, 2, .06, .8).block(X - 1.15, X + 1.15, d - 1.9, d - 1.1, 0, .6); s.box(farbe(0x24262a, .6), X, 1, d - .13, 3, 1.3, .03); for (let i = 0; i < 12; i++) { const x = X - 1.35 + i * .245; s.box(i % 3 ? 'chrom' : farbe(0xc3121a, .4), x, 1.3 + (i % 4) * .05, d - .17, .035 + (i % 3) * .01, .34 + (i % 4) * .1, .02, { r: .005 }) } for (let i = 0; i < 4; i++) s.geo(new THREE.TorusGeometry(.25, .065, 12, 32), GUMMI, a + .55 + i * .001, .32 + Math.floor(i / 2) * 0, d - 2.4 - i * .17, PI / 2); s.block(a + .1, a + 1, d - 3.1, d - 2.2, 0, .7); s.npc.push({ x: X + .2, z: d - 2.25, yaw: 0, role: 'mechaniker', avatar: 'Male_Adult_05', clip: 'idle_look_around_01' })
+}
+register({ id: 's_moto', place: 'moto', name: 'Zweiradhaus Kolben & Kette', kind: 'salon', w: 16, d: 13.2, h: 4.9, schau: true, build: raum, adr: '1060 Wien, an der Wienzeile' })

@@ -74,6 +74,7 @@ F=dict( # name: lon,lat,Breite,Tiefe
  club=(16.3778,48.2128,15,14,320,10), supermarkt=(16.3880,48.2175,16,13,300,8), polizei=(16.3668,48.2160,13,11,260,10), spital=(16.3490,48.2185,18,13,350,9), bank2=(16.3535,48.1985,11,10,200,10), bank3=(16.3885,48.2065,11,10,260,9), moebel=(16.3480,48.1972,16,14,220,10), hbf=(16.3765,48.1862,22,18,320,8), westbf=(16.3385,48.1965,20,16,260,8),
  couture=(16.3686,48.2088,13,11,200,12), lederhaus=(16.3706,48.2066,11,10,200,12), juwel=(16.3697,48.2080,10,9,220,12), duft=(16.3719,48.2045,10,9,240,12), schneider=(16.3668,48.2085,11,10,240,12), grandhotel=(16.3745,48.2017,24,18,330,16),
  ph_ring=(16.3735,48.2008,20.4,18,420,17), ph_sky=(16.4133,48.2320,20.4,18,700,100), ph_loft=(16.3790,48.2150,20.4,18,700,18,70), ph_garten=(16.2990,48.1870,20.4,17,700,12), hq1=(16.3480,48.2020,14.5,14,320,12), hq2=(16.3700,48.2010,16,15,420,15), hq3=(16.4125,48.2325,18,16,800,40), zentrale=(16.3800,48.1862,22,17,700,24),
+ auktion=(16.3668,48.2068,16,15,420,14), moto=(16.3560,48.1950,16,13,700,10),
  geruest1=(16.3560,48.1990,18,8,300,12), geruest2=(16.3850,48.2110,18,8,300,12), geruest3=(16.3720,48.1900,18,8,300,12))
 Pl=dict(villa1=(16.3360,48.2560,42,40,1100), villa2=(16.3120,48.2360,42,40,1400), villa3=(16.3010,48.1790,42,40,1300), villa4=(16.2650,48.1750,42,40,1500), baustelle=(16.3830,48.1840,30,26,900), tank1=(16.3560,48.1830,26,16,900), tank2=(16.4000,48.2350,26,16,1100), tank3=(16.3300,48.2150,26,16,1200), tank4=(16.3900,48.2010,26,16,1200), heuriger=(16.3420,48.2580,24,20,900), rast=(16.4300,48.2150,40,26,2500), haus1=(16.2990,48.1860,22,24,1500), haus2=(16.4300,48.2500,22,24,1500), naschmarkt=(16.3630,48.1985,12,26,260),
  kristall=(16.3800,48.1850,48,40,1500), arena=(16.3950,48.2050,46,38,1600), heli1=(16.3950,48.2330,46,42,1500), heli2=(16.2900,48.1950,46,42,1800), bau2=(16.3900,48.2270,40,34,1100), bau3=(16.3930,48.1930,40,34,1300), bau4=(16.4400,48.2280,40,34,1600), resort=(16.4130,48.2280,56,62,1700))
@@ -82,6 +83,12 @@ if ZIEL:
     alle=json.load(open(ZIELE)); out=alle.get(ZIEL,{}) if '-a' not in sys.argv else {}
     if '-a' in sys.argv: ALT=[]
 else: out=json.load(open('src/game/places.json')) if '-a' not in sys.argv else {}   # bestehende Orte bleiben, -a rechnet alle neu
+# Strandclubs liegen zwischen Uferweg und Wasser: Mitte der Landseite und Richtung zur Straße sind festgelegt
+def ufer(x,z,nx,nz,w=46,d=40):
+    hs=[hz(x-nz*u*w/2-nx*v,z+nx*u*w/2-nz*v) for u in(-1,0,1) for v in(0,d/2,d)]; c=road(x+nx*6,z+nz*6)
+    return dict(x=x,z=z,nx=nx,nz=nz,w=w,d=d,slope=round(max(hs)-min(hs),2),y=round(hz(x,z),2),yt=round(max(hs),2),car=c)
+UFER=dict(dubai=(-5966.8,2785.9,.6354,.7722), riviera=(1352.7,-1439.2,-.0101,-.9999,46,42), **{'':(4352.8,-1321.5,.9256,-.3784)})
+if (ZIEL or '') in UFER and not out.get('strand'): out['strand']=ufer(*UFER[ZIEL or '']); print('strand',out['strand'])
 import multiprocessing as mp
 def job(k): return k,(facade(*F[k]) if k in F else plot(*Pl[k]))
 if ZIEL:   # der Reihe nach, damit sich keine zwei Orte dieselbe Fassade teilen

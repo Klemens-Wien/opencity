@@ -1,3 +1,4 @@
+import { MOTOS } from './motodaten'
 /** Fahrzeugkatalog. Alle Marken sind frei erfunden; Namen, Preise und Technik lassen sich hier zentral ändern. */
 import { WELT } from '../reise/ziel'
 export type RGB = [number, number, number]
@@ -10,7 +11,7 @@ export interface BodyP {
 export interface Deform { sx: number; sy: number; hood: number; tail: number; wedge: number; roof: number; hip: number; wing?: boolean; paint2?: number; rim?: number; int?: number }
 export type Drive = 'Heck' | 'Allrad' | 'Front'
 export interface CarModel {
-  id: string; brand: string; name: string; cls: 'Kleinwagen' | 'Kompakt' | 'Limousine' | 'Kombi' | 'SUV' | 'Sportwagen' | 'Supersportwagen' | 'Luxus' | 'Transporter' | 'Einsatz' | 'Bus'
+  id: string; brand: string; name: string; cls: 'Kleinwagen' | 'Kompakt' | 'Limousine' | 'Kombi' | 'SUV' | 'Sportwagen' | 'Supersportwagen' | 'Luxus' | 'Transporter' | 'Einsatz' | 'Bus' | 'Motorrad'; /** Zweirad: eigene Form, Schräglage und Sitzhaltung */ moto?: import('./motodaten').MotoP
   price: number; mass: number; kw: number; nm: number; redline: number; gears: number; drive: Drive; vmax: number; a100: number; grip: number; cda: number; cyl: number; ev?: boolean
   dealer?: string; body: BodyP; hero?: Deform; rim: number; colors: number[]; interior: number; info: string
 }
@@ -88,7 +89,7 @@ export const STRASSE: { taxi: number; bus: number; band: string; linie: string; 
 } as Record<string, { taxi: number; bus: number; band: string; linie: string; schild: string; anteil: number }>)[WELT.id] ?? { taxi: 0xeeeeea, bus: 0xe9eae8, band: '#b01420', linie: '2A  Schwedenpl.', schild: 'W 4711 TX', anteil: 11 }
 NPC[0].colors = [STRASSE.taxi]; { const b = NPC.find(c => c.id === 'bus')!; b.colors = [STRASSE.bus]; if (WELT.id === 'london') b.body = { ...b.body, L: 11.2, H: 4.38, hf: 4.05, hc: 4.25, hd: 4.15, ht: 4.05, zc: 5.53, zr0: 5.35, zr1: -5.45, zd: -5.55, fo: 2.35 } }
 
-export const byId = (id: string) => (CARS.find(c => c.id === id) ?? NPC.find(c => c.id === id))!
+export const byId = (id: string) => (CARS.find(c => c.id === id) ?? NPC.find(c => c.id === id) ?? MOTOS.find(c => c.id === id))!
 export const ps = (kw: number) => Math.round(kw * 1.35962)
 export const euro = (n: number) => Math.round(n).toLocaleString('de-AT').replace(/\u00a0/g, ' ') + ' €'
 /** Eigene Namen: Spieler:innen dürfen Marken und Modelle für sich umbenennen. Gespeichert wird nur in ihrem Browser. */
@@ -102,4 +103,4 @@ export function saveNames(n: Names) { try { localStorage.setItem('vl_names', JSO
 
 /** Autohäuser mit Marken aus mehreren Häusern */
 const HAUS: Record<string, string[]> = { kristall: ['grandsalon', 'belvedere', 'hartwell', 'kronberg', 'ashcombe', 'isar5', 'merrow', 'aurione', 'kronbergg', 'isarx', 'stromberg'], arena: ['eclipse', 'tempesta', 'orage', 'assoluta', 'rivage', 'kaze', 'blaze', 's9cs', 'k9', 'fulmine', 'tramonto', 'duchene', 'saetta', 'kestrel', 'rovente', 'stromberg', 'merrow'] }
-export const sortiment = (k: string): CarModel[] => HAUS[k] ? HAUS[k].map(i => byId(i)) : CARS.filter(c => c.dealer === k)
+export const sortiment = (k: string): CarModel[] => k === 'moto' ? MOTOS : HAUS[k] ? HAUS[k].map(i => byId(i)) : CARS.filter(c => c.dealer === k)

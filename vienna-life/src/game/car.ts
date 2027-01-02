@@ -10,6 +10,7 @@ import type { Crowd } from '../people/crowd'
 import type { Site } from '../interior/build'
 export interface Ctx { world: World; props: Props; traffic: Traffic; crowd: Crowd; sites: Site[]; wet: number; ground(x: number, z: number, y: number): { y: number; surf: number } }
 const MU = [1, .92, .9, .95, .55, .5, .68, .2, .52, .5, .55, .52, .62, 1, .98, .6, .2, .34], RO = [0, .35, .1, .05, .8, 1, .7, 1, 1, .8, .5, 1, 1, 0, .06, 1, .05, .15]
+const EU = new THREE.Euler()
 /** Fahrzeug des Spielers: Physik, Darstellung, Schaden und Beleuchtung */
 export class Car {
   /** Gehört gerade zu einer Ausfahrt mit Chauffeur: einsteigen heißt hinten mitfahren */ gast: (() => void) | null = null
@@ -38,11 +39,14 @@ export class Car {
     for (const p of c.crowd.peds) { if (Math.abs(p.x - b.x) > R + 1 || Math.abs(p.z - b.z) > R + 1) continue; const h = obbCircle(b, p.x, p.z, .34); if (h) { p.x -= h.nx * (h.depth + .05); p.z -= h.nz * (h.depth + .05); if (p.st !== 'flee') { p.st = 'flee'; p.t = 1.6; p.fx = -h.nx; p.fz = -h.nz; const v = this.v.length(); if (v > 2) { this.phys.v.multiplyScalar(.93); this.onHit(Math.min(1, v / 20), 'mensch') } } } }
   }
   sync(dt: number) {
-    this.phys.origin(this.o); const v = this.view, s = Math.floor((this.bt += dt) * 2.7) % 2 === 0, on = (this.ind || this.warn) && s; this.indTick = this.ind || this.warn ? !!on : null; v.group.position.copy(this.o); v.group.quaternion.copy(this.phys.q); const h = this.phys.health, dl = h < .3 && Math.random() < .12 ? 0 : this.light; v.update(dt, { steer: this.phys.steer, omega: this.phys.omega, comp: this.phys.comp, light: dl, brake: this.brake, indL: !!on && (this.warn || this.ind === 1), indR: !!on && (this.warn || this.ind === 2) })
+    this.phys.origin(this.o); const v = this.view, s = Math.floor((this.bt += dt) * 2.7) % 2 === 0, on = (this.ind || this.warn) && s; this.indTick = this.ind || this.warn ? !!on : null; v.group.position.copy(this.o); v.group.quaternion.copy(this.phys.q); if (v.moto) this.zweirad(v, dt); const h = this.phys.health, dl = h < .3 && Math.random() < .12 ? 0 : this.light; v.update(dt, { steer: this.phys.steer, omega: this.phys.omega, comp: this.phys.comp, light: dl, brake: this.brake, indL: !!on && (this.warn || this.ind === 1), indR: !!on && (this.warn || this.ind === 2) })
     const brokenL = this.dents.some(d => d[2] > 1.3 && d[0] > .3 && d[3] > .17), brokenR = this.dents.some(d => d[2] > 1.3 && d[0] < -.3 && d[3] > .17); this.beams.forEach((l, i) => { const br = i ? brokenL : brokenR; l.intensity = br ? 0 : dl > .5 ? dl * 260 : 0 })
   }
+  /** Fuß am Boden beim Motorrad: 1 im Stand, 0 in Fahrt */ fuss = 1
+  /** Motorrad: Die Federung liefert nur Höhe und Nicken, die Schräglage folgt aus Tempo und Kurve */
+  private zweirad(v: CarView, dt: number) { const P = this.phys, f = this.av.set(0, 0, 1).applyQuaternion(P.q), sp = P.forward; v.group.quaternion.setFromEuler(EU.set(-Math.asin(THREE.MathUtils.clamp(f.y, -1, 1)), Math.atan2(f.x, f.z), 0, 'YXZ')); v.stand = P.on || Math.abs(sp) > .5 ? 0 : 1; const a = THREE.MathUtils.clamp(Math.atan(sp * P.w.y / 9.81), -.88, .88), lang = Math.abs(sp) < 1.1 ? 1 : 0; this.fuss += (lang - this.fuss) * Math.min(1, dt * (lang ? 3.5 : 6)); v.schraeg = -a - this.fuss * .05 }
   /** Ein einziges Scheinwerferpaar wandert mit dem aktiven Wagen (konstante Lichtzahl = keine Shader-Neuübersetzung) */
-  attach(b: THREE.SpotLight[]) { this.beams = b; b.forEach((l, i) => { const s = i ? 1 : -1, p = this.m.body; l.position.set(s * p.W * .34, .66, this.view.L / 2 - .1); l.target.position.set(s * p.W * .4, -.9, this.view.L / 2 + 14); this.view.tilt.add(l, l.target) }) }
+  attach(b: THREE.SpotLight[]) { this.beams = b; b.forEach((l, i) => { const s = (i ? 1 : -1) * (this.m.moto ? .2 : 1), p = this.m.body; l.position.set(s * p.W * .34, .66, this.view.L / 2 - .1); l.target.position.set(s * p.W * .4, -.9, this.view.L / 2 + 14); this.view.tilt.add(l, l.target) }) }
   detach(to: THREE.Object3D) { for (const l of this.beams) { l.intensity = 0; to.add(l, l.target) } this.beams = [] }
   store() { const o = this.own; o.x = this.x; o.y = this.y; o.z = this.z; o.yaw = this.yaw; o.fuel = this.phys.fuel; o.health = this.phys.health; o.dents = this.dents.map(d => d.map(v => Math.round(v * 1000) / 1000)); o.km += this.phys.distance / 1000; this.phys.distance = 0; return o }
   repair() { this.dents = []; this.view.dents([]); this.phys.health = 1; this.reifen = 1; this.store() }

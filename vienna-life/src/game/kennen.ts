@@ -1,5 +1,6 @@
 import { VOLK } from '../reise/leute'
 import { HIER } from '../reise/leben'
+import { WELT } from '../reise/ziel'
 import * as M from './liebe'
 import type { Look } from '../people/look'
 /** Kennenlernen unterwegs: reine Regeln ohne Bild und Ton. Alle sind erwachsen, frei erfunden und dürfen jederzeit Nein sagen. */
@@ -35,4 +36,11 @@ export function eroeffnung(u: Umstand, ort: string, r = Math.random): Satz[] {
 /** Wirkung der Eröffnung: Art der Person, Ton und Stimmung zählen */
 export const ersterEindruck = (p: M.Person, ton: M.Ton, offen: number) => M.wirkung(p, { t: '', ton }) * .8 + offen - (ton === 'romantisch' && offen < .6 ? 1.5 : 0)
 /** Gibt es am Ende die Nummer? Die Schwelle steht pro Person fest und hängt nicht vom Geld ab. */
-export const schwelle = (p: M.Person) => 2.2 + zufall(p.id + 's')() * 3.4
+export const schwelle = (p: M.Person) => 1.6 + zufall(p.id + 's')() * 2.8
+/** Profile in der App: je Stadt gleichbleibend, mit eigener Frisur und Kleidung. Alle sind erwachsen und frei erfunden. */
+const APP_F = ['Female_Adult_01', 'Female_Adult_15', 'Female_Party_01', 'Business_Female_01', 'Female_Adult_09', 'Female_Adult_11', 'Sports_Female_01', 'Female_Adult_03', 'Female_Adult_07', 'Business_Female_03', 'Female_Adult_05', 'Female_Adult_13'], APP_M = ['Male_Adult_01', 'Male_Adult_09', 'Male_Adult_11', 'Business_Male_01', 'Male_Adult_07', 'Male_Adult_20', 'Sports_Male_01', 'Male_Adult_17', 'Business_Male_03', 'Male_Adult_15', 'Business_Male_05', 'Male_Adult_03']
+const HAAR = ['#17110f', '#33201a', '#54341f', '#7c4c29', '#a8753f', '#cfa868', '#7a3018', '#2b1d24'], OBEN = ['#a8324a', '#1f6f6a', '#e7ded0', '#2a3f6b', '#c98a2b', '#5b3a6e', '#22252c', '#d98fa0', '#4d6b45', '#7fa3c4'], UNTEN = ['#23262e', '#2d4a72', '#e6ddd0', '#4a3a33', '#3a4a3c'], SCHUH = ['#f0e6da', '#7a1c2c', '#23262e', '#8a4a34']
+export const PROFILE = 48
+const appLeute = (w: boolean): M.Person[] => { const A = w ? APP_F : APP_M, namen = new Set(M.PERSONEN.map(p => p.n)), L: M.Person[] = []; for (let i = 0; L.length < PROFILE && i < 400; i++) { const k = `app|${WELT.id}|${w ? 'f' : 'm'}|${i}`, R = zufall(k + 'l'), P = <T>(q: readonly T[]) => q[Math.floor(R() * q.length)], p = mensch(k, A[L.length % A.length], undefined, { hair: P(HAAR), on: [.72, .6, .6, .78], top: P(OBEN), leg: P(UNTEN), shoe: P(SCHUH) }); if (namen.has(p.n)) continue; namen.add(p.n); L.push(p) } return L }
+const APP: { f?: M.Person[]; m?: M.Person[] } = {}
+M.mehrProfile(w => APP[w ? 'f' : 'm'] ??= appLeute(w))

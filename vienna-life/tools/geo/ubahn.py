@@ -1,8 +1,9 @@
-"""Schritt 4: U-Bahn-Netz aus OSM-Gleisen -> public/world/ubahn.json
+"""Schritt 4: U-Bahn-Netz aus OSM-Gleisen -> public/world/ubahn.json; mit ZIEL=dubai die Metro von Dubai
 Trasse je Linie (Punkte alle 7,5 m mit Höhe und Bauart), Stationen mit Lage, Bauform und freien Plätzen für Abgänge."""
 import os, sys, heapq
 SRC = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'chunks.py')).read()
-sys.argv = sys.argv[:1] + ['public/world']
+AUS = 'public/' + (os.environ.get('ZIEL') or 'world')
+sys.argv = sys.argv[:1] + [AUS]
 exec(SRC.split('# ---------- Möbel und Markierungen')[0])      # Straßen, Gebäude, Wasser und Projektion wiederverwenden
 from scipy.ndimage import gaussian_filter1d
 ST = 7.5; HL = 58
@@ -17,9 +18,17 @@ LINES = {
    s=['Hütteldorf','Ober St. Veit','Unter St. Veit','Braunschweiggasse','Hietzing','Schönbrunn','Meidling Hauptstraße','Längenfeldgasse','Margaretengürtel','Pilgramgasse','Kettenbrückengasse','Karlsplatz','Stadtpark','Landstraße','Schwedenplatz','Schottenring','Roßauer Lände','Friedensbrücke','Spittelau','Heiligenstadt']),
  'U6': dict(c='#a4703c', out0=['Siebenhirten','Perfektastraße','Erlaaer Straße','Alterlaa','Am Schöpfwerk','Tscherttegasse'], out1=[],
    s=['Bahnhof Meidling','Niederhofstraße','Längenfeldgasse','Gumpendorfer Straße','Westbahnhof','Burggasse-Stadthalle','Thaliastraße','Josefstädter Straße','Alser Straße','Michelbeuern-AKH','Währinger Straße-Volksoper','Nußdorfer Straße','Spittelau','Jägerstraße','Dresdner Straße','Handelskai','Neue Donau','Floridsdorf'])}
+if ZIEL=='dubai': LINES = {
+ 'M1': dict(c='#d8232a', out0=['Dubai Investment Park','The Gardens','Ibn Battuta'], out1=[],
+   s=['Jebel Ali','Jumeirah Lakes Towers','Dubai Marina','Nakheel','Dubai Internet City','Al Barsha','Mall of the Emirates','Umm Al Sheif','Al Safa','Business Bay','Burj Khalifa / Dubai Mall','Financial Centre','Emirates Towers','World Trade Centre','Al Jafiliya','Al Karama','BurJuman','Union','Al Rigga','Deira City Centre','Al Garhoud','Airport Terminal 1','Airport Terminal 3','Umm Ramool','Rashidiya']),
+ 'M2': dict(c='#3f9c35', out0=[], out1=['Al Nahda','Al Qusais'],
+   s=['Creek','Al Jadaf','Dubai Healthcare City','Oud Metha','BurJuman','Al Fahidi','Al Ghubaiba','Al Ras','Baniyas Square','Union','Salah Al Din','Abu Baker Al Siddique'])}
+# Viele Stationen tragen dort Sponsornamen; im Spiel stehen die Namen der Gegend
+GEGEND = {'National Paints':'Jebel Ali','DMCC':'Jumeirah Lakes Towers','Sobha Realty':'Dubai Marina','Al Fardan Exchange':'Nakheel','InsuranceMarket':'Al Barsha','Equiti':'Umm Al Sheif','Garmin':'Al Safa','max':'Al Jafiliya','ADCB':'Al Karama','Bur Juman':'BurJuman','Sharaf DG':'Al Fahidi','Emirates':'Umm Ramool','Centrepoint':'Rashidiya'}
 stn = collections.defaultdict(list)
 for x in inf:
-    if x['class']=='subway_station': stn[x['names']['primary']].append(((x['g'].x,x['g'].y), str(dict(x['source_tags']))))
+    if x['class']=='subway_station' and ZIEL: n=dict((x['names'] or {}).get('common') or []).get('en'); n and stn[GEGEND.get(n,n)].append(((x['g'].centroid.x,x['g'].centroid.y),''))
+    elif x['class']=='subway_station': stn[x['names']['primary']].append(((x['g'].x,x['g'].y), str(dict(x['source_tags']))))
 # Gleisgraph
 adjs=collections.defaultdict(list); NO={}; PT_=[]; FL=[]
 def nd(p,f):
@@ -59,7 +68,8 @@ ROAD=STRtree([r['poly'] for r in g_road]); RP=[r['poly'] for r in g_road]; TR=ST
 BD=S['bld']; WA=S['water']
 hitQ=lambda t,v,g:any(v[i].intersects(g) for i in t.query(g))
 free=lambda g,b=True:not(hitQ(ROAD,RP,g) or hitQ(TR,TP,g) or hitQ(*WA,g) or b and hitQ(*BD,g))
-out={}; used=[]
+out={}; used=[]; EB=8.2 if ZIEL else 6.4
+if ZIEL: BR=[(r['g'].buffer(8),r['p3']) for r in allb]; BRT=STRtree([b[0] for b in BR])
 for L,D in LINES.items():
     pts=[];fl=[];sp=[];prev=None
     for a in D['s']: prev=pick(a,L,prev); sp.append(prev)
@@ -108,11 +118,16 @@ for L,D in LINES.items():
         if f[i]=='g' and j-i>1 and not free(shapely.LineString(np.column_stack([x[i:j],z[i:j]])).buffer(3)): f[i:j]='u'
         i=j
     # Höhenlinie: Stationen fest, dazwischen möglichst sanft
-    tg=np.where(f=='u',ter-10.5,np.where(f=='e',ter+6.4,ter+1.35)); w=np.ones(len(tg)); ys=[]
+    tg=np.where(f=='u',ter-10.5,np.where(f=='e',ter+EB,ter+1.35)); w=np.ones(len(tg)); ys=[]
     for i in range(1,len(f)):
         if f[i]!=f[i-1]: w[max(0,i-22):i+22]=.02
     for v,k in zip(si,kind):
-        a=np.abs(sn-v); h=float(ter[a<HL].max()+6.0) if k=='e' else float(ter[a<HL+12].min()-10.4); m=a<HL+5; tg[m]=h; w[m]=3e5; ys.append(h)
+        a=np.abs(sn-v); h=float(ter[a<HL].max()+EB-.4) if k=='e' else float(ter[a<HL+12].min()-10.4); m=a<HL+5; tg[m]=h; w[m]=3e5; ys.append(h)
+    if ZIEL:                                 # Über Straßenbrücken bleibt Platz
+        for i in range(len(f)):
+            if f[i]!='e': continue
+            q=shapely.Point(x[i],z[i]).buffer(6); m=[float(BR[k][1][np.argmin(np.hypot(BR[k][1][:,0]-x[i],BR[k][1][:,1]-z[i])),2]) for k in BRT.query(q) if BR[k][0].intersects(q)]
+            if m and max(m)+6.6>tg[i]: tg[max(0,i-1):i+2]=np.maximum(tg[max(0,i-1):i+2],max(m)+6.6); w[max(0,i-1):i+2]=np.maximum(w[max(0,i-1):i+2],900)
     from scipy.sparse import diags; from scipy.sparse.linalg import spsolve
     D2=diags([1,-2,1],[0,1,2],shape=(len(tg)-2,len(tg))); D1=diags([-1,1],[0,1],shape=(len(tg)-1,len(tg))); y=spsolve((diags(w)+3000*D2.T@D2+60*D1.T@D1).tocsc(),w*tg)
     g=np.abs(np.diff(y))/ST; code=[]
@@ -156,4 +171,5 @@ for L,D in LINES.items():
         ST_.append(r)
     print('  ',' '.join(f"{q['n'][:9]}:{q['k']}{len(q.get('ex',[]))or''}" for q in ST_))
     out[L]=dict(c=D['c'],out0=D['out0'],out1=D['out1'],st=ST_,x=[round(float(v),2) for v in x],z=[round(float(v),2) for v in z],y=[round(float(v),2) for v in y],k=''.join(code))
-json.dump(out,open('public/world/ubahn.json','w'),ensure_ascii=False,separators=(',',':')); print('ubahn.json',os.path.getsize('public/world/ubahn.json'))
+ZU='src/reise/metro.json' if ZIEL else 'public/world/ubahn.json'      # Dubai reist im Programm mit, damit die Zahl der Spieldateien gleich bleibt
+json.dump(out,open(ZU,'w'),ensure_ascii=False,separators=(',',':')); print(ZU,os.path.getsize(ZU))

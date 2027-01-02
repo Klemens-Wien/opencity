@@ -8,7 +8,7 @@ const sm = (x: number) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 -
 export class Line {
   id: string; c: string; out: [string[], string[]]; st: Stop[]; x: number[]; y: number[]; z: number[]; k: string; L: number; segs: Seg[] = []; cycle = 0; N = 0; H = 0; arr: [number[], number[]] = [[], []]
   constructor(id: string, r: any) {
-    this.id = id; this.c = r.c; this.out = [r.out0, r.out1]; this.x = r.x; this.y = r.y; this.z = r.z; this.k = r.k; this.L = (r.x.length - 1) * STEP; this.st = r.st.map((s: RawSt, i: number) => ({ ...s, id: `ub_${id}_${i}`, line: id, i, side: id === 'U4' || id === 'U6' }))
+    this.id = id; this.c = r.c; this.out = [r.out0, r.out1]; this.x = r.x; this.y = r.y; this.z = r.z; this.k = r.k; this.L = (r.x.length - 1) * STEP; this.st = r.st.map((s: RawSt, i: number) => ({ ...s, id: `ub_${id}_${i}`, line: id, i, side: id === 'U4' || id === 'U6' || id[0] === 'M' }))
     let t = 0; const n = this.st.length; for (const d of [0, 1] as const) { const o = d ? this.st.map((_, i) => n - 1 - i) : this.st.map((_, i) => i); for (let q = 0; q < n; q++) { const i = o[q], dw = q === n - 1 ? TURN : q === 0 ? 0 : DWELL; if (q > 0) { const T = this.time(o[q - 1], i); this.segs.push({ t0: t, t1: t + T, run: true, d, a: o[q - 1], b: i }); t += T } this.arr[d][i] = t; if (dw) { this.segs.push({ t0: t, t1: t + dw, run: false, d, a: i, b: i }); t += dw } } }
     this.cycle = t; this.N = Math.round(t / 78); this.H = t / this.N
   }

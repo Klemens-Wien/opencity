@@ -51,6 +51,20 @@ export const HALT: Record<string, Haltung> = {
   /** Kniet mit dem Ring in der Hand */
   antrag(W, h) { const k = h / 1.75, L = at(W, 26); shift(W, V(0, .5 * k - at(W, 0).y, 0)); leg(W, false, V(L.x + .05, L.y, .34), V(.15, .3, 1)); leg(W, true, V(-.12, .09, -.4), V(-.1, -.6, 1)); foot(W, false, FOOT); foot(W, true, V(0, -.75, .5)); rot(W, 5, 5, 5, X, -.3); arm(W, true, V(-.05, .98 * k, .46), V(-1, -.7, 0)); arm(W, false, V(.09, .93 * k, .43), V(1, -.7, 0)) },
   /** Hände vor dem Körper, einander gehalten */
+  /** Liegt entspannt auf einer Liege, Kopf nach hinten; Ursprung ist die Polsterhöhe */
+  sonnt(W) { rot(W, 0, 31, 0, X, -Math.PI / 2 + .04); rot(W, 1, 23, 1, X, .42); rot(W, 5, 5, 5, X, .25); const p = at(W, 0); shift(W, V(-p.x, .13 - p.y, .12 - p.z)); const s = at(W, 16), t = at(W, 7); arm(W, true, V(s.x - .07, s.y - .1, s.z + .5), V(-1, .2, 0)); arm(W, false, V(t.x + .07, t.y - .1, t.z + .5), V(1, .2, 0)) },
+  /** Aufrecht im Wasser: Schultern schauen heraus, Arme rudern */
+  treibt(W, h, t) { shift(W, V(0, -h * .86 + Math.sin(t * 1.8) * .02, 0)); const s = at(W, 16), l = at(W, 7), q = Math.sin(t * 2.4) * .14; arm(W, true, V(s.x - .3, s.y - .12, s.z + .25 + q), V(-.3, -1, -.3)); arm(W, false, V(l.x + .3, l.y - .12, l.z + .25 - q), V(.3, -1, -.3)) },
+  /** Brustschwimmen */
+  brust(W, h, t) { rot(W, 0, 31, 0, X, 1.36); rot(W, 4, 5, 4, X, -.95); const p = at(W, 0), k = (Math.sin(t * 3.1) + 1) / 2; shift(W, V(0, -.16 - p.y, -p.z)); const s = at(W, 16), l = at(W, 7), L = at(W, 26), R = at(W, 30), o = .08 + k * .42, v = .58 - k * .42; arm(W, true, V(s.x - o + .1, s.y - .1, s.z + v), V(-1, -.4, 0)); arm(W, false, V(l.x + o - .1, l.y - .1, l.z + v), V(1, -.4, 0)); const b = Math.max(0, Math.sin(t * 3.1 + 1.2)); leg(W, false, V(L.x + b * .22, L.y - b * .05, L.z + b * .3), V(1, -.3, 0)); leg(W, true, V(R.x - b * .22, R.y - b * .05, R.z + b * .3), V(-1, -.3, 0)); void h },
+  /** Kraulen: Arme kreisen gegengleich, Beine schlagen */
+  krault(W, h, t) { rot(W, 0, 31, 0, X, 1.48); rot(W, 4, 5, 4, X, -.5); const p = at(W, 0); shift(W, V(0, -.13 - p.y, -p.z)); const r = Math.sin(t * 5) * .28; rot(W, 1, 23, 1, Z, r); const s = at(W, 16), l = at(W, 7), a = t * 5, e = .56, L = at(W, 26), R = at(W, 30), c = Math.sin(t * 15) * .1; arm(W, true, V(s.x - .06, s.y + Math.sin(a) * e * .8, s.z + Math.cos(a) * e), V(-1, .5, 0)); arm(W, false, V(l.x + .06, l.y - Math.sin(a) * e * .8, l.z - Math.cos(a) * e), V(1, .5, 0)); leg(W, false, V(L.x, L.y + c, L.z), V(0, -1, .1)); leg(W, true, V(R.x, R.y - c, R.z), V(0, -1, .1)); void h },
+  /** Eislaufen: Beine stoßen abwechselnd ab, Arme pendeln gegen */
+  eis(W, h, t) { const k = Math.sin(t * 3.2), L = at(W, 26), R = at(W, 30), a = Math.max(0, k), b = Math.max(0, -k); rot(W, 4, 5, 4, X, -.12); rot(W, 1, 23, 1, X, .24); const s = at(W, 16), l = at(W, 7); arm(W, true, V(s.x - .26, s.y - .38, s.z + k * .36), V(-.5, 0, -1)); arm(W, false, V(l.x + .26, l.y - .38, l.z - k * .36), V(.5, 0, -1)); leg(W, false, V(L.x + a * .34, L.y + a * .1, L.z - a * .42), V(.1, 0, 1)); leg(W, true, V(R.x - b * .34, R.y + b * .1, R.z - b * .42), V(-.1, 0, 1)); void h },
+  /** Pirouette: Arme eng, ein Bein angewinkelt */
+  dreht(W, h, t) { const s = at(W, 16), l = at(W, 7), L = at(W, 26), y = (s.y + l.y) / 2 - .12; arm(W, true, V(.06, y, .3), V(-1, -.3, .2)); arm(W, false, V(-.06, y + .03, .32), V(1, -.3, .2)); leg(W, false, V(L.x - .04, L.y + .22, L.z + .14), V(.2, 0, 1)); void h; void t },
+  /** Hebt im Sitzen oder Stehen die Bieterkarte */
+  gebot(W) { const s = at(W, 16); arm(W, true, V(s.x - .1, s.y + .4, s.z + .2), V(-1, -.3, .3)) },
   haelt(W, h) { const k = h / 1.75; arm(W, false, V(.13, 1.02 * k, .37), V(1, -.6, -.3)); arm(W, true, V(-.13, 1.02 * k, .37), V(-1, -.6, -.3)) },
   /** Hält den Brautstrauß vor der Taille */
   strauss: Object.assign((W: Ws, h: number, t: number) => { const k = h / 1.75, a = Math.sin(t * 1.2) * .003; arm(W, false, V(.035, .99 * k + a, .25), V(1, -.45, -.5)); arm(W, true, V(-.035, .97 * k + a, .25), V(-1, -.45, -.5)) }, { strauss: true }),

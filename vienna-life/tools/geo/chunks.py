@@ -347,16 +347,21 @@ def rgb565(c,sat,lo,hi,dach=False):
     r,g,b=colorsys.hsv_to_rgb(h,min(s,sat),min(hi,max(lo,v))); return max(1,round(r*31)<<11|round(g*63)<<5|round(b*31))
 SATT=.2 if ZIEL=='dubai' else .55      # gemalte Kartenfarben sind dort oft grell
 def farben(b): return rgb565(b.get('fc') if b.get('fc')!='#000000' else None,SATT if not ZIEL or b['H']+(b.get('mn') or 0)<45 else .2,.3,.97),rgb565(b.get('rc'),.62,.16,.92,True),WMAT.get(b.get('fm'),0)|DMAT.get(b.get('rm'),0)<<4
-if not ZIEL and os.path.exists('public/world/ubahn.json'):
-    for L_,l in json.load(open('public/world/ubahn.json')).items():
+UB='src/reise/metro.json' if ZIEL=='dubai' else 'public/%s/ubahn.json'%(ZIEL or 'world')
+ANG=set()
+if os.path.exists(UB):
+    for L_,l in json.load(open(UB)).items():
         n=len(l['x']); z=[shapely.LineString([(l['x'][i],l['z'][i]),(l['x'][i+1],l['z'][i+1])]).buffer(5) for i,c in enumerate(l['k']) if c!='u']
         for s in l['st']:
             if s['k']=='e': u=(math.sin(s['yaw'])*61,math.cos(s['yaw'])*61); z.append(shapely.LineString([(s['x']-u[0],s['z']-u[1]),(s['x']+u[0],s['z']+u[1])]).buffer(9.2,cap_style='flat'))
         for g in z:
             for i in tb.query(g):
                 b=bld[i]; a=b['g'].intersection(g).area
-                if a>3 and b['mn']<14 and b['H']+b.get('mn',0)>3: SKIP.add(int(i))
-    print('entfernt',len(SKIP),'groß',[(round(bld[i]['g'].area),round(bld[i]['H'])) for i in SKIP if bld[i]['g'].area>2500],flush=True)
+                if a>3 and b['mn']<14 and b['H']+b.get('mn',0)>3:
+                    r_=max(polys(b['g'].difference(g.buffer(1.2))),key=lambda q:q.area,default=None) if ZIEL else None      # Große Häuser neben der Metro werden nur ausgeschnitten
+                    if r_ is not None and r_.area>.55*b['g'].area and r_.area>60: b['g']=r_.simplify(.05); ANG.add(int(i))
+                    else: SKIP.add(int(i))
+    print('entfernt',len(SKIP),'angeschnitten',len(ANG),'groß',[(round(bld[i]['g'].area),round(bld[i]['H'])) for i in SKIP if bld[i]['g'].area>2500],flush=True)
 def chunk(k):
     cx,cz=k; x0,z0=cx*CH,cz*CH; box=shapely.box(x0,z0,x0+CH,z0+CH); o=bytearray()
     q=lambda x,z:struct.pack('<hh',max(-32767,min(32767,round((x-x0)*Q))),max(-32767,min(32767,round((z-z0)*Q))))

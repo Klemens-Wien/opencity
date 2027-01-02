@@ -24,7 +24,7 @@ export interface Flugplan { u: Uebergabe; mit: number[]; reg: string; line?: num
 export type Reise = ReturnType<typeof setupReise>
 export function setupReise(T: Tasks) {
   const g = T.g, ui = () => T.ui, da = () => welt(WELT.id)
-  const frei = () => { if (g.st.wanted > 0) return 'Nicht, solange die Polizei dich sucht.'; if (T.job) return 'Beende zuerst den Dienst.'; if (g.tr.ride) return 'Steig zuerst aus der U-Bahn aus.'; if (g.ride && g.ride !== g.air) return 'Beende zuerst die laufende Fahrt.'; if (g.ride && (g.air.f?.wheels ?? 1) < 1) return 'Lande zuerst.'; if (g.car && g.car.v.length() > 2) return 'Halte zuerst an.'; return '' }
+  const frei = () => { if (g.st.wanted > 0) return 'Nicht, solange die Polizei dich sucht.'; if (T.job) return 'Beende zuerst den Dienst.'; if (g.tr.ride) return 'Steig zuerst aus dem Zug aus.'; if (g.ride && g.ride !== g.air) return 'Beende zuerst die laufende Fahrt.'; if (g.ride && (g.air.f?.wheels ?? 1) < 1) return 'Lande zuerst.'; if (g.car && g.car.v.length() > 2) return 'Halte zuerst an.'; return '' }
   const jets = () => (g.st.air ?? []).filter(o => !o.stolen && !o.leih && craft(o.id).kind !== 'heli')
   /** Speichert im Zielland, übergibt und lädt die neue Welt */
   const fort = (u: Uebergabe, mit: S.OwnedCraft[]) => {

@@ -125,7 +125,7 @@ const geruest = (B: number, n: number, col: number, t: string) => (s: Site) => {
   s.box('eiche', B * .7, n * H + .45, -.8, 1.3, .12, .8); for (let i = 0; i < 24; i++) s.box({ l: 8, c: 0xb0583a, r: .9, s: .6 }, B * .7 - .5 + (i % 6) * .2, n * H + .57 + Math.floor(i / 12) * .11, -.98 + Math.floor(i / 6) % 2 * .36, .19, .1, .34); s.box(farbe(0xe2621a, .7), -B * .8, 2 * H + .45, -.8, .5, .35, .5, { r: .04 }); for (let i = 0; i < 7; i++) s.cyl(farbe(0xe8b030, .6), -B * 1.25 - .5, 2.4 + i * 1.1, -.5, .28, 1.15, .22, 14)
 }
 const V = (id: string, o0: PO, L = LOKAL[id], o: PO = L?.[2] ? { ...o0, t: L[2], unter: L[3] ?? o0.unter } : o0): Vorbau => ({ id, place: siteDefPlace(id), build: s => portal(s, siteDef(id), o) })
-const PL: Record<string, string> = { s_premium: 'premium', s_nero: 'nero', s_rosso: 'rosso', s_palais: 'palais', s_markt: 'markt' }, siteDefPlace = (id: string) => PL[id] ?? id
+const PL: Record<string, string> = { s_premium: 'premium', s_nero: 'nero', s_rosso: 'rosso', s_palais: 'palais', s_markt: 'markt', s_moto: 'moto' }, siteDefPlace = (id: string) => PL[id] ?? id
 /** Hauseingang der Residenzen: Portal mit Messingtüren, Baldachin, Laternen, roter Teppich */
 const eingang = (name: string, stil: 'palais' | 'modern', tuch = 0x5a1020) => (s: Site) => {
   const P = stil === 'palais', G: MK = P ? 'gold' : 'chrom', K: MK = P ? 'marmor' : 'nero', H = 3.5; s.amb = .95; s.box(K, 0, -.06, -.7, 5.4, .14, 1.4, { r: .02 }).box(K, 0, -.06, -1.7, 4.4, .07, .7, { r: .02 })
@@ -151,6 +151,8 @@ export const VORBAU: Vorbau[] = [
   { id: 'geruest1', place: 'geruest1', build: geruest(8, 8, 0x3f8a5a, 'DACHAUSBAU MARIAHILF'), wand: [[-10, -1.6, 10, -.15, 3]] }, { id: 'geruest2', place: 'geruest2', build: geruest(8, 9, 0x3a6a9a, 'FASSADE WIRD ERNEUERT'), wand: [[-10, -1.6, 10, -.15, 3]] }, { id: 'geruest3', place: 'geruest3', build: geruest(8, 7, 0xc8c8c4, 'HIER ENTSTEHEN LOFTS'), wand: [[-10, -1.6, 10, -.15, 3]] }
 ]
 VORBAU.push(V('yachthaus', { t: 'MAISON NAUTIQUE AZUR', unter: 'YACHTEN · CHARTER · WERFT', k: { l: 5, c: 0x10233c, r: .2, s: 4 }, gold: 'gold', font: 'deko', b: 'saeule' }))
+VORBAU.push(V('auktion', { t: 'GOLDHAMMER', unter: 'AUKTIONSHAUS SEIT 1871', k: 'marmor', font: 'deko', col: '#a8802e', b: 'saeule', vor: flagge(0x1e3a34, '') }))
+VORBAU.push(V('s_moto', { t: 'KOLBEN & KETTE', unter: 'MOTORRÄDER · ROLLER · WERKSTATT', k: farbe(0x1c1e22, .35, 5, .4), gold: 'chrom', font: 'sans', w: 800, col: '#ffb25a', b: 'stamm' }))
 // Außerhalb Wiens bekommt jedes benannte Lokal ein eigenes Portal
 const FARBEN = [0x1f3a30, 0x3a2416, 0x1f2f4a, 0x5a1020, 0x2c2a35]; Object.keys(LOKAL).forEach((id, i) => { const L = LOKAL[id]; if (L[2] && !VORBAU.some(v => v.id === id)) VORBAU.push(id === 'casino' ? V(id, { t: L[2], k: 'marmor', font: 'deko', col: '#a8802e', b: 'saeule', vor: vordach('CASINO') }) : V(id, { t: L[2], k: farbe(FARBEN[i % 5], .35), font: i % 2 ? 'serif' : 'deko', b: i % 3 ? 'kugel' : 'saeule', markise: /cafe|restaurant|supermarkt/.test(id) ? FARBEN[i % 5] : undefined })) })
 const O = (id: string, name: string, w: number, d: number, h: number, build: SiteDef['build'], adr: string, o: Partial<SiteDef> = {}): SiteDef => ({ id, place: id, name, kind: 'laden', w, d, h, build, adr, ...o })

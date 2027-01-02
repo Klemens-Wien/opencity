@@ -37,11 +37,14 @@ export const PERSONEN: Person[] = [
   P('anton', 'Anton Reisinger', 41, 'Business_Male_03', 'Dirigent', 'Innere Stadt', 'traeumerisch', ['musik', 'buch', 'natur'], 'sport', 'buch', ['oper', 'schoenbrunn'], 'Die schönste Stelle in jedem Stück ist die Pause davor.', 'ein Konzert bei Sonnenaufgang auf der Gloriette'),
   P('milan', 'Milan Petrović', 29, 'Male_Adult_20', 'Schreiner', 'Simmering', 'bodenstaendig', ['natur', 'sport', 'kunst'], 'tanz', 'pflanze', ['heuriger', 'insel'], 'Mein Küchentisch hat genau null Schrauben.', 'ein Holzhaus am See, mit eigenen Händen gebaut')
 ]
+/** Weitere Profile der Stadt, in der du gerade bist (kennen.ts) */
+let MEHR: (w: boolean) => Person[] = () => []
+export const mehrProfile = (f: (w: boolean) => Person[]) => { MEHR = f }
 /** Leute, die du unterwegs kennengelernt hast. Sie stehen im Spielstand. */
 let STRASSE: Person[] = [], KURZ: Person | null = null
 /** Gesprächspartner auf Zeit, solange noch keine Nummern getauscht sind */
 export const gegenueberIst = (p: Person | null) => { KURZ = p }
-export const person = (id: string) => PERSONEN.find(p => p.id === id) ?? STRASSE.find(p => p.id === id) ?? (KURZ?.id === id ? KURZ : undefined)!
+export const person = (id: string) => PERSONEN.find(p => p.id === id) ?? STRASSE.find(p => p.id === id) ?? MEHR(true).find(p => p.id === id) ?? MEHR(false).find(p => p.id === id) ?? (KURZ?.id === id ? KURZ : undefined)!
 export const vor = (p: Person) => p.n.split(' ')[0]
 // ---------- Orte ----------
 export interface Treff { id: string; name: string; x: number; z: number; preis: number; th: Thema[]; text: string; was: string; /** Öffnungszeiten für Verabredungen */ von: number; bis: number; aktiv: 'foto' | 'walzer' | 'rad' | 'essen' | 'schau' | 'spiel' | 'takt' | 'kochen'; /** Nur in diesen Jahreszeiten */ saison?: string[]; /** Elegante Kleidung */ fein?: boolean }
@@ -92,13 +95,13 @@ export const erinnere = (s: State, b: Bez, t: string) => { const L = b.erin ??= 
 /** Wen die App heute zeigt */
 /** Vorgeschlagen werden Personen des anderen Geschlechts */
 export const gegen = (s: State): 'f' | 'm' => /Female/.test(s.look?.avatar ?? '') ? 'm' : 'f'
-export function vorschlaege(s: State): Person[] { const l = liebe(s); if (!l.sucht || partner(s)) return []; let r = s.day * 7919 % 2147483647 || 1; const R = () => (r = r * 16807 % 2147483647) / 2147483647; R(); return PERSONEN.filter(p => p.av !== s.look?.avatar && p.w === (l.sucht === 'f') && !bez(s, p.id) && (l.weg[p.id] ?? 0) <= s.day).map(p => [R(), p] as const).sort((a, b) => a[0] - b[0]).map(q => q[1]) }
-export const weiter = (s: State, id: string) => { liebe(s).weg[id] = s.day + 3 }
+export function vorschlaege(s: State): Person[] { const l = liebe(s); if (!l.sucht || partner(s)) return []; let r = s.day * 7919 % 2147483647 || 1; const R = () => (r = r * 16807 % 2147483647) / 2147483647; R(); const F = l.sucht === 'f'; return [...PERSONEN, ...MEHR(F)].filter(p => p.av !== s.look?.avatar && p.w === (l.sucht === 'f') && !bez(s, p.id) && (l.weg[p.id] ?? 0) <= s.day).map(p => [R(), p] as const).sort((a, b) => a[0] - b[0]).map(q => q[1]) }
+export const weiter = (s: State, id: string) => { liebe(s).weg[id] = s.day + 1 }
 const HALLO: Record<Art, string> = { ruhig: 'Hallo {n}. Schön, dass es geklappt hat. Wie war dein Tag?', lebhaft: 'Heeey {n}! Endlich jemand mit gutem Geschmack!', ehrgeizig: 'Hallo {n}. Ich habe genau zehn Minuten Pause, und die gehören dir.', traeumerisch: 'Hallo {n}. Irgendwie hatte ich heute schon so ein Gefühl.', humorvoll: 'Servus {n}! Achtung, ich schreibe bessere Witze als mein Profil.', bodenstaendig: 'Servus {n}! Freut mich. Ich bin nicht so der Schreiber-Typ, aber ich probier’s.' }
 /** Gefällt mir. Ob es ein Treffer wird, hängt ein wenig vom Ansehen ab, nie vom Geld. */
 /** Nummern getauscht: Aus einer Begegnung wird ein Kontakt in der App */
 export function kennengelernt(s: State, p: Person, sym: number, ort: string, r = Math.random): Bez | null { const l = liebe(s); if (bez(s, p.id) || partner(s) || p.w !== (gegen(s) === 'f') || p.alter < 18) return null; const L = (l.leute ?? []).filter(q => l.b.some(b => b.id === q.id)); L.push(p); l.leute = STRASSE = L; l.sucht = gegen(s); const b: Bez = { id: p.id, sym: Math.max(14, Math.min(40, Math.round(sym))), st: 'match', seit: s.day, k: s.day, chat: [[0, HALLO[p.art].replace('{n}', s.name.split(' ')[0])]], heute: [s.day, 0], dates: 0, weiss: [p.mag[0]], gab: [] }; neueFrage(b, r); l.b.push(b); erinnere(s, b, `Kennengelernt: ${ort}`); return b }
-export function herz(s: State, id: string, r = Math.random): Bez | null { const p = person(id); if (bez(s, id) || partner(s)) return null; if (r() > .72 + (s.rep ?? 0) * .002) { liebe(s).weg[id] = s.day + 2; return null } const b: Bez = { id, sym: 18, st: 'match', seit: s.day, k: s.day, chat: [[0, HALLO[p.art].replace('{n}', s.name.split(' ')[0])]], heute: [s.day, 0], dates: 0, weiss: [p.mag[0]], gab: [] }; neueFrage(b, r); liebe(s).b.push(b); return b }
+export function herz(s: State, id: string, r = Math.random): Bez | null { const p = person(id); if (bez(s, id) || partner(s)) return null; if (r() > .92 + (s.rep ?? 0) * .002) { liebe(s).weg[id] = s.day + 1; return null } const b: Bez = { id, sym: 22, st: 'match', seit: s.day, k: s.day, chat: [[0, HALLO[p.art].replace('{n}', s.name.split(' ')[0])]], heute: [s.day, 0], dates: 0, weiss: [p.mag[0]], gab: [] }; neueFrage(b, r); const l = liebe(s); l.b.push(b); if (!PERSONEN.includes(p)) l.leute = STRASSE = [...(l.leute ?? []).filter(q => q.id !== id && l.b.some(k => k.id === q.id)), p]; return b }
 // ---------- Chat ----------
 const CHAT: Record<Thema, [string, [string, Ton][]][]> = {
   musik: [['Was läuft bei dir gerade auf Dauerschleife?', [['Ein Lied, das mich an früher erinnert.', 'ehrlich'], ['Der Kühlschrank. In fis-Moll.', 'witzig'], ['Verrat mir zuerst deins!', 'neugierig']]], ['Konzert in der ersten Reihe oder hinten beim Ausgang?', [['Dort, wo du stehst.', 'romantisch'], ['Loge natürlich, alles andere ist unter mir.', 'prahl'], ['Hinten. Ich brauche ein bisschen Platz.', 'ehrlich']]], ['Welches Lied dürfte auf keinen Fall auf deiner Feier laufen?', [['Meine eigene Stimme beim Mitsingen.', 'witzig'], ['Da vertraue ich ganz dir.', 'romantisch'], ['Eines, das alle auswendig können und keiner mag.', 'ehrlich']]]],
@@ -116,7 +119,7 @@ const REAKT: Record<'gut' | 'ok' | 'schlecht', string[]> = { gut: ['Haha, jetzt 
 const pick = <T>(a: readonly T[], r = Math.random) => a[Math.floor(r() * a.length)]
 export const frageOf = (f: { th: Thema; i: number }) => CHAT[f.th][f.i % CHAT[f.th].length]
 function neueFrage(b: Bez, r = Math.random) { const p = person(b.id), T: Thema[] = [...p.mag, ...p.mag, ...(Object.keys(CHAT) as Thema[]).filter(t => t !== p.nicht)], th = pick(T, r), m = CHAT[th].length, k = Math.floor(r() * m), i = b.frage && b.frage.th === th && b.frage.i === k ? (k + 1) % m : k; b.frage = { th, i }; b.chat.push([0, frageOf(b.frage)[0]]); if (b.chat.length > 40) b.chat.splice(0, b.chat.length - 40) }
-export const MAX_CHAT = 3
+export const MAX_CHAT = 5
 export const chatFrei = (s: State, b: Bez) => b.st !== 'ex' && (b.heute[0] !== s.day || b.heute[1] < MAX_CHAT)
 /** Antwort auf die offene Frage. Liefert die Wirkung. */
 export function antworten(s: State, b: Bez, i: number, r = Math.random): number { if (!b.frage || !chatFrei(s, b)) return 0; const p = person(b.id), [, O] = frageOf(b.frage), [t, ton] = O[i], w = TON[p.art][ton]; b.chat.push([1, t]); plus(b, w * .8); trau(b, ton === 'ehrlich' ? 1.6 : ton === 'prahl' ? -2 : ton === 'neugierig' ? .9 : .4); b.k = s.day; b.heute = [s.day, b.heute[0] === s.day ? b.heute[1] + 1 : 1]; if (p.mag.includes(b.frage.th) && !b.weiss.includes(b.frage.th)) b.weiss.push(b.frage.th); b.chat.push([0, pick(REAKT[w >= 3 ? 'gut' : w >= 0 ? 'ok' : 'schlecht'], r)]); if (b.heute[1] < MAX_CHAT) neueFrage(b, r); else b.frage = undefined; return w }
@@ -147,7 +150,9 @@ export const wirkung = (p: Person, o: Frage['O'][0]) => o.w ?? (o.ton ? TON[p.ar
 /** Ein Geschenk aus dem Inventar überreichen */
 export function schenken(s: State, b: Bez, id: GeschId): number { const l = liebe(s), p = person(b.id), G = GESCHENKE.find(g => g.id === id)!; if (!(l.g[id]! > 0)) return 0; l.g[id]!--; const w = (p.gesch === id ? 9 : G.th.some(t => p.mag.includes(t)) ? 6 : G.th.includes(p.nicht) ? 0 : 3) * (b.gab.includes(id) ? .5 : 1); b.gab.push(id); if (b.gab.length > 5) b.gab.shift(); plus(b, w); return w }
 /** Abschluss einer Verabredung: Punkte aus Gespräch und Unternehmung */
-export function abschluss(s: State, b: Bez, punkte: number): { plus: number; reif: boolean } { const p = person(b.id), t = treff(b.termin!.ort), d = Math.max(-12, Math.min(24, punkte + (p.ort.includes(t.id) ? 5 : passt(p, t) ? 3 : 0))); plus(b, d); trau(b, d > 0 ? 5 : 1); if (d > 0) erinnere(s, b, `${t.name}. ${t.was}`); b.dates++; b.k = b.zuletzt = s.day; b.termin = undefined; return { plus: Math.round(d), reif: b.st === 'match' && b.dates >= 3 && b.sym >= 55 } }
+/** Ab hier kann man fragen, ob man zusammen sein will */
+export const REIF = { dates: 2, sym: 45 }
+export function abschluss(s: State, b: Bez, punkte: number): { plus: number; reif: boolean } { const p = person(b.id), t = treff(b.termin!.ort), d = Math.max(-12, Math.min(24, punkte + (p.ort.includes(t.id) ? 5 : passt(p, t) ? 3 : 0))); plus(b, d); trau(b, d > 0 ? 5 : 1); if (d > 0) erinnere(s, b, `${t.name}. ${t.was}`); b.dates++; b.k = b.zuletzt = s.day; b.termin = undefined; return { plus: Math.round(d), reif: b.st === 'match' && b.dates >= REIF.dates && b.sym >= REIF.sym } }
 export function zusammen(s: State, b: Bez) { if (s.home) b.wohnt = true; b.st = 'paar'; b.seit = s.day; plus(b, 6); trau(b, 12); erinnere(s, b, 'Der Tag, an dem wir ein Paar geworden sind.'); gemeinsam(s, b); for (const q of liebe(s).b) if (q !== b && q.st === 'match') { q.st = 'ex'; q.termin = undefined; q.chat.push([1, 'Ich habe jemanden kennengelernt. Ich wünsche dir alles Gute!'], [0, 'Danke, dass du ehrlich bist. Alles Gute euch!']) } }
 // ---------- Gemeinsames Leben ----------
 /** Zusammenziehen geht, sobald ihr euch nahe seid und du ein Zuhause hast */
@@ -219,7 +224,7 @@ export function einladung(b: Bez, punkte = 0, unterwegs = true): { ja: boolean; 
 /** Bleibt jemand über Nacht? Im Gästezimmer, versteht sich. */
 export const bleibt = (b: Bez, punkte: number) => fest(b) || b.sym >= 30 && punkte > 0
 /** Ende eines Abends bei dir. Zählt als Treffen, wenn ihr euch heute nicht schon draußen getroffen habt. */
-export function abendEnde(s: State, b: Bez, punkte: number): { plus: number; reif: boolean } { const d = Math.max(-6, Math.min(22, punkte)); plus(b, d); if (b.zuletzt !== s.day) b.dates++; b.zuletzt = b.k = b.abendTag = s.day; b.abende = (b.abende ?? 0) + 1; return { plus: Math.round(d), reif: b.st === 'match' && b.dates >= 2 && b.sym >= 50 } }
+export function abendEnde(s: State, b: Bez, punkte: number): { plus: number; reif: boolean } { const d = Math.max(-6, Math.min(22, punkte)); plus(b, d); if (b.zuletzt !== s.day) b.dates++; b.zuletzt = b.k = b.abendTag = s.day; b.abende = (b.abende ?? 0) + 1; return { plus: Math.round(d), reif: b.st === 'match' && b.dates >= REIF.dates && b.sym >= REIF.sym } }
 /** Kleine Gesten zählen auch */
 export const naeher = (b: Bez, w: number) => plus(b, w)
 /** Nachricht nach dem Treffen */

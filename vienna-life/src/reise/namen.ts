@@ -26,5 +26,7 @@ const NAMEN: Partial<Record<WeltId, Record<string, N>>> = {
   }
 }
 export const LOKAL: Record<string, N> = NAMEN[WELT.id] ?? NAMEN2[WELT.id] ?? {}
+/** Häuser mit Filialen in jeder Stadt, die nirgends eigens benannt sind */
+const FILIALE: Record<string, N> = WELT.id === 'wien' ? {} : { auktion: ['Goldhammer ' + WELT.kurz, WELT.kurz + ', Auktionshaus in der Innenstadt'], s_moto: ['Kolben & Kette ' + WELT.kurz, WELT.kurz + ', Motorräder und Roller'] }
 /** Benennt die Orte der geladenen Welt um */
-export const benenne = (D: { id: string; name: string; adr: string }) => { const n = LOKAL[D.id]; if (n) { D.name = n[0]; D.adr = n[1] } }
+export const benenne = (D: { id: string; name: string; adr: string }) => { const n = LOKAL[D.id] ?? FILIALE[D.id]; if (n) { D.name = n[0]; D.adr = n[1] } }
